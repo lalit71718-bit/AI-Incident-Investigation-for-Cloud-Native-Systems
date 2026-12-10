@@ -1,0 +1,516 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { Logo } from "./Logo";
+import { EvalTable } from "./EvalTable";
+import type { EvalResults } from "@/lib/results";
+import type { AuditEntry, GateState } from "@/lib/decisions";
+import type { RecoveryReport } from "@/lib/recovery";
+
+type Item = { id: string; kind: string; service: string; ts: string; text: string; value?: number };
+type Ev = { id: string; service?: string; verified: boolean; reason?: string; item?: Item };
+type Hyp = {
+  title: string;
+  service: string;
+  confidence: "low" | "medium" | "high";
+  rationale: string;
+  evidence: Ev[];
+  status: "confirmed-by-verifier" | "hypothesis" | "unsupported";
+};
+type Result = {
+  mode: "gemini" | "gemini-adk" | "offline-heuristic";
+  model?: string;
+  note?: string;
+  retries?: number;
+  toolCalls?: number;
+  failed?: boolean;
+  context?: { itemsIn: number; itemsSent: number; collapsed: number; dropped: number };
+  redactions: number;
+  tokensApprox: number;
+  hypotheses: Hyp[];
+  steps: { name: string; detail: string }[];
+  latencyMs: number;
+  telemetry: Item[];
+};
+type IncidentMeta = { id: string; title: string; window: string; alerts: string[]; source: "fixture" | "collected" | "submitted" };
+type Step = { name: string; detail: string };
+
+const nav = ["Incidents", "Investigation", "Evidence", "Approvals", "Evaluation"];
+
+export function Workbench() {
+  const [incidents, setIncidents] = useState<IncidentMeta[]>([]);
+  const [geminiConfigured, setGemini] = useState(false);
+  const [sel, setSel] = useState<string>("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<Result | null>(null);
+  const [picked, setPicked] = useState(0);
+  const [gate, setGate] = useState<GateState>("no-diagnosis");
+  const [entries, setEntries] = useState<AuditEntry[]>([]);
+  const [liveSteps, setLiveSteps] = useState<Step[]>([]);
+  const [decisionErr, setDecisionErr] = useState("");
+  const [correcting, setCorrecting] = useState(false);
+  const [corr, setCorr] = useState({ service: "", cause: "" });
+  const [afterText, setAfterText] = useState("");
+  const [recovery, setRecovery] = useState<RecoveryReport | null>(null);
+  const [recErr, setRecErr] = useState("");
+  const [form, setForm] = useState({ title: "", alerts: "", telemetryText: "" });
+  const [formMsg, setFormMsg] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const [evalRes, setEvalRes] = useState<EvalResults | null>(null);
+  const [evalBusy, setEvalBusy] = useState(false);
+  const [evalErr, setEvalErr] = useState("");
+  const [stats, setStats] = useState<{ runs: number; model_runs: number; failed_runs: number; retries: number; avg_tokens_sent: number; avg_items_in: number; avg_items_sent: number; max_items_in: number } | null>(null);
+
+  const loadIncidentList = useCallback(async (select?: string) => {
+    try {
+      const d = await (await fetch("/api/investigate")).json();
+      setIncidents(d.incidents);
+      setGemini(d.geminiConfigured);
+      setSel((cur) => select ?? (cur || d.incidents[0]?.id) ?? "");
+    } catch {
+      setError("Could not load incidents.");
+    }
+  }, []);
+
+  useEffect(() => {
+    loadIncidentList();
+  }, [loadIncidentList]);
+
+  const refreshAudit = useCallback(async (id: string) => {
+    if (!id) return;
+    try {
+      const d = await (await fetch(`/api/decisions?incidentId=${encodeURIComponent(id)}`)).json();
+      setEntries(d.entries ?? []);
+      setGate(d.state ?? "no-diagnosis");
+    } catch {
+      setDecisionErr("Could not load the decision log.");
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshAudit(sel);
+  }, [sel, refreshAudit]);
+
+  useEffect(() => {
+    fetch("/api/stats")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setStats(d && typeof d.runs === "number" ? d : null))
+      .catch(() => {});
+  }, [result]);
+
+  useEffect(() => {
+    fetch("/api/evaluate")
+      .then((r) => r.json())
+      .then((d) => setEvalRes(d.results))
+      .catch(() => {});
+  }, []);
+
+  async function runEval() {
+    setEvalBusy(true);
+    setEvalErr("");
+    try {
+      const res = await fetch("/api/evaluate", { method: "POST" });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || String(res.status));
+      setEvalRes(d.results);
+    } catch (e) {
+      setEvalErr((e as Error).message);
+    } finally {
+      setEvalBusy(false);
+    }
+  }
+
+  async function submitAlert(e: React.FormEvent) {
+    e.preventDefault();
+    setFormMsg("");
+    try {
+      const res = await fetch("/api/incidents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: form.title, alerts: form.alerts, telemetryText: form.telemetryText }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || String(res.status));
+      await loadIncidentList(d.incident.id);
+      setResult(null);
+      setFormMsg(`Saved. ${d.parsedItems} telemetry line(s) parsed, ${d.skippedLines} skipped.${d.warning ? " " + d.warning : ""}`);
+      setForm({ title: "", alerts: "", telemetryText: "" });
+    } catch (err) {
+      setFormMsg((err as Error).message);
+    }
+  }
+
+  async function run() {
+    if (!sel) return;
+    setLoading(true);
+    setError("");
+    setResult(null);
+    setLiveSteps([]);
+    setPicked(0);
+    setRecovery(null);
+    setCorrecting(false);
+    setDecisionErr("");
+    setHighlight(null);
+    try {
+      const res = await fetch("/api/investigate?stream=1", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ incidentId: sel }),
+      });
+      if (!res.ok || !res.body) throw new Error(String(res.status));
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      let final: Result | null = null;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let nl: number;
+        while ((nl = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!line) continue;
+          const msg = JSON.parse(line);
+          if (msg.type === "step") setLiveSteps((st) => [...st, { name: msg.name, detail: msg.detail }]);
+          else if (msg.type === "result") final = msg.result as Result;
+          else if (msg.type === "error") throw new Error(msg.error);
+        }
+      }
+      if (!final) throw new Error("stream ended without a result");
+      setResult(final);
+    } catch (e) {
+      setError(`Investigation failed (${(e as Error).message}). Try again.`);
+    } finally {
+      setLoading(false);
+      refreshAudit(sel);
+    }
+  }
+
+  const hyp = result?.hypotheses[picked];
+  const cited = useMemo(() => new Set(hyp?.evidence.filter((e) => e.verified).map((e) => e.id)), [hyp]);
+  const incident = incidents.find((i) => i.id === sel);
+
+  async function post(action: string, extra: Record<string, unknown> = {}) {
+    setDecisionErr("");
+    const res = await fetch("/api/decisions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ incidentId: sel, action, hypothesisIndex: picked, title: hyp?.title, ...extra }),
+    });
+    const d = await res.json();
+    if (!res.ok) setDecisionErr(d.error || String(res.status));
+    await refreshAudit(sel);
+    return res.ok;
+  }
+  const sinceRun = entries.slice(entries.map((e) => e.action).lastIndexOf("investigation_run") + 1);
+  const correction = [...sinceRun].reverse().find((e) => e.action === "correct")?.correction;
+  const locked = gate === "confirmed" || gate === "corrected" || gate === "approved" || gate === "blocked";
+  const finalService = gate === "no-diagnosis" || gate === "rejected" ? hyp?.service : (correction?.service ?? hyp?.service);
+
+  async function checkRecovery() {
+    setRecErr("");
+    setRecovery(null);
+    const res = await fetch("/api/recovery", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ incidentId: sel, service: finalService, afterText }),
+    });
+    const d = await res.json();
+    if (!res.ok) setRecErr(d.error || String(res.status));
+    else setRecovery(d.report);
+    await refreshAudit(sel);
+  }
+
+  const dryRunText =
+    finalService === "paymentservice"
+      ? "kubectl set env deploy/paymentservice PAYMENT_GATEWAY_TIMEOUT_MS=500 --dry-run=server"
+      : finalService
+        ? `kubectl rollout restart deploy/${finalService} --dry-run=server`
+        : "";
+
+  return (
+    <div className="surface-cream flex min-h-screen text-[#050505]">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] p-5 md:flex">
+        <Link href="/" aria-label="Back to landing page"><Logo /></Link>
+        <nav aria-label="Workbench" className="mt-10 space-y-1.5">
+          {nav.map((n) => (
+            <a
+              key={n}
+              href={`#${n.toLowerCase()}`}
+              className="block rounded-xl px-4 py-2.5 text-sm font-semibold text-[rgba(5,5,5,0.68)] transition hover:bg-[rgba(224,72,196,0.14)]"
+            >
+              {n}
+            </a>
+          ))}
+        </nav>
+        <div className="mt-auto space-y-2 text-xs text-[rgba(5,5,5,0.68)]">
+          <p><span className={`badge ${geminiConfigured ? "" : "badge-ink"}`}>{geminiConfigured ? "GEMINI CONNECTED" : "OFFLINE RULES"}</span></p>
+          <p>Telemetry: {incident?.source === "collected" ? "collected run" : incident?.source === "submitted" ? "user-submitted" : "synthetic fixture"}</p>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center justify-between gap-4 border-b border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] px-5 py-3.5 md:px-8">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="badge badge-ink">WORKBENCH</span>
+            <span className="badge">{incident?.source === "collected" ? "COLLECTED FROM OTEL DEMO" : incident?.source === "submitted" ? "USER-SUBMITTED" : "FIXTURE TELEMETRY"}</span>
+            {loading && <span className="badge active-glow">INVESTIGATION RUNNING…</span>}
+          </div>
+          <Link href="/" className="btn-secondary !px-4 !py-2 text-xs">← Overview</Link>
+        </header>
+
+        <main className="grid flex-1 content-start gap-5 p-5 md:p-8 xl:grid-cols-3">
+          <section id="incidents" className="panel p-6">
+            <h2 className="panel-header font-display text-xl">Incident intake</h2>
+            <label className="mt-4 block text-sm font-medium">
+              Incident
+              <select
+                value={sel}
+                onChange={(e) => { setSel(e.target.value); setResult(null); setLiveSteps([]); setRecovery(null); setDecisionErr(""); }}
+                className="mt-1.5 w-full rounded-2xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-4 py-3 text-sm outline-none focus:border-[#050505] focus:ring-2 focus:ring-[#e048c4]"
+              >
+                {incidents.map((i) => <option key={i.id} value={i.id}>{i.source === "collected" ? "[collected] " : i.source === "submitted" ? "[submitted] " : "[fixture] "}{i.title}</option>)}
+              </select>
+            </label>
+            {incident && (
+              <>
+                <p className="font-mono-ui mt-4 text-[11px] tracking-[0.15em] text-[rgba(5,5,5,0.68)]">WINDOW {incident.window}</p>
+                <ul className="mt-2 space-y-1.5 text-sm">
+                  {incident.alerts.map((a) => <li key={a} className="flex gap-2"><span className="text-[#e048c4]">●</span>{a}</li>)}
+                </ul>
+              </>
+            )}
+            <button type="button" onClick={run} disabled={loading || !sel} className="btn-primary mt-5 text-sm disabled:opacity-60">
+              {loading ? "Investigating…" : "Run Investigation"}
+            </button>
+            {error && <p role="alert" className="mt-3 text-sm font-semibold">{error}</p>}
+            <button type="button" onClick={() => setFormOpen((o) => !o)} aria-expanded={formOpen} className="btn-secondary !px-4 !py-2 mt-4 text-xs">
+              {formOpen ? "Hide alert form" : "Submit your own alert"}
+            </button>
+            {formOpen && (
+              <form onSubmit={submitAlert} className="mt-3 space-y-3 text-sm">
+                <label className="block font-medium">Title
+                  <input required maxLength={120} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="mt-1 w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-3 py-2 outline-none focus:ring-2 focus:ring-[#e048c4]" />
+                </label>
+                <label className="block font-medium">Alerts (one per line)
+                  <textarea required rows={3} value={form.alerts} onChange={(e) => setForm({ ...form, alerts: e.target.value })} className="mt-1 w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-3 py-2 outline-none focus:ring-2 focus:ring-[#e048c4]" />
+                </label>
+                <label className="block font-medium">Telemetry (optional)
+                  <textarea rows={5} placeholder="10:02:14 [log] paymentservice: ERROR upstream timeout&#10;10:03 [metric] paymentservice: p95_latency_ms = 2890" value={form.telemetryText} onChange={(e) => setForm({ ...form, telemetryText: e.target.value })} className="font-mono-ui mt-1 w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#e048c4]" />
+                </label>
+                <p className="text-xs text-[rgba(5,5,5,0.68)]">Format: <code>[HH:MM:SS ][kind] service: text [= number]</code>, kind is log, metric, span or event. Secrets are redacted before analysis; do not paste client or employer data.</p>
+                <button type="submit" className="btn-primary !px-5 !py-2.5 text-sm">Save alert</button>
+                {formMsg && <p role="status" className="text-xs font-semibold">{formMsg}</p>}
+              </form>
+            )}
+          </section>
+
+          <section id="investigation" className="panel p-6 xl:col-span-2">
+            <h2 className="panel-header font-display text-xl">Investigation</h2>
+            {!result && !loading && <p className="mt-3 text-sm text-[rgba(5,5,5,0.68)]">Run an investigation to see ranked hypotheses and their evidence.</p>}
+            {loading && (
+              <div className="mt-3 text-sm" aria-live="polite">
+                <p>Investigating… steps appear as they complete.</p>
+                <ol className="mt-3 flex flex-wrap gap-2 text-xs">
+                  {liveSteps.map((st, i) => (
+                    <li key={i} className="rounded-full border border-[rgba(5,5,5,0.15)] px-3 py-1" title={st.detail}>
+                      <b>{i + 1}. {st.name}</b> <span className="text-[rgba(5,5,5,0.68)]">{st.detail}</span>
+                    </li>
+                  ))}
+                  <li className="active-glow rounded-full border border-[#e048c4] px-3 py-1">working…</li>
+                </ol>
+              </div>
+            )}
+            {result && (
+              <div className="mt-3">
+                <div className="flex flex-wrap gap-2">
+                  <span className="badge badge-ink">{result.mode === "gemini" ? `GEMINI · ${result.model}` : result.mode === "gemini-adk" ? `GEMINI + ADK AGENT · ${result.model}` : "OFFLINE RULES · NO MODEL"}</span>
+                  <span className="badge">{result.redactions} REDACTED</span>
+                  <span className="badge">~{result.tokensApprox} TOKENS IN</span>
+                  <span className="badge">{result.latencyMs} MS</span>
+                  {result.toolCalls !== undefined && <span className="badge">{result.toolCalls} TOOL CALLS</span>}
+                  {!!result.retries && <span className="badge">{result.retries} RETRIES</span>}
+                  {result.failed && <span className="badge badge-ink">MODEL CALL FAILED</span>}
+                  {result.context && <span className="badge">SENT {result.context.itemsSent}/{result.context.itemsIn} ITEMS</span>}
+                </div>
+                {result.note && <p className="mt-3 rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm">{result.note}</p>}
+                <ol className="mt-4 flex flex-wrap gap-2 text-xs">
+                  {result.steps.map((s, i) => (
+                    <li key={i} className="rounded-full border border-[rgba(5,5,5,0.15)] px-3 py-1" title={s.detail}>
+                      <b>{i + 1}. {s.name}</b> <span className="text-[rgba(5,5,5,0.68)]">{s.detail}</span>
+                    </li>
+                  ))}
+                </ol>
+                <div className="mt-5 grid gap-3 md:grid-cols-3">
+                  {result.hypotheses.map((h, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setPicked(i)}
+                      disabled={locked && picked !== i}
+                      aria-pressed={picked === i}
+                      className={`rounded-2xl border p-4 text-left transition disabled:opacity-50 ${picked === i ? "border-[#050505] bg-[#050505] text-[#ece8dc] active-glow" : "border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] hover:border-[#e048c4]"}`}
+                    >
+                      <span className="font-mono-ui text-[10px] tracking-[0.2em] opacity-70">#{i + 1} · {h.confidence.toUpperCase()}</span>
+                      <p className="mt-1.5 text-sm font-bold leading-snug">{h.title}</p>
+                      <span className={`badge mt-2 ${picked === i ? "!bg-[#e048c4] !text-[#050505]" : ""}`}>
+                        {h.status === "confirmed-by-verifier" ? "CITATIONS VERIFIED" : h.status === "hypothesis" ? "PARTLY CITED" : "UNSUPPORTED"}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                {hyp && <p className="mt-4 text-sm leading-relaxed">{hyp.rationale}</p>}
+              </div>
+            )}
+          </section>
+
+          <section id="evidence" className="xl:col-span-2">
+            <div className="telemetry-viewer p-5 text-[13px] leading-relaxed">
+              <p className="text-[11px] tracking-[0.2em] opacity-60">
+                TELEMETRY · {incident?.source === "collected" ? "COLLECTED RUN" : incident?.source === "submitted" ? "USER-SUBMITTED" : "SYNTHETIC FIXTURE"} · SECRETS REDACTED {result ? "" : "· run an investigation to load"}
+              </p>
+              <ul className="mt-3 space-y-1">
+                {(result?.telemetry ?? []).map((t) => (
+                  <li
+                    key={t.id}
+                    onMouseEnter={() => setHighlight(t.id)}
+                    onMouseLeave={() => setHighlight(null)}
+                    className={`rounded px-2 py-0.5 ${cited.has(t.id) ? "hl bg-[rgba(224,72,196,0.14)]" : ""} ${highlight === t.id ? "outline outline-1 outline-[#e048c4]" : ""}`}
+                  >
+                    <span className="opacity-60">{t.ts}</span> <span className="opacity-80">[{t.kind}:{t.id}]</span> {t.service} · {t.text}
+                    {t.value !== undefined && <> = {t.value}</>}
+                    {cited.has(t.id) && <span className="ml-2 text-[10px] tracking-widest">◀ CITED</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {hyp && (
+              <ul className="mt-3 space-y-1.5 text-xs">
+                {hyp.evidence.map((e, i) => (
+                  <li key={i} className="panel flex items-center gap-2 px-3 py-2">
+                    <span className={`badge ${e.verified ? "" : "badge-ink"}`}>{e.verified ? "VERIFIED" : "FLAGGED"}</span>
+                    <span className="font-mono-ui">{e.id}</span>
+                    <span className="text-[rgba(5,5,5,0.68)]">{e.verified ? `${e.item?.kind} on ${e.service}` : e.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section id="approvals" className="panel p-6">
+            <h2 className="panel-header font-display text-xl">Approval gate</h2>
+            {!hyp && <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">Available after an investigation.</p>}
+            {hyp && (
+              <div className="mt-3 space-y-4">
+                <p className="text-sm">
+                  Diagnosis: <b>{correction && (gate === "corrected" || gate === "approved" || gate === "blocked") ? `${correction.service}: ${correction.cause}` : hyp.title}</b>
+                  <span className="badge ml-2">{gate.toUpperCase().replace("-", " ")}</span>
+                </p>
+                {(gate === "no-diagnosis" || gate === "rejected") && (
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => post("confirm")} className="btn-primary !px-5 !py-2.5 text-sm">Confirm Diagnosis</button>
+                    <button type="button" onClick={() => setCorrecting((c) => !c)} aria-expanded={correcting} className="btn-secondary !px-5 !py-2.5 text-sm">Correct Diagnosis</button>
+                    <button type="button" onClick={() => post("reject")} className="btn-ink !px-5 !py-2.5 text-sm">Reject Hypothesis</button>
+                  </div>
+                )}
+                {correcting && (gate === "no-diagnosis" || gate === "rejected") && (
+                  <form
+                    className="space-y-2 text-sm"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (await post("correct", { correction: corr })) setCorrecting(false);
+                    }}
+                  >
+                    <input required aria-label="Correct service" placeholder="Actual service, e.g. cartservice" value={corr.service} onChange={(e) => setCorr({ ...corr, service: e.target.value })} className="w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-3 py-2 outline-none focus:ring-2 focus:ring-[#e048c4]" />
+                    <input required aria-label="Correct cause" placeholder="Actual cause" value={corr.cause} onChange={(e) => setCorr({ ...corr, cause: e.target.value })} className="w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-3 py-2 outline-none focus:ring-2 focus:ring-[#e048c4]" />
+                    <button type="submit" className="btn-primary !px-5 !py-2.5 text-sm">Save correction</button>
+                  </form>
+                )}
+                {decisionErr && <p role="alert" className="text-sm font-semibold">{decisionErr}</p>}
+                {(gate === "confirmed" || gate === "corrected" || gate === "approved" || gate === "blocked") && (
+                  <div className="rounded-2xl border border-[rgba(5,5,5,0.09)] p-3">
+                    <p className="text-xs font-bold tracking-widest">DRY-RUN PREVIEW (changes nothing)</p>
+                    <pre className="telemetry-viewer mt-2 overflow-x-auto whitespace-pre-wrap p-3 text-[12px]">{dryRunText}</pre>
+                    {(gate === "confirmed" || gate === "corrected") && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button type="button" onClick={() => post("approve")} className="btn-primary !px-5 !py-2.5 text-sm">Approve Dry-Run</button>
+                        <button type="button" onClick={() => post("block")} className="btn-ink !px-5 !py-2.5 text-sm">Block Unsafe Action</button>
+                      </div>
+                    )}
+                    {gate === "approved" && <p className="mt-3 text-sm">Approved as a dry run and recorded on the server. Nothing was executed: this workbench has no cluster credentials.</p>}
+                    {gate === "blocked" && <p className="mt-3 text-sm font-semibold">Blocked and recorded. No action taken.</p>}
+                  </div>
+                )}
+                {gate === "approved" && (
+                  <div className="rounded-2xl border border-[rgba(5,5,5,0.09)] p-3 text-sm">
+                    <p className="text-xs font-bold tracking-widest">RECOVERY CHECK</p>
+                    <p className="mt-1 text-xs text-[rgba(5,5,5,0.68)]">After you apply the change yourself, paste telemetry from a later window for <b>{finalService}</b>. AEGIS compares error logs and latency with the earlier window.</p>
+                    <textarea aria-label="Post-change telemetry" rows={3} value={afterText} onChange={(e) => setAfterText(e.target.value)} placeholder="10:20:00 [span] paymentservice: payment.Charge = 90" className="font-mono-ui mt-2 w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#e048c4]" />
+                    <button type="button" onClick={checkRecovery} className="btn-primary mt-2 !px-5 !py-2.5 text-sm">Check recovery</button>
+                    {recErr && <p role="alert" className="mt-2 font-semibold">{recErr}</p>}
+                    {recovery && (
+                      <p className="mt-2" role="status">
+                        <span className="badge badge-ink">{recovery.verdict.toUpperCase()}</span> {recovery.reason} Before: {recovery.before.errorLogs} error logs, peak {recovery.before.maxLatencyMs ?? "n/a"} ms. After: {recovery.after.errorLogs} error logs, peak {recovery.after.maxLatencyMs ?? "n/a"} ms.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
+          <section id="evaluation" className="panel p-6 xl:col-span-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="panel-header font-display text-xl">Evaluation vs. raw-log baseline</h2>
+              <button type="button" onClick={runEval} disabled={evalBusy} className="btn-primary !px-5 !py-2.5 text-sm disabled:opacity-60">
+                {evalBusy ? "Evaluating…" : "Run Evaluation"}
+              </button>
+            </div>
+            <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">Scores collected incidents with known ground truth; fixtures are excluded.</p>
+            {evalErr && <p role="alert" className="mt-2 text-sm font-semibold">{evalErr}</p>}
+            {stats && (
+              <p className="font-mono-ui mt-3 text-xs" data-testid="run-stats">
+                RUN STATS (all stored investigations): {stats.runs} runs · {stats.model_runs} with a model · {stats.failed_runs} model failures · {stats.retries} retries · avg {stats.avg_items_sent}/{stats.avg_items_in} items sent · ~{stats.avg_tokens_sent} tokens in
+              </p>
+            )}
+            <EvalTable results={evalRes} className="mt-4" />
+            {evalRes && evalRes.rows.length > 0 && (
+              <div className="mt-4 overflow-x-auto">
+                <table className="font-mono-ui w-full text-left text-xs">
+                  <thead className="uppercase tracking-wider opacity-60">
+                    <tr><th className="p-2">Fault</th><th className="p-2">Truth</th><th className="p-2">AEGIS</th><th className="p-2">Baseline</th></tr>
+                  </thead>
+                  <tbody className="[&_tr]:border-t [&_tr]:border-[rgba(5,5,5,0.09)]">
+                    {evalRes.rows.map((r) => (
+                      <tr key={r.incidentId}>
+                        <td className="p-2">{r.faultId}</td>
+                        <td className="p-2">{r.truth}</td>
+                        <td className="p-2">{r.aegisRank ? `rank ${r.aegisRank}` : "miss"} ({r.aegis.join(", ")})</td>
+                        <td className="p-2">{r.baseline ? (r.baselineRank ? `rank ${r.baselineRank}` : "miss") : r.baselineError ? "error" : "not run"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="panel p-6 xl:col-span-3">
+            <h2 className="panel-header font-display text-xl">Audit log <span className="text-sm font-normal">(server-recorded)</span></h2>
+            {entries.length === 0 ? (
+              <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">Runs and decisions for the selected incident are stored on the server and listed here.</p>
+            ) : (
+              <ul className="font-mono-ui mt-3 space-y-1 text-xs">
+                {[...entries].reverse().map((a) => <li key={a.id}><span className="opacity-60">{new Date(a.at).toLocaleTimeString()}</span> [{a.action}] {a.detail}</li>)}
+              </ul>
+            )}
+          </section>
+        </main>
+      </div>
+    </div>
+  );
+}

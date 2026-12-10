@@ -1,0 +1,39 @@
+import fs from "node:fs";
+import path from "node:path";
+import type { Summary } from "./score";
+
+export type EvalRow = {
+  incidentId: string;
+  faultId: string;
+  truth: string;
+  aegis: string[];
+  baseline: string[] | null;
+  aegisRank: number | null; // null = miss
+  baselineRank: number | null;
+  baselineError?: string;
+};
+
+export type EvalResults = {
+  at: string;
+  scored: number; // incidents with ground truth
+  model: string | null;
+  aegis: { mode: "gemini" | "offline-heuristic"; summary: Summary; costPerIncident: number | null };
+  baseline: { summary: Summary; costPerIncident: number | null } | null;
+  notes: string[];
+  rows: EvalRow[];
+};
+
+const file = () => path.join(process.cwd(), "data", "results.json");
+
+export function loadResults(): EvalResults | null {
+  try {
+    return JSON.parse(fs.readFileSync(file(), "utf8")) as EvalResults;
+  } catch {
+    return null;
+  }
+}
+
+export function saveResults(r: EvalResults) {
+  fs.mkdirSync(path.dirname(file()), { recursive: true });
+  fs.writeFileSync(file(), JSON.stringify(r, null, 2));
+}
