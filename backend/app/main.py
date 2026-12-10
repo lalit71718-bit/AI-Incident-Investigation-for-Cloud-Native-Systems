@@ -1,0 +1,214 @@
+from __future__ import annotations
+
+import json
+import os
+import queue
+import threading
+import uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, StreamingResponse
+
+from . import config, db, repo
+from .core import (
+    LIMITS, check_transition, compare_recovery, gate_state, parse_telemetry_text, redact_items, validate_intake,
+)
+from .investigate import investigate
+
+DATA_DIR = Path(os.environ.get("AEGIS_DATA_DIR") or Path(__file__).resolve().parent.parent.parent / "data")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    db.migrate()
+    with db.connect() as conn:
+        repo.seed_fixtures(conn)
+        repo.import_collected(conn, DATA_DIR / "incidents")
+        conn.commit()
+    yield
+
+
+app = FastAPI(title="AEGIS backend", lifespan=lifespan)
+
+
+def err(status: int, message: str, **extra):
+    return JSONResponse({"error": message, **extra}, status_code=status)
+
+
+def public_result(result: dict, incident: dict, investigation_id: str) -> dict:
+    # Only redacted telemetry ever leaves the server; ground truth never does.
+    return {**result, "investigationId": investigation_id, "source": incident["source"], "telemetry": redact_items(incident["telemetry"])}
+
+
+def _run_and_store(incident: dict, on_step=None) -> dict:
+    result = investigate(incident, on_step)
+    with db.connect() as conn:
+        inv_id = repo.save_investigation(conn, incident["id"], result)
+        repo.add_audit(conn, incident["id"], "investigation_run", f"Investigation run ({result.get('model') if result['mode'].startswith('gemini') else 'offline rules'}); {len(result['hypotheses'])} hypotheses; retries {result.get('retries', 0)}")
+        conn.commit()
+    return public_result(result, incident, inv_id)
+
+
+@app.get("/api/health")
+def health():
+    with db.connect() as conn:
+        conn.execute("SELECT 1")
+    return {"ok": True}
+
+
+@app.get("/api/stats")
+def stats():
+    with db.connect() as conn:
+        return repo.run_stats(conn)
+
+
+@app.get("/api/investigate")
+def list_incidents():
+    with db.connect() as conn:
+        return {"incidents": repo.list_incidents(conn), "geminiConfigured": bool(config.gemini_key()), "backend": "fastapi"}
+
+
+@app.post("/api/investigate")
+async def run_investigation(request: Request, stream: str | None = None):
+    try:
+        body = await request.json()
+    except ValueError:
+        return err(400, "invalid JSON")
+    with db.connect() as conn:
+        incident = repo.get_incident(conn, str(body.get("incidentId", "")))
+    if not incident:
+        return err(404, "unknown incident")
+    if stream != "1":
+        return await _in_thread(lambda: _run_and_store(incident))
+
+    q: queue.Queue = queue.Queue()
+
+    def work():
+        try:
+            q.put({"type": "result", "result": _run_and_store(incident, lambda s: q.put({"type": "step", **s}))})
+        except Exception as e:  # noqa: BLE001
+            q.put({"type": "error", "error": str(e)})
+        q.put(None)
+
+    threading.Thread(target=work, daemon=True).start()
+
+    def gen():
+        while (m := q.get()) is not None:
+            yield json.dumps(m) + "\n"
+
+    return StreamingResponse(gen(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store"})
+
+
+async def _in_thread(fn):
+    from starlette.concurrency import run_in_threadpool
+
+    return await run_in_threadpool(fn)
+
+
+@app.post("/api/incidents")
+async def submit_incident(request: Request):
+    try:
+        body = await request.json()
+    except ValueError:
+        return err(400, "invalid JSON")
+    v = validate_intake(body.get("title"), body.get("alerts"), body.get("telemetryText"), body.get("window"))
+    if not v["ok"]:
+        return err(400, v["error"])
+    inc = {"id": f"sub-{uuid.uuid4().hex[:8]}", "title": v["title"], "window": v["window"], "alerts": v["alerts"], "telemetry": v["telemetry"], "note": "Submitted by a user through the intake form; no ground truth."}
+    with db.connect() as conn:
+        repo.save_incident(conn, inc, "submitted", provenance={"origin": "user-submitted through the intake form"})
+        repo.add_audit(conn, inc["id"], "incident_submitted", f"Alert submitted: {inc['title']} ({len(inc['telemetry'])} telemetry items)")
+        conn.commit()
+    return {
+        "incident": {"id": inc["id"], "title": inc["title"], "window": inc["window"], "alerts": inc["alerts"], "source": "submitted"},
+        "parsedItems": len(inc["telemetry"]),
+        "skippedLines": v["skipped"],
+        "warning": "No telemetry parsed: the investigation will have nothing to cite." if not inc["telemetry"] else None,
+    }
+
+
+def _state(conn, incident_id: str) -> tuple[list[dict], str]:
+    entries = repo.audit_for(conn, incident_id)
+    return entries, gate_state([e["action"] for e in entries])
+
+
+@app.get("/api/decisions")
+def get_decisions(incidentId: str | None = None):
+    if not incidentId:
+        return {"entries": [], "state": None}
+    with db.connect() as conn:
+        entries, state = _state(conn, incidentId)
+    return {"entries": entries, "state": state}
+
+
+HUMAN = {"confirm", "reject", "correct", "approve", "block"}
+
+
+@app.post("/api/decisions")
+async def post_decision(request: Request):
+    try:
+        b = await request.json()
+    except ValueError:
+        return err(400, "invalid JSON")
+    incident_id, action = b.get("incidentId"), b.get("action")
+    if action not in HUMAN:
+        return err(400, "unknown action")
+    correction = None
+    if action == "correct":
+        c = b.get("correction") or {}
+        svc, cause = str(c.get("service", "")).strip()[:80], str(c.get("cause", "")).strip()[:300]
+        if not svc or not cause:
+            return err(400, "A correction needs a service and a cause.")
+        correction = {"service": svc, "cause": cause}
+    title = str(b.get("title") or "")[:300]
+    with db.connect() as conn:
+        if not repo.get_incident(conn, str(incident_id)):
+            return err(404, "unknown incident")
+        conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (incident_id,))  # serialises decisions per incident
+        _, before = _state(conn, incident_id)
+        refusal = check_transition(before, action)
+        if refusal:
+            return err(409, refusal, state=before)
+        detail = {
+            "approve": f"Dry-run approved for: {title or 'diagnosis'} (nothing executed; no cluster credentials)",
+            "block": f"Remediation blocked for: {title or 'diagnosis'}",
+            "correct": f"Diagnosis corrected to {correction['service']}: {correction['cause']}" if correction else "",
+            "confirm": f"Diagnosis confirmed: {title}",
+            "reject": f"Diagnosis rejected: {title}",
+        }[action]
+        idx = b.get("hypothesisIndex") if isinstance(b.get("hypothesisIndex"), int) else None
+        entry = repo.add_audit(conn, incident_id, action, detail, idx, correction)
+        repo.add_decision(conn, incident_id, action, detail, idx, correction, repo.latest_investigation_id(conn, incident_id))
+        entries, state = _state(conn, incident_id)
+        conn.commit()
+    return {"entry": entry, "entries": entries, "state": state}
+
+
+@app.post("/api/recovery")
+async def post_recovery(request: Request):
+    try:
+        b = await request.json()
+    except ValueError:
+        return err(400, "invalid JSON")
+    service = str(b.get("service") or "").strip().lower()
+    if not service:
+        return err(400, "service is required")
+    after_text = str(b.get("afterText") or "")
+    if len([l for l in after_text.splitlines() if l.strip()]) > LIMITS["lines"]:
+        return err(400, f"At most {LIMITS['lines']} telemetry lines.")
+    with db.connect() as conn:
+        incident = repo.get_incident(conn, str(b.get("incidentId")))
+        if not incident:
+            return err(404, "unknown incident")
+        conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (incident["id"],))
+        _, state = _state(conn, incident["id"])
+        refusal = check_transition(state, "recovery_check")
+        if refusal:
+            return err(409, refusal, state=state)
+        after = redact_items(parse_telemetry_text(after_text)[0])
+        report = compare_recovery(redact_items(incident["telemetry"]), after, service)
+        entry = repo.add_audit(conn, incident["id"], "recovery_check", f"Recovery check on {report['service']}: {report['verdict']}. {report['reason']}")
+        conn.commit()
+    return {"report": report, "entry": entry}

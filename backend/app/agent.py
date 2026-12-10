@@ -1,0 +1,89 @@
+"""Google ADK agent with read-only telemetry tools. The agent can only look at the bounded, redacted window of ONE incident;
+its answer is still checked by the plain-code citation verifier, so a bad citation is flagged exactly as in the single-prompt path."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import uuid
+from typing import Any, Callable
+
+MAX_TOOL_ITEMS = 25  # hard cap on what one tool call can return: keeps context bounded
+
+INSTRUCTION = """You are an SRE assistant investigating ONE incident. You have read-only tools over a bounded window of logs, metrics, traces and change events.
+Call the tools to look for evidence, then rank up to 3 likely root causes. Cite evidence ONLY by the "id" values the tools returned, with the service of each cited item. Never invent ids.
+Use low confidence when evidence is thin. When done, reply with ONLY a JSON array of
+{"title": string, "service": string, "confidence": "low"|"medium"|"high", "rationale": string, "evidence": [{"id": string, "service": string}]}."""
+
+
+def build_tools(items: list[dict], counter: dict | None = None) -> list[Callable]:
+    counter = counter if counter is not None else {}
+
+    def _pack(rows: list[dict]) -> dict:
+        counter["calls"] = counter.get("calls", 0) + 1
+        counter["items_returned"] = counter.get("items_returned", 0) + min(len(rows), MAX_TOOL_ITEMS)
+        out = [{k: r[k] for k in ("id", "service", "ts", "text", "value") if k in r} for r in rows[:MAX_TOOL_ITEMS]]
+        return {"items": out, "total_matches": len(rows), "truncated": len(rows) > MAX_TOOL_ITEMS}
+
+    def query_logs(service: str = "", contains: str = "") -> dict:
+        """Search log lines. Args: service: exact service name or empty for all; contains: case-insensitive substring or empty."""
+        rows = [i for i in items if i["kind"] == "log" and (not service or i["service"] == service) and (not contains or contains.lower() in i["text"].lower())]
+        return _pack(rows)
+
+    def query_metrics(service: str = "") -> dict:
+        """List metric samples (name in text, number in value). Args: service: exact service name or empty for all."""
+        return _pack([i for i in items if i["kind"] == "metric" and (not service or i["service"] == service)])
+
+    def query_traces(service: str = "", min_ms: float = 0.0) -> dict:
+        """List trace spans (value is duration in ms). Args: service: exact name or empty; min_ms: only spans at least this slow."""
+        return _pack([i for i in items if i["kind"] == "span" and (not service or i["service"] == service) and (i.get("value") or 0) >= min_ms])
+
+    def list_changes(service: str = "") -> dict:
+        """List recent deployment/config change events. Args: service: exact name or empty for all."""
+        return _pack([i for i in items if i["kind"] == "event" and (not service or i["service"] == service)])
+
+    return [query_logs, query_metrics, query_traces, list_changes]
+
+
+def build_agent(items: list[dict], model: Any, counter: dict | None = None):
+    from google.adk.agents import Agent
+
+    return Agent(name="aegis_investigator", model=model, instruction=INSTRUCTION, tools=build_tools(items, counter))
+
+
+def parse_agent_json(text: str) -> list[dict]:
+    t = text.strip()
+    m = re.search(r"```(?:json)?\s*(.*?)```", t, re.S)
+    if m:
+        t = m.group(1).strip()
+    data = json.loads(t)
+    return data if isinstance(data, list) else []
+
+
+async def run_agent(items: list[dict], alerts: list[str], model: Any, counter: dict) -> tuple[list[dict], int | None, int | None]:
+    from google.adk.runners import Runner
+    from google.adk.sessions import InMemorySessionService
+    from google.genai import types
+
+    agent = build_agent(items, model, counter)
+    svc = InMemorySessionService()
+    sid = str(uuid.uuid4())
+    await svc.create_session(app_name="aegis", user_id="u", session_id=sid)
+    runner = Runner(agent=agent, app_name="aegis", session_service=svc)
+    msg = types.Content(role="user", parts=[types.Part(text=f"Alerts: {json.dumps(alerts)}\nInvestigate with your tools.")])
+    final, tin, tout = "", 0, 0
+    async for ev in runner.run_async(user_id="u", session_id=sid, new_message=msg):
+        um = getattr(ev, "usage_metadata", None)
+        if um:
+            tin += um.prompt_token_count or 0
+            tout += um.candidates_token_count or 0
+        if ev.is_final_response() and ev.content and ev.content.parts:
+            final = "".join(p.text or "" for p in ev.content.parts)
+    if not final:
+        raise RuntimeError("agent returned no final answer")
+    return parse_agent_json(final), tin or None, tout or None
+
+
+def adk_model_name(name: str) -> str:
+    os.environ.setdefault("GOOGLE_GENAI_USE_VERTEXAI", "FALSE")
+    return name

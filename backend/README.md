@@ -1,0 +1,38 @@
+# AEGIS backend (FastAPI + PostgreSQL + Google ADK)
+
+Prototype backend for the AEGIS workbench. It investigates one incident at a time from a bounded, redacted telemetry window, checks every citation with plain code, and records runs, decisions and audit entries in PostgreSQL. It proposes dry-run actions only and never changes a system.
+
+## Run it (Windows, from `aegis/`)
+
+```powershell
+docker compose up -d db                 # PostgreSQL on localhost:5433
+python -m venv backend\.venv            # Python 3.12 recommended
+backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+npm run backend:dev                     # FastAPI on http://localhost:8000 (migrates and seeds on start)
+```
+
+Or run the API in Docker too: `docker compose --profile api up -d --build`.
+
+To make the UI use it, put `BACKEND_URL=http://localhost:8000` in `.env.development.local` and restart `npm run dev`. Without `BACKEND_URL` the UI uses the older built-in Next.js route handlers (JSON files).
+
+## Tests
+
+`npm run backend:test` (needs the `db` container running; it creates and drops a throwaway database). Covers redaction, citation verifier, offline analyzer, intake limits, decision gate, recovery check, Gemini retry/backoff with mocked HTTP (429 with Retry-After, 5xx, bounded attempts, no retry on 4xx), an ADK agent tool loop with a scripted model (no network), and the API against real PostgreSQL (migrations, seed, persistence, server-enforced approval gate, append-only audit trigger, collected-incident import).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `migrations/001_init.sql` | incidents, telemetry_items, investigations, decisions, audit_log (append-only trigger), eval_runs |
+| `app/core.py` | redaction, citation verifier, offline analyzer, intake parser, decision gate, recovery check |
+| `app/gemini.py` | one REST call, bounded retries, Retry-After, retry counters |
+| `app/agent.py` | ADK agent with read-only `query_logs`, `query_metrics`, `query_traces`, `list_changes` tools (each capped at 25 items) |
+| `app/investigate.py` | pipeline: single-prompt Gemini, or the ADK agent when `AEGIS_AGENT=adk`; offline fallback labelled honestly |
+| `app/main.py`, `app/repo.py` | HTTP endpoints and database access |
+
+## Honest status
+
+- Gemini (single prompt and ADK agent) has **not** been run with a real key. The retry logic and the ADK tool loop are tested with mocks and a scripted model only.
+- The OpenTelemetry Demo has not been started, so no collected incident exists yet; fixtures are synthetic.
+- `/api/evaluate` is still served by Next.js (file store); it is not ported yet.
+- No authentication: the actor on audit rows is a fixed label, not an identity.
