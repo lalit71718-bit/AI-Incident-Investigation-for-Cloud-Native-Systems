@@ -1,0 +1,42 @@
+// Shared helpers for the fault harness (Node 18+, no dependencies).
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const here = path.dirname(fileURLToPath(import.meta.url));
+export const catalog = JSON.parse(fs.readFileSync(path.join(here, "faults.json"), "utf8")).faults;
+
+export function getFault(id) {
+  const f = catalog.find((x) => x.id === id);
+  if (!f) throw new Error(`Unknown fault "${id}". Known: ${catalog.map((x) => x.id).join(", ")}`);
+  return f;
+}
+
+export function demoDir() {
+  const d = process.env.DEMO_DIR;
+  if (!d) throw new Error("Set DEMO_DIR to the folder of your opentelemetry-demo checkout (the one with docker-compose.yml).");
+  if (!fs.existsSync(path.join(d, "docker-compose.yml"))) throw new Error(`No docker-compose.yml in DEMO_DIR (${d}).`);
+  return d;
+}
+
+export function flagFile() {
+  const f = path.join(demoDir(), "src", "flagd", "demo.flagd.json");
+  if (!fs.existsSync(f)) throw new Error(`Flag file not found: ${f}`);
+  return f;
+}
+
+export function readFlags() {
+  const file = flagFile();
+  return { file, json: JSON.parse(fs.readFileSync(file, "utf8")) };
+}
+
+export function writeFlags(file, json) {
+  fs.writeFileSync(file, JSON.stringify(json, null, 2) + "\n");
+}
+
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export function arg(name, fallback) {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > -1 ? process.argv[i + 1] : fallback;
+}
