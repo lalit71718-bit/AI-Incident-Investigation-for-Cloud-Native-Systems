@@ -1,0 +1,224 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------
+   AEGIS design system: Warm Cream, Alabaster, Deep Ink, Orchid Pink.
+   Every page (landing, dashboard, dialogs) reads these tokens only.
+------------------------------------------------------------------- */
+:root {
+  --bg-primary: #ece8dc;           /* Warm Cream: page canvas */
+  --bg-secondary: #f7f5ee;         /* Alabaster: elevated sections, cards, inputs */
+  --bg-surface-dark: #0a0a0c;      /* Deep Ink: telemetry cards, log viewers */
+  --ink-primary: #050505;          /* headings, body, crisp borders */
+  --ink-muted: rgba(5, 5, 5, 0.68);
+  --accent-orchid: #e048c4;        /* CTAs, active states, root-cause highlights */
+  --accent-orchid-soft: rgba(224, 72, 196, 0.14);
+  --border-hairline: rgba(5, 5, 5, 0.09);
+  --grid-line: rgba(5, 5, 5, 0.06);
+}
+
+@theme inline {
+  --color-cream: var(--bg-primary);
+  --color-alabaster: var(--bg-secondary);
+  --color-ink-dark: var(--bg-surface-dark);
+  --color-ink: var(--ink-primary);
+  --color-ink-muted: var(--ink-muted);
+  --color-orchid: var(--accent-orchid);
+  --color-orchid-soft: var(--accent-orchid-soft);
+  --color-hairline: var(--border-hairline);
+  --font-display: var(--font-display), "Arial Black", sans-serif;
+  --font-sans: var(--font-sans), system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+  background: var(--bg-primary);
+}
+
+body {
+  margin: 0;
+  background: var(--bg-primary);
+  color: var(--ink-primary);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: var(--accent-orchid);
+  color: var(--ink-primary);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-orchid);
+  outline-offset: 3px;
+}
+
+.font-display {
+  font-family: var(--font-display), "Arial Black", sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.font-mono-ui {
+  font-family: var(--font-mono), ui-monospace, monospace;
+}
+
+/* ---------- Surfaces: architectural micro-grid on cream and alabaster ---------- */
+.surface-cream,
+.surface-alabaster {
+  color: var(--ink-primary);
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+.surface-cream { background-color: var(--bg-primary); }
+.surface-alabaster { background-color: var(--bg-secondary); }
+
+/* ---------- Shared app components (landing, dashboard, dialogs) ---------- */
+.panel {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-hairline);
+  border-radius: 20px;
+  color: var(--ink-primary);
+}
+.panel-header {
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+.telemetry-viewer {
+  background: var(--bg-surface-dark);
+  color: var(--bg-primary);
+  border-radius: 16px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+}
+.telemetry-viewer .hl,
+.hl {
+  color: var(--accent-orchid);
+  font-weight: 700;
+}
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-orchid);
+  color: var(--ink-primary);
+  font-weight: 800;
+  padding: 0.85rem 1.8rem;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.btn-primary:hover {
+  transform: scale(1.04);
+  box-shadow: 0 0 0 6px var(--accent-orchid-soft), 0 12px 30px -12px rgba(224, 72, 196, 0.7);
+}
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--ink-primary);
+  color: var(--ink-primary);
+  font-weight: 700;
+  padding: 0.85rem 1.8rem;
+  transition: background 0.2s, color 0.2s;
+}
+.btn-secondary:hover {
+  background: var(--ink-primary);
+  color: var(--bg-primary);
+}
+.btn-ink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  background: var(--ink-primary);
+  color: var(--bg-primary);
+  font-weight: 700;
+  padding: 0.85rem 1.8rem;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  background: var(--accent-orchid-soft);
+  color: var(--ink-primary);
+  border: 1px solid rgba(224, 72, 196, 0.35);
+}
+.badge-ink {
+  background: var(--ink-primary);
+  color: var(--bg-primary);
+  border-color: var(--ink-primary);
+}
+.active-glow {
+  box-shadow: 0 0 0 4px var(--accent-orchid-soft), 0 0 24px rgba(224, 72, 196, 0.35);
+}
+
+/* ---------- Marquee pills ---------- */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  white-space: nowrap;
+  border-radius: 999px;
+  padding: 1.05rem 1.9rem;
+  font-weight: 600;
+  font-size: clamp(0.95rem, 1.4vw, 1.2rem);
+  user-select: none;
+}
+.pill-orchid {
+  background: var(--accent-orchid);
+  color: var(--ink-primary);
+  box-shadow: 0 10px 30px -14px rgba(224, 72, 196, 0.7);
+}
+.pill-ink {
+  background: transparent;
+  color: var(--ink-primary);
+  border: 1px solid var(--ink-primary);
+}
+
+/* ---------- Frosted glass carousel card with orchid edge refraction ---------- */
+.glass-card {
+  position: relative;
+  border-radius: 28px;
+  background: linear-gradient(160deg, rgba(247, 245, 238, 0.9), rgba(247, 245, 238, 0.5));
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid var(--border-hairline);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.4),
+    -3px 0 0 rgba(224, 72, 196, 0.55),
+    3px 0 0 rgba(5, 5, 5, 0.18),
+    0 30px 60px -32px rgba(5, 5, 5, 0.35);
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.45s;
+}
+.glass-card:hover {
+  transform: translateY(-8px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5),
+    -5px 0 0 rgba(224, 72, 196, 0.7),
+    5px 0 0 rgba(5, 5, 5, 0.22),
+    0 40px 70px -32px rgba(5, 5, 5, 0.45);
+}
+.glass-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(120% 80% at 0% 0%, var(--accent-orchid-soft), transparent 55%);
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
