@@ -1,0 +1,61 @@
+# Evaluation method
+
+Everything here is reproducible with the commands shown. Numbers appear only where a run produced them; otherwise the report says "not run".
+
+## What is compared
+
+| | AEGIS | Baseline: "raw-log prompt" |
+|---|---|---|
+| Input | The same redacted telemetry window of the same incident | Identical telemetry, same redaction, same model and settings |
+| Prompting | Items carry ids and must be cited; context control; optional ADK agent with read-only tools | One plain-text prompt with the raw lines; asks only for up to 3 service names |
+| Output | Ranked hypotheses with cited evidence | Up to 3 service names |
+| Checking | Plain-code citation verifier | None |
+
+Why this baseline: pasting logs into a chat model is what an engineer under pressure actually does, so it is the cheapest honest comparison. It is **not** the only possible baseline: a rule-based correlation baseline exists in code (the offline analyzer) but is not part of the comparison table, and no manual-investigation timing was collected.
+
+### Specific limitation of the baseline (testable)
+
+The baseline returns **service names only**: no line, metric or trace is attached to its answer, so a reader cannot check it against the telemetry, and a wrong answer looks the same as a right one. The test is the citation columns of the report: for AEGIS every claim carries references and the verifier counts how many exist and match; for the baseline the same count is "not applicable (no citations)". The baseline's second limitation is that it has no context control: it sends every line, so its cost grows with telemetry (see the scaling measurement).
+
+## Metrics (defined before any real run)
+
+- **Top-1 / Top-3**: the injected root-cause service is the first / among the first three distinct services returned (names normalised, `paymentservice` = `payment`). Misses, failures and no-data runs count against the system.
+- **Time to diagnosis**: wall-clock latency of one investigation. Manual-investigation time is not measured.
+- **Tokens and cost per incident**: real token counts reported by Gemini. Cost is computed only if `GEMINI_PRICE_IN_PER_M` / `GEMINI_PRICE_OUT_PER_M` are set; no price is assumed.
+- **Citation validity**: cited evidence references that exist in the telemetry **and** belong to the cited service, divided by all references; also the share of hypotheses whose citations all verify. It is an existence check. It does not prove that an item supports the claim.
+- **Failures and retries**: model-call failures (fallback to offline rules) and retry counts per run.
+
+### Targets (stated up front; they are targets, not results)
+
+On at least 10 collected faults: AEGIS top-3 ≥ 75% and top-1 not worse than the baseline; citation validity ≥ 95%; median time to diagnosis ≤ 60 s; no run that silently drops a failure. Missing the targets will be reported as missed.
+
+## Handling missing data and failures
+
+- No telemetry collected: no model call is made, mode is `no-data`, the run counts as a miss.
+- Partial telemetry (for example no traces): disclosed in the result note and in the prompt; the run proceeds.
+- Gemini 429/5xx: up to 4 attempts, `Retry-After` honoured, exponential backoff; if it still fails the offline rule-based result is shown, labelled "offline", and the evaluation counts the run as a failure of the model path.
+- Baseline errors are recorded per scenario and count as misses.
+- Every catalogued fault is listed; faults with no collected run appear under "Not evaluated".
+
+## How to run
+
+```powershell
+docker compose up -d db
+npm run backend:eval -- --fixtures --md docs/results/eval-fixtures-smoke.md   # synthetic smoke test
+npm run backend:eval                                                          # collected incidents only (after the harness has run)
+npm run backend:scaling -- --sizes 15,150,1500 --live                          # cost vs telemetry size
+```
+
+## Results so far (synthetic only, real Gemini, gemini-2.5-flash, 2026-12-11)
+
+**Fixture smoke test** (`docs/results/eval-fixtures-smoke.md`): two tiny synthetic incidents. Baseline and AEGIS both ranked the true service first on both (100% / 100%); AEGIS citation validity 13/13 references, 5/5 hypotheses fully verified. This shows the pipeline works end to end. It does **not** show AEGIS is more accurate than the baseline: both fixtures are too easy and too few. No result on real collected faults exists.
+
+**Cost vs size** (`docs/results/scaling-live.md`, padded synthetic noise, one run per size):
+
+| Items in | Items sent | Real tokens in | Top-1 (truth paymentservice) |
+|---|---|---|---|
+| 15 | 14 | 891 | paymentservice (2 retries happened) |
+| 150 | 120 | 7,598 | paymentservice |
+| 1500 | 120 | 7,598 | checkoutservice (wrong) |
+
+Observations, with the caveats that each size was run once and the noise is synthetic: context control caps the input at 120 items, so tokens stop growing (the whole window would have been about 52k estimated tokens at 1500 items); the cap did not make the model robust, because at 1500 items the top answer changed to a downstream service; our rough "chars / 4" estimate under-counts real tokens by about 1.8x.

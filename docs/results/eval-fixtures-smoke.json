@@ -1,0 +1,170 @@
+{
+  "at": "2026-12-10T20:51:49.274429+00:00",
+  "scored": 2,
+  "model": "gemini-2.5-flash",
+  "scope": "fixtures+collected",
+  "aegis": {
+    "mode": "gemini",
+    "summary": {
+      "n": 2,
+      "failed": 0,
+      "top1": 1.0,
+      "top3": 1.0,
+      "medianMs": 2117.5,
+      "tokensInPerIncident": 752.5,
+      "tokensOutPerIncident": 363.0
+    },
+    "costPerIncident": null,
+    "citation": {
+      "refs": 13,
+      "verified": 13,
+      "rate": 1.0,
+      "hypotheses": 5,
+      "fullyVerified": 5
+    },
+    "retries": 0,
+    "modelFailures": 0
+  },
+  "baseline": {
+    "summary": {
+      "n": 2,
+      "failed": 0,
+      "top1": 1.0,
+      "top3": 1.0,
+      "medianMs": 1320.0,
+      "tokensInPerIncident": 407.5,
+      "tokensOutPerIncident": 17.0
+    },
+    "costPerIncident": null
+  },
+  "notes": [
+    "Set GEMINI_PRICE_IN_PER_M and GEMINI_PRICE_OUT_PER_M to report cost; none is assumed.",
+    "Scope includes synthetic fixtures (smoke test). These are not evidence of real-world accuracy.",
+    "No harness-collected incident with ground truth exists yet; run the fault harness (harness/README.md).",
+    "12 of 12 catalogued faults have no collected run and were NOT evaluated."
+  ],
+  "rows": [
+    {
+      "incidentId": "inc-checkout-latency",
+      "faultId": "fixture-checkout",
+      "truth": "paymentservice",
+      "aegis": [
+        "paymentservice"
+      ],
+      "aegisMode": "gemini",
+      "aegisRank": 1,
+      "baseline": [
+        "paymentservice",
+        "checkoutservice",
+        "frontend"
+      ],
+      "baselineRank": 1,
+      "baselineError": null,
+      "citationRate": 1.0,
+      "retries": 0,
+      "dataQuality": {
+        "total": 15,
+        "kinds": {
+          "log": 6,
+          "metric": 4,
+          "span": 4,
+          "event": 1
+        },
+        "missing": [],
+        "services": 5
+      }
+    },
+    {
+      "incidentId": "inc-cart-oom",
+      "faultId": "fixture-cart",
+      "truth": "cartservice",
+      "aegis": [
+        "cartservice",
+        "frontend"
+      ],
+      "aegisMode": "gemini",
+      "aegisRank": 1,
+      "baseline": [
+        "cartservice",
+        "frontend"
+      ],
+      "baselineRank": 1,
+      "baselineError": null,
+      "citationRate": 1.0,
+      "retries": 0,
+      "dataQuality": {
+        "total": 9,
+        "kinds": {
+          "log": 3,
+          "metric": 3,
+          "span": 2,
+          "event": 1
+        },
+        "missing": [],
+        "services": 3
+      }
+    }
+  ],
+  "notRun": [
+    {
+      "faultId": "F01",
+      "type": "resource-exhaustion",
+      "rootCauseService": "ad"
+    },
+    {
+      "faultId": "F02",
+      "type": "resource-exhaustion",
+      "rootCauseService": "ad"
+    },
+    {
+      "faultId": "F03",
+      "type": "resource-exhaustion",
+      "rootCauseService": "email"
+    },
+    {
+      "faultId": "F04",
+      "type": "dependency-failure",
+      "rootCauseService": "payment"
+    },
+    {
+      "faultId": "F05",
+      "type": "dependency-failure",
+      "rootCauseService": "product-catalog"
+    },
+    {
+      "faultId": "F06",
+      "type": "dependency-failure",
+      "rootCauseService": "cart"
+    },
+    {
+      "faultId": "F07",
+      "type": "dependency-failure",
+      "rootCauseService": "ad"
+    },
+    {
+      "faultId": "F08",
+      "type": "network",
+      "rootCauseService": "payment"
+    },
+    {
+      "faultId": "F09",
+      "type": "network",
+      "rootCauseService": "image-provider"
+    },
+    {
+      "faultId": "F10",
+      "type": "load-and-queues",
+      "rootCauseService": "kafka"
+    },
+    {
+      "faultId": "F11",
+      "type": "load-and-queues",
+      "rootCauseService": "frontend"
+    },
+    {
+      "faultId": "F12",
+      "type": "load-and-queues",
+      "rootCauseService": "recommendation"
+    }
+  ]
+}
