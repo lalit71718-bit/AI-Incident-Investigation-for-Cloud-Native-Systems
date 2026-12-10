@@ -220,3 +220,10 @@ def compare_recovery(before: list[Item], after: list[Item], service: str) -> dic
     if err_gone and lat_drop and a["errorLogs"] <= b["errorLogs"] / 2:
         return {**base, "verdict": "recovered", "reason": "Error logs at least halved and latency at most half of the earlier peak."}
     return {**base, "verdict": "not-recovered", "reason": "Error logs or latency did not drop enough compared with the earlier window."}
+
+
+# ---------- data quality (empty / partial telemetry) ----------
+def assess_data(items: list[Item]) -> dict:
+    kinds = {k: sum(1 for i in items if i["kind"] == k) for k in ("log", "metric", "span", "event")}
+    missing = [k for k, n in kinds.items() if n == 0]
+    return {"total": len(items), "kinds": kinds, "missing": missing, "services": len({i["service"] for i in items})}

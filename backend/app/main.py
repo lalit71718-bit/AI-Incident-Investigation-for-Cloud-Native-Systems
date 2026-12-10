@@ -16,6 +16,7 @@ from .core import (
     LIMITS, check_transition, compare_recovery, gate_state, parse_telemetry_text, redact_items, validate_intake,
 )
 from .investigate import investigate
+from . import evaluate as ev
 
 DATA_DIR = Path(os.environ.get("AEGIS_DATA_DIR") or Path(__file__).resolve().parent.parent.parent / "data")
 
@@ -212,3 +213,21 @@ async def post_recovery(request: Request):
         entry = repo.add_audit(conn, incident["id"], "recovery_check", f"Recovery check on {report['service']}: {report['verdict']}. {report['reason']}")
         conn.commit()
     return {"report": report, "entry": entry}
+
+
+@app.get("/api/evaluate")
+def get_evaluation():
+    with db.connect() as conn:
+        return {"results": ev.latest_eval(conn)}
+
+
+@app.post("/api/evaluate")
+def run_evaluation(fixtures: str | None = None):
+    """Runs AEGIS and the raw-log baseline on collected incidents with ground truth (fixtures only with ?fixtures=1, as a labelled smoke test)."""
+    with db.connect() as conn:
+        res = ev.run_eval(conn, include_fixtures=fixtures == "1")
+        if res["scored"] == 0:
+            return err(400, "No scorable incidents. Run the fault harness first (harness/README.md), or use ?fixtures=1 for a labelled smoke test.")
+        ev.save_eval(conn, res)
+        conn.commit()
+    return {"results": res}

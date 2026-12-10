@@ -17,8 +17,17 @@ export type EvalResults = {
   at: string;
   scored: number; // incidents with ground truth
   model: string | null;
-  aegis: { mode: "gemini" | "offline-heuristic"; summary: Summary; costPerIncident: number | null };
+  aegis: {
+    mode: "gemini" | "offline-heuristic";
+    summary: Summary;
+    costPerIncident: number | null;
+    citation?: { refs: number; verified: number; rate: number | null; hypotheses: number; fullyVerified: number };
+    retries?: number;
+    modelFailures?: number;
+  };
   baseline: { summary: Summary; costPerIncident: number | null } | null;
+  scope?: string;
+  notRun?: { faultId: string; type: string; rootCauseService: string }[];
   notes: string[];
   rows: EvalRow[];
 };

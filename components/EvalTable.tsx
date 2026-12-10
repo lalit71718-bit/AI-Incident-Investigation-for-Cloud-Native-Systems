@@ -20,6 +20,7 @@ export function EvalTable({ results, className = "" }: { results: EvalResults | 
       tok(a?.summary.tokensInPerIncident, a?.summary.tokensOutPerIncident),
     ],
     ["Cost per incident", usd(b?.costPerIncident), usd(a?.costPerIncident)],
+    ["Citation validity", "n/a (no citations)", results?.aegis.citation ? `${pct(results.aegis.citation.rate)} (${results.aegis.citation.verified}/${results.aegis.citation.refs})` : "pending"],
   ];
   return (
     <div className={className}>
@@ -44,6 +45,9 @@ export function EvalTable({ results, className = "" }: { results: EvalResults | 
           ? `Measured on ${results.scored} incident(s), ${new Date(results.at).toLocaleString()}${results.model ? `, model ${results.model}` : ""}.`
           : "No evaluation has been run yet; values stay pending until the script has produced them."}
       </p>
+      {results?.notRun && results.notRun.length > 0 && (
+        <p className="mt-1 text-xs text-[rgba(5,5,5,0.68)]">• Not evaluated (no collected run): {results.notRun.map((n) => n.faultId).join(", ")}</p>
+      )}
       {results?.notes.map((n) => (
         <p key={n} className="mt-1 text-xs text-[rgba(5,5,5,0.68)]">• {n}</p>
       ))}

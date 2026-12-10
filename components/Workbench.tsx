@@ -19,7 +19,7 @@ type Hyp = {
   status: "confirmed-by-verifier" | "hypothesis" | "unsupported";
 };
 type Result = {
-  mode: "gemini" | "gemini-adk" | "offline-heuristic";
+  mode: "gemini" | "gemini-adk" | "offline-heuristic" | "no-data";
   model?: string;
   note?: string;
   retries?: number;
@@ -108,11 +108,11 @@ export function Workbench() {
       .catch(() => {});
   }, []);
 
-  async function runEval() {
+  async function runEval(fixtures = false) {
     setEvalBusy(true);
     setEvalErr("");
     try {
-      const res = await fetch("/api/evaluate", { method: "POST" });
+      const res = await fetch(`/api/evaluate${fixtures ? "?fixtures=1" : ""}`, { method: "POST" });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || String(res.status));
       setEvalRes(d.results);
@@ -328,7 +328,7 @@ export function Workbench() {
             {result && (
               <div className="mt-3">
                 <div className="flex flex-wrap gap-2">
-                  <span className="badge badge-ink">{result.mode === "gemini" ? `GEMINI · ${result.model}` : result.mode === "gemini-adk" ? `GEMINI + ADK AGENT · ${result.model}` : "OFFLINE RULES · NO MODEL"}</span>
+                  <span className="badge badge-ink">{result.mode === "gemini" ? `GEMINI · ${result.model}` : result.mode === "gemini-adk" ? `GEMINI + ADK AGENT · ${result.model}` : result.mode === "no-data" ? "NO DATA · NOT INVESTIGATED" : "OFFLINE RULES · NO MODEL"}</span>
                   <span className="badge">{result.redactions} REDACTED</span>
                   <span className="badge">~{result.tokensApprox} TOKENS IN</span>
                   <span className="badge">{result.latencyMs} MS</span>
@@ -466,11 +466,16 @@ export function Workbench() {
           <section id="evaluation" className="panel p-6 xl:col-span-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="panel-header font-display text-xl">Evaluation vs. raw-log baseline</h2>
-              <button type="button" onClick={runEval} disabled={evalBusy} className="btn-primary !px-5 !py-2.5 text-sm disabled:opacity-60">
-                {evalBusy ? "Evaluating…" : "Run Evaluation"}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => runEval()} disabled={evalBusy} className="btn-primary !px-5 !py-2.5 text-sm disabled:opacity-60">
+                  {evalBusy ? "Evaluating…" : "Run Evaluation"}
+                </button>
+                <button type="button" onClick={() => runEval(true)} disabled={evalBusy} className="btn-secondary !px-5 !py-2.5 text-sm disabled:opacity-60" title="Synthetic fixtures only: a smoke test, not evidence of accuracy">
+                  Smoke test on fixtures
+                </button>
+              </div>
             </div>
-            <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">Scores collected incidents with known ground truth; fixtures are excluded.</p>
+            <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">Scores harness-collected incidents with known ground truth. The fixture smoke test is synthetic and labelled as such in the results.</p>
             {evalErr && <p role="alert" className="mt-2 text-sm font-semibold">{evalErr}</p>}
             {stats && (
               <p className="font-mono-ui mt-3 text-xs" data-testid="run-stats">

@@ -10,6 +10,9 @@
     "harness:test": "node harness/selftest.mjs && node harness/score-test.mjs",
     "backend:test": "backend\\.venv\\Scripts\\python.exe -m pytest -c backend/pytest.ini backend/tests -q -W ignore",
     "backend:dev": "backend\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --app-dir backend --port 8000",
+    "backend:eval": "cd backend && .venv\\Scripts\\python.exe -W ignore -m app.evaluate",
+    "backend:scaling": "cd backend && .venv\\Scripts\\python.exe -W ignore -m app.scaling",
+    "docs:scenarios": "node harness/gen-scenarios.mjs",
     "workbench:test": "node harness/workbench-test.mjs",
     "fault:run": "node harness/run-fault.mjs",
     "fault:reset": "node harness/reset.mjs"

@@ -9,16 +9,16 @@ from typing import Callable
 from . import config
 from .agent import adk_model_name, run_agent
 from .context import select_context
-from .core import finalize, offline_hypotheses, redact_items
+from .core import assess_data, finalize, offline_hypotheses, redact_items
 from .gemini import GeminiError, call_gemini
 
 OnStep = Callable[[dict], None]
 
 
-def _prompt(alerts: list[str], payload: str) -> str:
+def _prompt(alerts: list[str], payload: str, note: str = "") -> str:
     return f"""You are an SRE assistant. Using ONLY the telemetry below, rank up to 3 likely root causes of the incident.
 Alerts: {json.dumps(alerts)}
-Telemetry (JSON array): {payload}
+{note}Telemetry (JSON array): {payload}
 Rules: cite evidence only by the "id" values above and include the service of each cited item. Do not invent ids. Say "low" confidence when evidence is thin.
 Return JSON: an array of {{"title": string, "service": string, "confidence": "low"|"medium"|"high", "rationale": string, "evidence": [{{"id": string, "service": string}}]}}."""
 
@@ -39,16 +39,28 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
     push("Bounded telemetry fetch", f"{len(clean)} items in window {incident['window']}")
     push("Redaction", f"{redactions} item(s) redacted before analysis")
 
+    dq = assess_data(clean)
+    base_dq = {"dataQuality": dq}
+    if dq["total"] == 0:
+        # Nothing to analyse: do NOT call a model (it could only invent), say so plainly.
+        push("Data quality", "no telemetry collected for this window; investigation not run")
+        return {**base_dq, "mode": "no-data", "note": "No telemetry was collected for this incident window, so no diagnosis was attempted. Check the collector and the time window.", "redactions": 0, "tokensApprox": 0, "context": {"itemsIn": 0, "itemsSent": 0, "collapsed": 0, "dropped": 0}, "retries": 0, "hypotheses": [], "steps": steps, "latencyMs": round((time.monotonic() - started) * 1000)}
+    partial = f"Partial telemetry: no {', '.join(dq['missing'])} items in this window; conclusions rest on what is present." if dq["missing"] else None
+    if partial:
+        push("Data quality", partial)
+
     key = config.gemini_key()
     model = config.gemini_model()
     sent, ctx = select_context(clean)
     payload = json.dumps([{k: i[k] for k in ("id", "kind", "service", "ts", "text", "value") if k in i} for i in sent])
     tokens_approx = round(len(payload) / 4)
-    base = {"redactions": redactions, "tokensApprox": tokens_approx, "context": ctx}
+    base = {"redactions": redactions, "tokensApprox": tokens_approx, "context": ctx, **base_dq}
     if ctx["collapsed"] or ctx["dropped"]:
         push("Context control", f"sent {ctx['itemsSent']} of {ctx['itemsIn']} items ({ctx['collapsed']} repeated lines merged, {ctx['dropped']} low-signal items left out)")
 
     def done(extra: dict) -> dict:
+        if partial:
+            extra = {**extra, "note": ((extra.get("note") + " ") if extra.get("note") else "") + partial}
         return {**base, **extra, "steps": steps, "latencyMs": round((time.monotonic() - started) * 1000)}
 
     def audit_step(hyps):
@@ -70,7 +82,7 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
                 audit_step(hyps)
                 return done({"mode": "gemini-adk", "model": model, "tokensIn": tin, "tokensOut": tout, "retries": 0, "toolCalls": counter.get("calls", 0), "hypotheses": hyps})
             push("Gemini request", f"sending ~{tokens_approx} tokens to {model}")
-            reply = gemini(_prompt(incident["alerts"], payload), key, model)
+            reply = gemini(_prompt(incident["alerts"], payload, (partial + "\n") if partial else ""), key, model)
             retries = reply.retries
             parsed = json.loads(reply.text)
             raw = parsed[:3] if isinstance(parsed, list) else []
