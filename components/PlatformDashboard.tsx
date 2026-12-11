@@ -199,7 +199,7 @@ export function PlatformDashboard({ user, platform, notice }: { user: { name: st
                   </tbody>
                 </table>
               </div>
-              <p className="mt-3 text-xs text-[rgba(5,5,5,0.68)]">{platform.accuracy.planned - platform.accuracy.scored} of {platform.accuracy.planned} planned faults have not been run, so they are not counted anywhere on this page.</p>
+              <p className="mt-3 text-xs text-[rgba(5,5,5,0.68)]">{platform.accuracy.planned - platform.accuracy.scored} of {platform.accuracy.planned} planned faults are not scored and not counted anywhere on this page (one could not be observed by our collector, one was not run; see docs/SCENARIOS.md).</p>
             </section>
           </>
         )}
