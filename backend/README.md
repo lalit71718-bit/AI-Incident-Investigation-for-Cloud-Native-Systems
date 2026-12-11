@@ -32,7 +32,8 @@ To make the UI use it, put `BACKEND_URL=http://localhost:8000` in `.env.developm
 
 ## Honest status
 
-- Gemini (single prompt and ADK agent) has **not** been run with a real key. The retry logic and the ADK tool loop are tested with mocks and a scripted model only.
-- The OpenTelemetry Demo has not been started, so no collected incident exists yet; fixtures are synthetic.
-- `/api/evaluate` is still served by Next.js (file store); it is not ported yet.
+- Gemini (single prompt and ADK agent) has been run with a real key on synthetic fixtures and on one real collected fault (see `../docs/EVALUATION.md`). Retry/back-off and the ADK tool loop are also covered by mock and scripted-model tests. Retries inside the ADK path are not counted yet.
+- One real incident from the OpenTelemetry Demo (F04) has been collected and scored: AEGIS missed it. 11 of 12 catalogued faults have not been run.
+- `/api/evaluate` is served by this backend; running it is disabled when `AEGIS_PUBLIC=1`.
+- Deployed on Render with Neon PostgreSQL (`../docs/DEPLOYMENT.md`), with rate limits and a daily Gemini cap in public mode (`app/guard.py`, 6 tests).
 - No authentication: the actor on audit rows is a fixed label, not an identity.

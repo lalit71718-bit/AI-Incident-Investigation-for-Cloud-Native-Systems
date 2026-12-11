@@ -39,7 +39,7 @@ This resets all flags, injects one fault, waits 240 s, collects the window and r
 
 ## Status
 
-`npm run harness:test` checks the catalog and the transform without Docker. The inject/reset logic was tested against a fake flag file. The Prometheus, Jaeger and docker-log queries have **not** been run against a live demo yet.
+`npm run harness:test` checks the catalog and the transform without Docker. The inject/reset logic was tested against a fake flag file, and the whole path (inject, collect from Prometheus, Jaeger and docker logs, reset) has been run live **for F04 only**. The other 11 faults have not been run; F10 needs the full demo. See "Lessons from the first live run" below.
 
 ## Evaluation
 
