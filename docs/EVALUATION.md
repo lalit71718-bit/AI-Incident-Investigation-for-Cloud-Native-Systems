@@ -76,6 +76,25 @@ Conditions that probably made this hard (stated, not proven): the demo ran on a 
 
 Run history for F04 (all on this PC): run 1 (4-minute fault, 2 users) did not show the fault in the data and was set aside; two runs failed during collection (Jaeger gateway timeout) before the collector was made retry-tolerant; run 4 produced the scored data above. These are recorded so the single scored run is not mistaken for a cherry-picked best of one.
 
+## Ten real faults (OpenTelemetry Demo, 2026-12-11), all three systems
+
+Files: `docs/results/eval-live-all.md` and `.json`. Model `gemini-2.5-flash`, same telemetry for all three systems, every scored fault reported.
+
+| | Top-1 | Top-3 | Median time | Tokens in / out per incident |
+|---|---|---|---|---|
+| Rule-based (no model) | 0% | 10% | instant | none |
+| Raw-log Gemini baseline | 10% | 10% | 5.5 s | 4,729 / 11 |
+| AEGIS | 10% | 20% | 11.4 s | 5,981 / 541 |
+
+AEGIS citation validity 127/127 references (100%) and 30/30 hypotheses fully verified; 0 model failures, 5 retries. **Target (top-3 at least 75%) not met.** Hits: F05 (rank 1 for AEGIS and the baseline), F02 (AEGIS rank 2, rule-based rank 3). Misses: F01, F04, F06, F07, F08, F09, F11, F12.
+
+What we can and cannot conclude:
+- Accuracy is low on this setup. With n=10 and one run per fault the figures are rough; a difference of one fault is 10 points, so the gap between AEGIS (20%) and the baseline (10%) is not significant.
+- **Confound, not proof of cause:** in 8 of 10 runs both Gemini systems named `product-catalog` first. That service was memory-limited (our local override, to fit the PC) and is slow under load in every run, so it looks guilty whatever fault was injected. Faults with a loud local signal (F05 product-catalog itself) were found; faults whose signal is weaker than the environment's background noise were not.
+- The cited evidence was real in every case (existence check only), so verification does what it is designed to do: it flags fabrication. It does not make a ranking correct.
+- Setup note: the run for F03 (memory leak) was set aside, as the collector gathers no memory metrics; F10 needs the full demo. F06 and F09 had the true service present but quiet; they are kept and counted as misses. Set-aside runs and reasons: `data/incidents-rejected/README.md`.
+- Not done: a no-fault control window to subtract ambient slowness. Adding it is the obvious next method change, but it must be evaluated on fresh runs, not on these.
+
 ## Where the dashboard gets its numbers
 
 The platform dashboard (`/dashboard`) derives the accuracy confidence level by a stated rule from scored real faults: fewer than 5 scored faults means "not established", otherwise top-3 below 50% is "low", below 75% is "moderate", and at or above 75% is "meets target (small sample)". When the deployment's database holds no evaluation run, it uses the recorded results in `backend/app/platform_status.py` (`RECORDED_EVALUATIONS`). **Add a row there whenever a new real fault is scored**, so the dashboard and these results agree.

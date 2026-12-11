@@ -63,3 +63,10 @@ In the workbench, **Run Evaluation** (or `POST /api/evaluate`) scores every coll
 - **Local targets only.** `collect.mjs` refuses any metrics or trace address that is not `localhost`, `127.0.0.1` or `::1`. Override with `AEGIS_ALLOW_REMOTE_TARGET=1` only for a system your team owns.
 - **Provenance.** Every collected incident carries a `provenance` block (origin, collector, demo commit, time, platform, `containsClientData: false`). The backend stores it with the incident.
 - **Run quality check.** `npm run harness:check-runs` reports, per collected incident, whether the telemetry shows any sign of trouble on the true root-cause service. A run that shows none probably never triggered the fault. Re-run it, and if it is set aside, record why. It is a quality check, not a score.
+
+## Lessons from the full run (2026-12-11)
+
+- On a PC this size, a stuck Docker engine made the collector's `docker_stats` receiver fail at start-up, so the collector restarted in a loop and dropped telemetry. Removing that receiver from the demo's `otelcol-config-extras.yml` fixed it. Check `docker inspect otel-collector` restart count before a run.
+- Stop what you do not need (OpenSearch, Grafana, flagd-ui, astronomy-db) to free memory; Prometheus stalled when the host had under 150 MB free.
+- Run `npm run harness:check-runs` after every run. `harness/run-batch.ps1 F01 F02 ...` runs several faults in a row.
+- The collector gathers latency, error rate, spans and logs, not memory or CPU, so resource-exhaustion faults that show up only in memory (F03) are not observable.

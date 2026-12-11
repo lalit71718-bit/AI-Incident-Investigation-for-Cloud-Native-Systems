@@ -129,14 +129,20 @@ def test_hashing_round_trip_and_salt():
     assert not auth.verify_password(PW, "garbage")
 
 
-def test_platform_confidence_is_honest_about_few_faults(client):
+def test_platform_confidence_follows_the_recorded_results(client):
+    from app.platform_status import RECORDED_EVALUATIONS, accuracy_confidence
+
     signup(client)
     p = client.get("/api/platform").json()
     acc = p["accuracy"]
-    assert acc["level"] == "not-established" and acc["scored"] < acc["minScenarios"]
-    assert "not yet established" in p["headline"]
+    expected = accuracy_confidence(RECORDED_EVALUATIONS)
+    assert acc["level"] == expected["level"] and acc["scored"] == len(RECORDED_EVALUATIONS)
+    # never claims more than the recorded numbers support
+    top3 = sum(1 for r in RECORDED_EVALUATIONS if r["aegisRank"] and r["aegisRank"] <= 3) / len(RECORDED_EVALUATIONS)
+    assert (acc["level"] == "meets-target") == (acc["scored"] >= acc["minScenarios"] and top3 >= 0.75)
+    assert p["headline"].startswith("Prototype:")
     areas = {a["area"]: a for a in p["assessments"]}
-    assert areas["Diagnosis accuracy"]["level"] == "not-established"
+    assert areas["Diagnosis accuracy"]["level"] == acc["level"]
     assert areas["Practitioner validation"]["level"] == "not-established"
     assert p["completion"]["percent"] <= 100 and set(p["levels"]) == {"verified", "tested", "partial", "not-established"}
 

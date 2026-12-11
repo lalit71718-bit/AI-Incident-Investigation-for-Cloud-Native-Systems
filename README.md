@@ -6,7 +6,7 @@ Team **404BRAIN** · CODERED'26 · Problem Statement 02, *AI Incident Investigat
 
 AEGIS is an AI assistant for the first minutes of a cloud incident. It reads logs, metrics and traces, asks Gemini for the most likely root causes, **proves every claim by checking the cited evidence with plain code**, and waits for a human to confirm and approve any fix. It proposes dry-run actions only and never changes a system.
 
-> **Honest status.** This is a hackathon prototype, not an autonomous or production-ready tool. Gemini, FastAPI, PostgreSQL and the deployment are real and tested. The accuracy evidence is still thin: on the first real fault we collected from the OpenTelemetry Demo, **AEGIS missed the root cause** (details in [Results](#results-so-far-read-this-before-trusting-any-number)). We report that instead of hiding it.
+> **Honest status.** This is a hackathon prototype, not an autonomous or production-ready tool. Gemini, FastAPI, PostgreSQL and the deployment are real and tested. The accuracy evidence is still thin: on 10 real faults from the OpenTelemetry Demo, **AEGIS ranked the true cause in its top 3 only 2 times (20%)**, against a 75% target, and the baselines did no better (details in [Results](#results-so-far-read-this-before-trusting-any-number)). We report that instead of hiding it.
 
 ---
 
@@ -76,24 +76,26 @@ Default model: `gemini-2.5-flash`. The key lives only in server settings, never 
 
 ---
 
+A step-by-step walk-through for judges (what to click and what each step shows) is in [`docs/JUDGE_GUIDE.md`](docs/JUDGE_GUIDE.md). Provenance and limits: [`docs/PROVENANCE_AND_LIMITATIONS.md`](docs/PROVENANCE_AND_LIMITATIONS.md). Our contribution versus the open-source demo: [`docs/CONTRIBUTION.md`](docs/CONTRIBUTION.md). Integration effort estimate: [`docs/INTEGRATION_EFFORT.md`](docs/INTEGRATION_EFFORT.md).
+
 ## Results so far (read this before trusting any number)
 
 | What | Evidence | Outcome |
 |---|---|---|
-| Real fault from the OpenTelemetry Demo (F04 payment failure), collected on a small laptop | [`docs/results/eval-live-f04.md`](docs/results/eval-live-f04.md) | **AEGIS missed** (ranked shipping, quote, checkout; truth was `payment`). The raw-log baseline missed too. Citation validity 9/9: the references were real, the conclusion was wrong. |
+| Real faults from the OpenTelemetry Demo: 10 of 12 collected and scored (F01, F02, F04–F09, F11, F12), real Gemini | [`docs/results/eval-live-all.md`](docs/results/eval-live-all.md) | **AEGIS top-1 10%, top-3 20%**; raw-log Gemini baseline top-1 10%, top-3 10%; rule-based analyzer top-1 0%, top-3 10%. **Far below the 75% top-3 target.** Citation validity 127/127 (every cited item was real), so the references were sound while the conclusions mostly were not. |
 | Two synthetic fixtures, real Gemini | [`docs/results/eval-fixtures-smoke.md`](docs/results/eval-fixtures-smoke.md) | Both systems ranked the true service first. This is a smoke test, **not** evidence of superiority. |
 | Cost vs. input size (synthetic noise, one run per size) | [`docs/results/scaling-live.md`](docs/results/scaling-live.md) | Input is capped at 120 items so tokens stop growing; at 1500 items the top-1 was wrong. |
 
-Only **1 of 12** planned fault scenarios has been run live. We make **no accuracy claim**. Targets (top-3 ≥ 75%, citation validity ≥ 95%, median time ≤ 60 s) are stated in [`docs/EVALUATION.md`](docs/EVALUATION.md) as targets, not results, together with the method, the baseline's limits and every failed or aborted run.
+**10 of 12** planned fault scenarios were run and scored live (F03 was set aside because the collector cannot observe a memory leak; F10 needs the full demo). The accuracy measured is **low**, on a small sample in a noisy environment: in 8 of 10 runs both Gemini systems blamed `product-catalog`, a memory-capped service that is slow under load whatever fault is injected, so much of the miss comes from a test environment that cannot tell a fault from its constant background slowness. We did not tune on these results. Targets (top-3 ≥ 75%, citation validity ≥ 95%, median time ≤ 60 s) are stated in [`docs/EVALUATION.md`](docs/EVALUATION.md) as targets, not results, together with the method, the baseline's limits and every failed or aborted run.
 
 ## What is not done yet
 
-- 11 of 12 fault scenarios not executed; F10 (Kafka) needs the full demo, which the dev laptop cannot hold.
+- F03 (memory leak) not evaluable with the current collector, and F10 (Kafka) needs the full demo, which the dev laptop cannot hold. Accuracy is low; the next method step is a no-fault control window to subtract ambient slowness (not done, and any change must be re-tested on fresh runs, not on these).
 - No practitioner feedback collected yet ([plan and questions](docs/PRACTITIONER_FEEDBACK.md)); demo video not recorded.
 - Login is prototype-grade (no password reset, email verification or multi-factor); free-tier instances sleep when idle.
 - The evaluation page in the UI is fed from the stored run in PostgreSQL; nothing on it is invented.
 
-The itemised, row-by-row status of all 52 requirements, with rules for the percentages, is in [`docs/REQUIREMENTS_PROGRESS.md`](docs/REQUIREMENTS_PROGRESS.md) (about **50%** overall at the time of writing).
+The itemised, row-by-row status of all 52 requirements, with rules for the percentages, is in [`docs/REQUIREMENTS_PROGRESS.md`](docs/REQUIREMENTS_PROGRESS.md) (about **58%** overall at the time of writing).
 
 ---
 

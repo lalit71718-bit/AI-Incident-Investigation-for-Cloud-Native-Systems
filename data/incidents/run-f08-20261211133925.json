@@ -1,0 +1,721 @@
+{
+  "id": "run-f08-20261211133925",
+  "title": "Collected run 1211133925",
+  "window": "13:32:25 - 13:39:25",
+  "alerts": [
+    "payment p95 latency > 15000ms",
+    "cart p95 latency > 1366ms",
+    "product-catalog p95 latency > 9670ms",
+    "checkout p95 latency > 8783ms",
+    "frontend p95 latency > 9468ms",
+    "frontend-web p95 latency > 15000ms"
+  ],
+  "note": "Collected from the OpenTelemetry Demo.",
+  "source": "collected",
+  "telemetry": [
+    {
+      "id": "m1",
+      "kind": "metric",
+      "service": "payment",
+      "ts": "13:39:25",
+      "text": "p95_latency_ms",
+      "value": 15000
+    },
+    {
+      "id": "m2",
+      "kind": "metric",
+      "service": "cart",
+      "ts": "13:39:25",
+      "text": "p95_latency_ms",
+      "value": 1366
+    },
+    {
+      "id": "m3",
+      "kind": "metric",
+      "service": "image-provider",
+      "ts": "13:39:25",
+      "text": "p95_latency_ms",
+      "value": 2
+    },
+    {
+      "id": "m4",
+      "kind": "metric",
+      "service": "product-catalog",
+      "ts": "13:39:25",
+      "text": "p95_latency_ms",
+      "value": 9670
+    },
+    {
+      "id": "m5",
+      "kind": "metric",
+      "service": "checkout",
+      "ts": "13:39:25",
+      "text": "p95_latency_ms",
+      "value": 8783
+    },
+    {
+      "id": "m6",
+      "kind": "metric",
+      "service": "frontend",
+      "ts": "13:39:25",
+      "text": "p95_latency_ms",
+      "value": 9468
+    },
+    {
+      "id": "m7",
+      "kind": "metric",
+      "service": "frontend-web",
+      "ts": "13:39:25",
+      "text": "p95_latency_ms",
+      "value": 15000
+    },
+    {
+      "id": "m8",
+      "kind": "metric",
+      "service": "currency",
+      "ts": "13:39:25",
+      "text": "p95_latency_ms",
+      "value": 45
+    },
+    {
+      "id": "m9",
+      "kind": "metric",
+      "service": "load-generator",
+      "ts": "13:39:25",
+      "text": "p95_latency_ms",
+      "value": 15000
+    },
+    {
+      "id": "m10",
+      "kind": "metric",
+      "service": "recommendation",
+      "ts": "13:39:25",
+      "text": "p95_latency_ms",
+      "value": 15000
+    },
+    {
+      "id": "m11",
+      "kind": "metric",
+      "service": "flagd",
+      "ts": "13:39:25",
+      "text": "p95_latency_ms",
+      "value": 774
+    },
+    {
+      "id": "m12",
+      "kind": "metric",
+      "service": "frontend-proxy",
+      "ts": "13:39:25",
+      "text": "p95_latency_ms",
+      "value": 9574
+    },
+    {
+      "id": "m13",
+      "kind": "metric",
+      "service": "ad",
+      "ts": "13:39:25",
+      "text": "p95_latency_ms",
+      "value": 4700
+    },
+    {
+      "id": "m14",
+      "kind": "metric",
+      "service": "product-catalog",
+      "ts": "13:39:25",
+      "text": "error_rate_per_s",
+      "value": 0.253
+    },
+    {
+      "id": "m15",
+      "kind": "metric",
+      "service": "load-generator",
+      "ts": "13:39:25",
+      "text": "error_rate_per_s",
+      "value": 0.258
+    },
+    {
+      "id": "m16",
+      "kind": "metric",
+      "service": "checkout",
+      "ts": "13:39:25",
+      "text": "error_rate_per_s",
+      "value": 0.033
+    },
+    {
+      "id": "m17",
+      "kind": "metric",
+      "service": "recommendation",
+      "ts": "13:39:25",
+      "text": "error_rate_per_s",
+      "value": 0.117
+    },
+    {
+      "id": "m18",
+      "kind": "metric",
+      "service": "ad",
+      "ts": "13:39:25",
+      "text": "error_rate_per_s",
+      "value": 0.003
+    },
+    {
+      "id": "m19",
+      "kind": "metric",
+      "service": "payment",
+      "ts": "13:39:25",
+      "text": "error_rate_per_s",
+      "value": 0.003
+    },
+    {
+      "id": "m20",
+      "kind": "metric",
+      "service": "frontend-web",
+      "ts": "13:39:25",
+      "text": "error_rate_per_s",
+      "value": 0.008
+    },
+    {
+      "id": "m21",
+      "kind": "metric",
+      "service": "flagd",
+      "ts": "13:39:25",
+      "text": "error_rate_per_s",
+      "value": 0.017
+    },
+    {
+      "id": "m22",
+      "kind": "metric",
+      "service": "frontend",
+      "ts": "13:39:25",
+      "text": "error_rate_per_s",
+      "value": 0.978
+    },
+    {
+      "id": "m23",
+      "kind": "metric",
+      "service": "frontend-proxy",
+      "ts": "13:39:25",
+      "text": "error_rate_per_s",
+      "value": 0.464
+    },
+    {
+      "id": "m24",
+      "kind": "metric",
+      "service": "shipping",
+      "ts": "13:39:25",
+      "text": "error_rate_per_s",
+      "value": 0
+    },
+    {
+      "id": "s1",
+      "kind": "span",
+      "service": "load-generator",
+      "ts": "13:39:16",
+      "text": "GET [error]",
+      "value": 22811
+    },
+    {
+      "id": "s2",
+      "kind": "span",
+      "service": "load-generator",
+      "ts": "13:39:16",
+      "text": "GET [error]",
+      "value": 22724
+    },
+    {
+      "id": "s3",
+      "kind": "span",
+      "service": "load-generator",
+      "ts": "13:39:05",
+      "text": "GET [error]",
+      "value": 19055
+    },
+    {
+      "id": "s4",
+      "kind": "span",
+      "service": "image-provider",
+      "ts": "13:39:42",
+      "text": "GET /status",
+      "value": 0
+    },
+    {
+      "id": "s5",
+      "kind": "span",
+      "service": "image-provider",
+      "ts": "13:39:42",
+      "text": "GET /status",
+      "value": 0
+    },
+    {
+      "id": "s6",
+      "kind": "span",
+      "service": "image-provider",
+      "ts": "13:39:43",
+      "text": "GET",
+      "value": 0
+    },
+    {
+      "id": "s7",
+      "kind": "span",
+      "service": "recommendation",
+      "ts": "13:32:52",
+      "text": "oteldemo.RecommendationService/ListRecommendations [error]",
+      "value": 16059
+    },
+    {
+      "id": "s8",
+      "kind": "span",
+      "service": "recommendation",
+      "ts": "13:32:52",
+      "text": "get_product_list [error]",
+      "value": 16007
+    },
+    {
+      "id": "s9",
+      "kind": "span",
+      "service": "recommendation",
+      "ts": "13:32:52",
+      "text": "oteldemo.ProductCatalogService/ListProducts [error]",
+      "value": 15911
+    },
+    {
+      "id": "s10",
+      "kind": "span",
+      "service": "frontend",
+      "ts": "13:39:08",
+      "text": "GET /api/products/[productId]/index [error]",
+      "value": 29399
+    },
+    {
+      "id": "s11",
+      "kind": "span",
+      "service": "frontend",
+      "ts": "13:39:08",
+      "text": "executing api route (pages) /api/products/[productId]/index [error]",
+      "value": 29008
+    },
+    {
+      "id": "s12",
+      "kind": "span",
+      "service": "frontend",
+      "ts": "13:39:09",
+      "text": "oteldemo.ProductCatalogService/GetProduct [error]",
+      "value": 28576
+    },
+    {
+      "id": "s13",
+      "kind": "span",
+      "service": "frontend-web",
+      "ts": "13:37:39",
+      "text": "GET [error]",
+      "value": 3088
+    },
+    {
+      "id": "s14",
+      "kind": "span",
+      "service": "frontend-web",
+      "ts": "13:37:39",
+      "text": "GET [error]",
+      "value": 3064
+    },
+    {
+      "id": "s15",
+      "kind": "span",
+      "service": "frontend-web",
+      "ts": "13:37:40",
+      "text": "GET [error]",
+      "value": 2275
+    },
+    {
+      "id": "s16",
+      "kind": "span",
+      "service": "flagd",
+      "ts": "13:39:13",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean",
+      "value": 1778
+    },
+    {
+      "id": "s17",
+      "kind": "span",
+      "service": "flagd",
+      "ts": "13:39:13",
+      "text": "resolveBoolean",
+      "value": 1776
+    },
+    {
+      "id": "s18",
+      "kind": "span",
+      "service": "flagd",
+      "ts": "13:39:36",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean",
+      "value": 1530
+    },
+    {
+      "id": "s19",
+      "kind": "span",
+      "service": "checkout",
+      "ts": "13:38:51",
+      "text": "oteldemo.CheckoutService/PlaceOrder [error]",
+      "value": 14271
+    },
+    {
+      "id": "s20",
+      "kind": "span",
+      "service": "checkout",
+      "ts": "13:38:52",
+      "text": "oteldemo.ProductCatalogService/GetProduct [error]",
+      "value": 12515
+    },
+    {
+      "id": "s21",
+      "kind": "span",
+      "service": "checkout",
+      "ts": "13:38:01",
+      "text": "oteldemo.CheckoutService/PlaceOrder [error]",
+      "value": 8415
+    },
+    {
+      "id": "s22",
+      "kind": "span",
+      "service": "ad",
+      "ts": "13:39:08",
+      "text": "GET /metrics",
+      "value": 12206
+    },
+    {
+      "id": "s23",
+      "kind": "span",
+      "service": "ad",
+      "ts": "13:38:42",
+      "text": "GET /metrics",
+      "value": 3656
+    },
+    {
+      "id": "s24",
+      "kind": "span",
+      "service": "ad",
+      "ts": "13:37:50",
+      "text": "oteldemo.AdService/GetAds",
+      "value": 1708
+    },
+    {
+      "id": "s25",
+      "kind": "span",
+      "service": "frontend-proxy",
+      "ts": "13:38:27",
+      "text": "GET [error]",
+      "value": 15351
+    },
+    {
+      "id": "s26",
+      "kind": "span",
+      "service": "frontend-proxy",
+      "ts": "13:38:33",
+      "text": "GET [error]",
+      "value": 15106
+    },
+    {
+      "id": "s27",
+      "kind": "span",
+      "service": "frontend-proxy",
+      "ts": "13:38:31",
+      "text": "GET [error]",
+      "value": 15048
+    },
+    {
+      "id": "s28",
+      "kind": "span",
+      "service": "product-catalog",
+      "ts": "13:38:52",
+      "text": "oteldemo.ProductCatalogService/GetProduct [error]",
+      "value": 12018
+    },
+    {
+      "id": "s29",
+      "kind": "span",
+      "service": "product-catalog",
+      "ts": "13:38:52",
+      "text": "oteldemo.ProductCatalogService/GetProduct [error]",
+      "value": 11986
+    },
+    {
+      "id": "s30",
+      "kind": "span",
+      "service": "product-catalog",
+      "ts": "13:39:19",
+      "text": "oteldemo.ProductCatalogService/GetProduct [error]",
+      "value": 9385
+    },
+    {
+      "id": "s31",
+      "kind": "span",
+      "service": "currency",
+      "ts": "13:36:08",
+      "text": "oteldemo.CurrencyService/GetSupportedCurrencies",
+      "value": 30
+    },
+    {
+      "id": "s32",
+      "kind": "span",
+      "service": "currency",
+      "ts": "13:34:08",
+      "text": "oteldemo.CurrencyService/GetSupportedCurrencies",
+      "value": 17
+    },
+    {
+      "id": "s33",
+      "kind": "span",
+      "service": "currency",
+      "ts": "13:37:40",
+      "text": "oteldemo.CurrencyService/GetSupportedCurrencies",
+      "value": 7
+    },
+    {
+      "id": "s34",
+      "kind": "span",
+      "service": "cart",
+      "ts": "13:39:10",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean",
+      "value": 5228
+    },
+    {
+      "id": "s35",
+      "kind": "span",
+      "service": "cart",
+      "ts": "13:39:10",
+      "text": "POST",
+      "value": 5223
+    },
+    {
+      "id": "s36",
+      "kind": "span",
+      "service": "cart",
+      "ts": "13:39:15",
+      "text": "valkey-cart:6379",
+      "value": 4425
+    },
+    {
+      "id": "l1",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "13:39:25",
+      "text": "[2026-12-11 13:33:34.380][47][error][tracing] [source/extensions/tracers/opentelemetry/http_trace_exporter.cc:86] OTLP HTTP exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l2",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "13:39:25",
+      "text": "[2026-12-11 13:33:34.707][47][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l3",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "13:39:25",
+      "text": "[2026-12-11 13:33:34.823][46][error][tracing] [source/extensions/tracers/opentelemetry/http_trace_exporter.cc:86] OTLP HTTP exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l4",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "13:39:25",
+      "text": "[2026-12-11 13:33:35.160][48][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l5",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "13:39:25",
+      "text": "[2026-12-11 13:33:44.899][45][error][tracing] [source/extensions/tracers/opentelemetry/http_trace_exporter.cc:86] OTLP HTTP exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l6",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "13:39:25",
+      "text": "[2026-12-11 13:33:44.899][46][error][tracing] [source/extensions/tracers/opentelemetry/http_trace_exporter.cc:86] OTLP HTTP exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l7",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "13:39:25",
+      "text": "[2026-12-11 13:33:45.028][46][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l8",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "13:39:25",
+      "text": "[2026-12-11 13:34:41.784][55][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l9",
+      "kind": "log",
+      "service": "load-generator",
+      "ts": "13:39:25",
+      "text": "2026-12-11 13:34:08,258 ERROR [root] [locustfile.py:296] [trace_id=238be220528f36d0318d12c67a6444d0 span_id=a3f00c3d2e7b423e resource.service.name=load-generator trace_sampled=True] - Error in add to cart task: Page.expect_event: Timeout 15"
+    },
+    {
+      "id": "l10",
+      "kind": "log",
+      "service": "load-generator",
+      "ts": "13:39:25",
+      "text": "2026-12-11 13:34:40,087 ERROR [root] [locustfile.py:296] [trace_id=a513708c797d226b11584d87181a279f span_id=932ee82a19657811 resource.service.name=load-generator trace_sampled=True] - Error in add to cart task: Page.expect_event: Timeout 15"
+    },
+    {
+      "id": "l11",
+      "kind": "log",
+      "service": "load-generator",
+      "ts": "13:39:25",
+      "text": "2026-12-11 13:36:07,178 ERROR [root] [locustfile.py:296] [trace_id=e33c4eb4e91d5eff7d44184641466f5c span_id=3dfe71501defe7ac resource.service.name=load-generator trace_sampled=True] - Error in add to cart task: Page.goto: Timeout 60000ms ex"
+    },
+    {
+      "id": "l12",
+      "kind": "log",
+      "service": "load-generator",
+      "ts": "13:39:25",
+      "text": "2026-12-11 13:36:57,375 ERROR [root] [locustfile.py:296] [trace_id=1b6a55a83e2902977ecfc1c4367cdd42 span_id=e3ed5b310563bb91 resource.service.name=load-generator trace_sampled=True] - Error in add to cart task: Page.expect_event: Timeout 15"
+    },
+    {
+      "id": "l13",
+      "kind": "log",
+      "service": "load-generator",
+      "ts": "13:39:25",
+      "text": "2026-12-11 13:38:22,197 ERROR [root] [locustfile.py:296] [trace_id=472217a426d76124ca1fdf2dc6fcfd2d span_id=2b3cb7c9d1de248d resource.service.name=load-generator trace_sampled=True] - Error in add to cart task: Page.expect_event: Timeout 15"
+    },
+    {
+      "id": "l14",
+      "kind": "log",
+      "service": "load-generator",
+      "ts": "13:39:25",
+      "text": "2026-12-11 13:39:55,916 ERROR [root] [locustfile.py:272] [trace_id=c0cb8ed5ae453a9deab6313397800f8a span_id=22e7f62ec5ab4926 resource.service.name=load-generator trace_sampled=True] - Error in change currency task: Page.goto: Timeout 60000m"
+    },
+    {
+      "id": "l15",
+      "kind": "log",
+      "service": "ad",
+      "ts": "13:39:25",
+      "text": "INFO: Transport failed"
+    },
+    {
+      "id": "l16",
+      "kind": "log",
+      "service": "ad",
+      "ts": "13:39:25",
+      "text": "io.grpc.netty.shaded.io.netty.handler.codec.http2.Http2Exception: HTTP/2 client preface string missing or corrupt. Hex dump for received bytes: 0a"
+    },
+    {
+      "id": "l17",
+      "kind": "log",
+      "service": "ad",
+      "ts": "13:39:25",
+      "text": "at io.grpc.netty.shaded.io.netty.handler.codec.http2.Http2Exception.connectionError(Http2Exception.java:98)"
+    },
+    {
+      "id": "l18",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "13:39:25",
+      "text": "2026-12-11T13:33:07.987Z\terror\tpostgresqlreceiver@v0.166.0/client.go:1524\tfailed getting log rows\t{\"resource\": {\"service.instance.id\": \"65328033-4507-401b-a78c-983e93c3b9a6\", \"service.name\": \"otelcol-contrib\", \"service.version\": \"0.166.0\"},"
+    },
+    {
+      "id": "l19",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "13:39:25",
+      "text": "2026-12-11T13:33:07.992Z\terror\tpostgresqlreceiver@v0.166.0/scraper.go:243\tFailed to request list of databases from configured connect_database\t{\"resource\": {\"service.instance.id\": \"65328033-4507-401b-a78c-983e93c3b9a6\", \"service.name\": \"ote"
+    },
+    {
+      "id": "l20",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "13:39:25",
+      "text": "2026-12-11T13:33:07.993Z\terror\tscraperhelper@v0.166.0/obs_metrics.go:61\tError scraping metrics\t{\"resource\": {\"service.instance.id\": \"65328033-4507-401b-a78c-983e93c3b9a6\", \"service.name\": \"otelcol-contrib\", \"service.version\": \"0.166.0\"}, \"o"
+    },
+    {
+      "id": "l21",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "13:39:25",
+      "text": "2026-12-11T13:33:08.796Z\terror\topensearchexporter@v0.166.0/logger.go:36\tRequest failed.\t{\"resource\": {\"service.instance.id\": \"65328033-4507-401b-a78c-983e93c3b9a6\", \"service.name\": \"otelcol-contrib\", \"service.version\": \"0.166.0\"}, \"otelcol."
+    },
+    {
+      "id": "l22",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "13:39:25",
+      "text": "2026-12-11T13:33:08.798Z\terror\topensearchexporter@v0.166.0/logger.go:36\tRequest failed.\t{\"resource\": {\"service.instance.id\": \"65328033-4507-401b-a78c-983e93c3b9a6\", \"service.name\": \"otelcol-contrib\", \"service.version\": \"0.166.0\"}, \"otelcol."
+    },
+    {
+      "id": "l23",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "13:39:25",
+      "text": "2026-12-11T13:33:08.855Z\terror\tinternal/queue_sender.go:57\tExporting failed. Dropping data.\t{\"resource\": {\"service.instance.id\": \"65328033-4507-401b-a78c-983e93c3b9a6\", \"service.name\": \"otelcol-contrib\", \"service.version\": \"0.166.0\"}, \"otel"
+    },
+    {
+      "id": "l24",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "13:39:25",
+      "text": "2026-12-11T13:33:08.859Z\terror\tinternal/queue_sender.go:57\tExporting failed. Dropping data.\t{\"resource\": {\"service.instance.id\": \"65328033-4507-401b-a78c-983e93c3b9a6\", \"service.name\": \"otelcol-contrib\", \"service.version\": \"0.166.0\"}, \"otel"
+    },
+    {
+      "id": "l25",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "13:39:25",
+      "text": "2026-12-11T13:33:08.799Z\terror\topensearchexporter@v0.166.0/logger.go:36\tRequest failed.\t{\"resource\": {\"service.instance.id\": \"65328033-4507-401b-a78c-983e93c3b9a6\", \"service.name\": \"otelcol-contrib\", \"service.version\": \"0.166.0\"}, \"otelcol."
+    },
+    {
+      "id": "l26",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "13:39:25",
+      "text": "{\"level\":50,\"time\":1796995988843,\"pid\":1,\"hostname\":\"d530b80bc8ff\",\"trace_id\":\"0334380af38b845ab3d5dced433210a9\",\"span_id\":\"3593993cc3bb7d69\",\"trace_flags\":\"01\",\"err\":{\"type\":\"Error\",\"message\":\"4 DEADLINE_EXCEEDED: CallOptions deadline exce"
+    },
+    {
+      "id": "l27",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "13:39:25",
+      "text": "Error: 4 DEADLINE_EXCEEDED: CallOptions deadline exceeded after 1.997136224s. Name resolution delay 0.000000000 seconds. [closed=[], open=[[connecting_and_lb_delay=14703552066ns, was_still_waiting]]]"
+    },
+    {
+      "id": "l28",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "13:39:25",
+      "text": "at callErrorFromStatus (/app/node_modules/@grpc/grpc-js/build/src/call.js:32:19)"
+    },
+    {
+      "id": "l29",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "13:39:25",
+      "text": "Error: 13 INTERNAL: failed to query product"
+    },
+    {
+      "id": "l30",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "13:39:25",
+      "text": "at callErrorFromStatus (/app/node_modules/@grpc/grpc-js/build/src/call.js:32:19)"
+    }
+  ],
+  "groundTruth": {
+    "faultId": "F08",
+    "type": "network",
+    "rootCauseService": "payment"
+  },
+  "provenance": {
+    "origin": "OpenTelemetry Demo (open source), run by the team on a team-owned machine",
+    "collector": "harness/collect.mjs",
+    "demoCommit": "ac5145a",
+    "collectedAt": "2026-12-11T13:40:13.330Z",
+    "platform": "win32 x64",
+    "node": "v24.15.0",
+    "containsClientData": false
+  }
+}

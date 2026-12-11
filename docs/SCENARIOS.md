@@ -35,3 +35,7 @@ Evidence is checked mechanically (the cited item must exist and belong to the ci
 - Faults are single-cause and injected one at a time; concurrent faults, cascading failures and slow-burn degradations are not covered.
 - Ground truth is the injected service name, not a human-labelled causal chain.
 - The OpenTelemetry Demo is an open-source reference application, not a production system.
+
+## Run status (2026-12-11)
+
+Collected and scored: F01, F02, F04, F05, F06, F07, F08, F09, F11, F12. Not evaluated: F03 (memory leak; the collector has no memory metrics) and F10 (Kafka queue; needs the full demo). Results: `docs/results/eval-live-all.md`.

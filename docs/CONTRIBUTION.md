@@ -30,4 +30,4 @@ During an incident an on-call engineer has to move from an alert to a probable c
 4. **Human decides.** Nothing is executed. A person must confirm a diagnosis before an action can even be approved, and the approval is recorded with their account.
 5. **Measured against baselines.** The same telemetry goes to a plain "paste raw logs into Gemini" prompt and to a rule-based analyzer, and scores are reported including misses.
 
-**The claim that item 5 shows AEGIS to be better is not established.** With one scored fault (a miss for AEGIS and both baselines) there is no measured advantage yet. What is demonstrated today is verifiability, safety gating and traceability, not accuracy. See `docs/EVALUATION.md` for current numbers.
+**The claim that item 5 shows AEGIS to be better is not supported.** On 10 scored faults AEGIS reached top-3 in 20% of them, against 10% for the raw-log baseline and 10% for the rule-based analyzer; with one fault worth 10 points that gap is not significant, and all three are far below the 75% target. What is demonstrated today is verifiability, safety gating and traceability, not accuracy. See `docs/EVALUATION.md` for current numbers.

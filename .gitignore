@@ -9,7 +9,10 @@ next-env.d.ts
 .DS_Store
 
 # harness output (collected runs may contain service logs)
-/data/
+/data/*
+!/data/incidents/
+!/data/incidents-rejected/
+/data/incidents/submitted-*
 
 # Python backend
 backend/.venv/

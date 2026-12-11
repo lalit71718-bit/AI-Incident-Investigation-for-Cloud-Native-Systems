@@ -1,0 +1,665 @@
+{
+  "id": "run-f01-20261211104754",
+  "title": "Collected run 1211104754",
+  "window": "10:40:54 - 10:47:54",
+  "alerts": [
+    "no threshold alert fired (collector found no anomaly)"
+  ],
+  "note": "Collected from the OpenTelemetry Demo.",
+  "source": "collected",
+  "telemetry": [
+    {
+      "id": "s1",
+      "kind": "span",
+      "service": "checkout",
+      "ts": "10:45:15",
+      "text": "grpc.health.v1.Health/Check",
+      "value": 0
+    },
+    {
+      "id": "s2",
+      "kind": "span",
+      "service": "frontend-proxy",
+      "ts": "10:45:15",
+      "text": "GET",
+      "value": 963
+    },
+    {
+      "id": "s3",
+      "kind": "span",
+      "service": "frontend-proxy",
+      "ts": "10:45:15",
+      "text": "router frontend egress",
+      "value": 944
+    },
+    {
+      "id": "s4",
+      "kind": "span",
+      "service": "flagd",
+      "ts": "10:45:18",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean",
+      "value": 5
+    },
+    {
+      "id": "s5",
+      "kind": "span",
+      "service": "flagd",
+      "ts": "10:45:13",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean",
+      "value": 2
+    },
+    {
+      "id": "s6",
+      "kind": "span",
+      "service": "flagd",
+      "ts": "10:45:18",
+      "text": "resolveBoolean",
+      "value": 1
+    },
+    {
+      "id": "s7",
+      "kind": "span",
+      "service": "cart",
+      "ts": "10:45:13",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean",
+      "value": 310
+    },
+    {
+      "id": "s8",
+      "kind": "span",
+      "service": "cart",
+      "ts": "10:45:13",
+      "text": "POST",
+      "value": 309
+    },
+    {
+      "id": "s9",
+      "kind": "span",
+      "service": "cart",
+      "ts": "10:45:13",
+      "text": "valkey-cart:6379",
+      "value": 11
+    },
+    {
+      "id": "l1",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "10:47:54",
+      "text": "[2026-12-11 10:41:58.245][49][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 503 while exporting the OTLP message"
+    },
+    {
+      "id": "l2",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "10:47:54",
+      "text": "[2026-12-11 10:42:01.449][56][error][tracing] [source/extensions/tracers/opentelemetry/http_trace_exporter.cc:86] OTLP HTTP exporter received a non-success status code: 503 while exporting the OTLP message"
+    },
+    {
+      "id": "l3",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "10:47:54",
+      "text": "[2026-12-11 10:42:01.768][56][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 503 while exporting the OTLP message"
+    },
+    {
+      "id": "l4",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "10:47:54",
+      "text": "[2026-12-11 10:42:02.082][46][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 503 while exporting the OTLP message"
+    },
+    {
+      "id": "l5",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "10:47:54",
+      "text": "[2026-12-11 10:42:02.479][46][error][tracing] [source/extensions/tracers/opentelemetry/http_trace_exporter.cc:86] OTLP HTTP exporter received a non-success status code: 503 while exporting the OTLP message"
+    },
+    {
+      "id": "l6",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "10:47:54",
+      "text": "[2026-12-11 10:42:03.089][50][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 503 while exporting the OTLP message"
+    },
+    {
+      "id": "l7",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "10:47:54",
+      "text": "[2026-12-11 10:42:03.277][47][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 503 while exporting the OTLP message"
+    },
+    {
+      "id": "l8",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "10:47:54",
+      "text": "[2026-12-11 10:42:04.423][54][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 503 while exporting the OTLP message"
+    },
+    {
+      "id": "l9",
+      "kind": "log",
+      "service": "product-catalog",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:01 Post \"http://otel-collector:4318/v1/logs\": dial tcp 172.19.0.26:4318: connect: connection refused"
+    },
+    {
+      "id": "l10",
+      "kind": "log",
+      "service": "product-catalog",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:04 Post \"http://otel-collector:4318/v1/logs\": dial tcp 172.19.0.26:4318: connect: connection refused"
+    },
+    {
+      "id": "l11",
+      "kind": "log",
+      "service": "product-catalog",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:05 failed to upload metrics: Post \"http://otel-collector:4318/v1/metrics\": dial tcp 172.19.0.26:4318: connect: connection refused"
+    },
+    {
+      "id": "l12",
+      "kind": "log",
+      "service": "product-catalog",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:09 Post \"http://otel-collector:4318/v1/logs\": dial tcp 172.19.0.26:4318: connect: connection refused"
+    },
+    {
+      "id": "l13",
+      "kind": "log",
+      "service": "product-catalog",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:11 traces export: exporter export timeout: retry-able request failure: Post \"http://otel-collector:4318/v1/traces\": dial tcp 172.19.0.26:4318: connect: connection refused"
+    },
+    {
+      "id": "l14",
+      "kind": "log",
+      "service": "product-catalog",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:18 Post \"http://otel-collector:4318/v1/logs\": dial tcp 172.19.0.26:4318: connect: connection refused"
+    },
+    {
+      "id": "l15",
+      "kind": "log",
+      "service": "product-catalog",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:23 traces export: exporter export timeout: retry-able request failure: Post \"http://otel-collector:4318/v1/traces\": dial tcp 172.19.0.26:4318: connect: connection refused"
+    },
+    {
+      "id": "l16",
+      "kind": "log",
+      "service": "product-catalog",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:33 traces export: Post \"http://otel-collector:4318/v1/traces\": exporter export timeout"
+    },
+    {
+      "id": "l17",
+      "kind": "log",
+      "service": "load-generator",
+      "ts": "10:47:54",
+      "text": "2026-12-11 10:41:57,928 ERROR [opentelemetry.exporter.otlp.proto.http.log_exporter] [http.py:230] [trace_id=0 span_id=0 resource.service.name=load-generator trace_sampled=False] - Failed to export logs batch due to timeout, max retries or s"
+    },
+    {
+      "id": "l18",
+      "kind": "log",
+      "service": "load-generator",
+      "ts": "10:47:54",
+      "text": "2026-12-11 10:41:58,495 ERROR [opentelemetry.exporter.otlp.proto.http.trace_exporter] [http.py:230] [trace_id=0 span_id=0 resource.service.name=load-generator trace_sampled=False] - Failed to export spans batch due to timeout, max retries o"
+    },
+    {
+      "id": "l19",
+      "kind": "log",
+      "service": "load-generator",
+      "ts": "10:47:54",
+      "text": "2026-12-11 10:41:58,653 WARNING [opentelemetry.exporter.otlp.proto.http.metric_exporter] [http.py:236] [trace_id=0 span_id=0 resource.service.name=load-generator trace_sampled=False] - Transient error HTTPConnectionPool(host='otel-collector"
+    },
+    {
+      "id": "l20",
+      "kind": "log",
+      "service": "load-generator",
+      "ts": "10:47:54",
+      "text": "2026-12-11 10:41:59,007 WARNING [opentelemetry.exporter.otlp.proto.http.log_exporter] [http.py:236] [trace_id=0 span_id=0 resource.service.name=load-generator trace_sampled=False] - Transient error HTTPConnectionPool(host='otel-collector', "
+    },
+    {
+      "id": "l21",
+      "kind": "log",
+      "service": "load-generator",
+      "ts": "10:47:54",
+      "text": "2026-12-11 10:41:59,586 WARNING [opentelemetry.exporter.otlp.proto.http.metric_exporter] [http.py:236] [trace_id=0 span_id=0 resource.service.name=load-generator trace_sampled=False] - Transient error HTTPConnectionPool(host='otel-collector"
+    },
+    {
+      "id": "l22",
+      "kind": "log",
+      "service": "load-generator",
+      "ts": "10:47:54",
+      "text": "2026-12-11 10:42:00,133 WARNING [opentelemetry.exporter.otlp.proto.http.log_exporter] [http.py:236] [trace_id=0 span_id=0 resource.service.name=load-generator trace_sampled=False] - Transient error HTTPConnectionPool(host='otel-collector', "
+    },
+    {
+      "id": "l23",
+      "kind": "log",
+      "service": "load-generator",
+      "ts": "10:47:54",
+      "text": "2026-12-11 10:42:01,566 WARNING [opentelemetry.exporter.otlp.proto.http.metric_exporter] [http.py:236] [trace_id=0 span_id=0 resource.service.name=load-generator trace_sampled=False] - Transient error HTTPConnectionPool(host='otel-collector"
+    },
+    {
+      "id": "l24",
+      "kind": "log",
+      "service": "load-generator",
+      "ts": "10:47:54",
+      "text": "2026-12-11 10:42:03,598 WARNING [opentelemetry.exporter.otlp.proto.http.trace_exporter] [http.py:236] [trace_id=0 span_id=0 resource.service.name=load-generator trace_sampled=False] - Transient error HTTPConnectionPool(host='otel-collector'"
+    },
+    {
+      "id": "l25",
+      "kind": "log",
+      "service": "currency",
+      "ts": "10:47:54",
+      "text": "[Error] File: /opentelemetry-cpp/exporters/otlp/src/otlp_http_client.cc:251 [OTLP HTTP Client] Session state: connection failed.Failed to connect to otel-collector:4318 after 5263 ms: Could not connect to server"
+    },
+    {
+      "id": "l26",
+      "kind": "log",
+      "service": "currency",
+      "ts": "10:47:54",
+      "text": "[Error] File: /opentelemetry-cpp/exporters/otlp/src/otlp_http_exporter.cc:349 [OTLP TRACE HTTP Exporter] ERROR: Export 1 trace span(s) error: 1"
+    },
+    {
+      "id": "l27",
+      "kind": "log",
+      "service": "currency",
+      "ts": "10:47:54",
+      "text": "[Error] File: /opentelemetry-cpp/exporters/otlp/src/otlp_http_client.cc:251 [OTLP HTTP Client] Session state: connection failed.Could not resolve host: otel-collector (DNS server returned general failure)"
+    },
+    {
+      "id": "l28",
+      "kind": "log",
+      "service": "shipping",
+      "ts": "10:47:54",
+      "text": "\u001b[2m2026-12-11T10:46:02.621114Z\u001b[0m \u001b[33m WARN\u001b[0m \u001b[2mopentelemetry-otlp\u001b[0m\u001b[2m:\u001b[0m \u001b[3mname\u001b[0m\u001b[2m=\u001b[0m\"Export.Failed.Exhausted\" \u001b[3moperation\u001b[0m\u001b[2m=\u001b[0m\"HttpLogsClient.Export\" \u001b[3mretries\u001b[0m\u001b[2m=\u001b[0m3 OTLP export exhausted retries "
+    },
+    {
+      "id": "l29",
+      "kind": "log",
+      "service": "shipping",
+      "ts": "10:47:54",
+      "text": "\u001b[2m2026-12-11T10:46:02.628784Z\u001b[0m \u001b[31mERROR\u001b[0m \u001b[2mopentelemetry_sdk\u001b[0m\u001b[2m:\u001b[0m \u001b[3mname\u001b[0m\u001b[2m=\u001b[0m\"BatchLogProcessor.ExportError\" \u001b[3merror\u001b[0m\u001b[2m=\u001b[0m\"Operation failed: HTTP export failed: network error\""
+    },
+    {
+      "id": "l30",
+      "kind": "log",
+      "service": "shipping",
+      "ts": "10:47:54",
+      "text": "\u001b[2m2026-12-11T10:46:04.608928Z\u001b[0m \u001b[33m WARN\u001b[0m \u001b[2mopentelemetry-otlp\u001b[0m\u001b[2m:\u001b[0m \u001b[3mname\u001b[0m\u001b[2m=\u001b[0m\"Export.Failed.Exhausted\" \u001b[3moperation\u001b[0m\u001b[2m=\u001b[0m\"HttpLogsClient.Export\" \u001b[3mretries\u001b[0m\u001b[2m=\u001b[0m3 OTLP export exhausted retries "
+    },
+    {
+      "id": "l31",
+      "kind": "log",
+      "service": "shipping",
+      "ts": "10:47:54",
+      "text": "\u001b[2m2026-12-11T10:46:04.609323Z\u001b[0m \u001b[31mERROR\u001b[0m \u001b[2mopentelemetry_sdk\u001b[0m\u001b[2m:\u001b[0m \u001b[3mname\u001b[0m\u001b[2m=\u001b[0m\"BatchLogProcessor.ExportError\" \u001b[3merror\u001b[0m\u001b[2m=\u001b[0m\"Operation failed: HTTP export failed: network error\""
+    },
+    {
+      "id": "l32",
+      "kind": "log",
+      "service": "shipping",
+      "ts": "10:47:54",
+      "text": "\u001b[2m2026-12-11T10:46:06.766346Z\u001b[0m \u001b[31mERROR\u001b[0m \u001b[2mshipping::shipping_service\u001b[0m\u001b[2m:\u001b[0m Failed to get quote: code: 'Unknown error', message: \"Failed to call quote service: Timeout while waiting for response\" \u001b[3merror\u001b[0m\u001b[2m=\u001b[0mcod"
+    },
+    {
+      "id": "l33",
+      "kind": "log",
+      "service": "shipping",
+      "ts": "10:47:54",
+      "text": "\u001b[2m2026-12-11T10:46:06.778087Z\u001b[0m \u001b[31mERROR\u001b[0m \u001b[2mshipping::shipping_service\u001b[0m\u001b[2m:\u001b[0m Failed to get quote: code: 'Unknown error', message: \"Failed to call quote service: Timeout while waiting for response\" \u001b[3merror\u001b[0m\u001b[2m=\u001b[0mcod"
+    },
+    {
+      "id": "l34",
+      "kind": "log",
+      "service": "shipping",
+      "ts": "10:47:54",
+      "text": "\u001b[2m2026-12-11T10:46:08.621975Z\u001b[0m \u001b[33m WARN\u001b[0m \u001b[2mopentelemetry-otlp\u001b[0m\u001b[2m:\u001b[0m \u001b[3mname\u001b[0m\u001b[2m=\u001b[0m\"Export.Failed.Exhausted\" \u001b[3moperation\u001b[0m\u001b[2m=\u001b[0m\"HttpLogsClient.Export\" \u001b[3mretries\u001b[0m\u001b[2m=\u001b[0m3 OTLP export exhausted retries "
+    },
+    {
+      "id": "l35",
+      "kind": "log",
+      "service": "shipping",
+      "ts": "10:47:54",
+      "text": "\u001b[2m2026-12-11T10:46:08.622065Z\u001b[0m \u001b[31mERROR\u001b[0m \u001b[2mopentelemetry_sdk\u001b[0m\u001b[2m:\u001b[0m \u001b[3mname\u001b[0m\u001b[2m=\u001b[0m\"BatchLogProcessor.ExportError\" \u001b[3merror\u001b[0m\u001b[2m=\u001b[0m\"Operation failed: HTTP export failed: network error\""
+    },
+    {
+      "id": "l36",
+      "kind": "log",
+      "service": "currency",
+      "ts": "10:47:54",
+      "text": "[Error] File: /opentelemetry-cpp/exporters/otlp/src/otlp_http_log_record_exporter.cc:354 [OTLP LOG HTTP Exporter] ERROR: Export 1 log(s) error: 1"
+    },
+    {
+      "id": "l37",
+      "kind": "log",
+      "service": "currency",
+      "ts": "10:47:54",
+      "text": "[Error] File: /opentelemetry-cpp/exporters/otlp/src/otlp_http_client.cc:251 [OTLP HTTP Client] Session state: connection failed.Failed to connect to otel-collector:4318 after 70 ms: Could not connect to server"
+    },
+    {
+      "id": "l38",
+      "kind": "log",
+      "service": "currency",
+      "ts": "10:47:54",
+      "text": "[Error] File: /opentelemetry-cpp/exporters/otlp/src/otlp_http_exporter.cc:349 [OTLP TRACE HTTP Exporter] ERROR: Export 1 trace span(s) error: 1"
+    },
+    {
+      "id": "l39",
+      "kind": "log",
+      "service": "currency",
+      "ts": "10:47:54",
+      "text": "[Error] File: /opentelemetry-cpp/exporters/otlp/src/otlp_http_client.cc:251 [OTLP HTTP Client] Session state: connection failed.Failed to connect to otel-collector:4318 after 130 ms: Could not connect to server"
+    },
+    {
+      "id": "l40",
+      "kind": "log",
+      "service": "currency",
+      "ts": "10:47:54",
+      "text": "[Error] File: /opentelemetry-cpp/exporters/otlp/src/otlp_http_log_record_exporter.cc:354 [OTLP LOG HTTP Exporter] ERROR: Export 1 log(s) error: 1"
+    },
+    {
+      "id": "l41",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "10:47:54",
+      "text": "{\"level\":50,\"time\":1796985942164,\"pid\":1,\"hostname\":\"d530b80bc8ff\",\"trace_id\":\"23dd372a5140faf611f80ddc8b81faea\",\"span_id\":\"68648e46efccc1db\",\"trace_flags\":\"01\",\"err\":{\"type\":\"Error\",\"message\":\"4 DEADLINE_EXCEEDED: ClientCall started after "
+    },
+    {
+      "id": "l42",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "10:47:54",
+      "text": "Error: 4 DEADLINE_EXCEEDED: ClientCall started after CallOptions deadline was exceeded. Deadline has been exceeded for 0.080129998s waiting for name_resolver"
+    },
+    {
+      "id": "l43",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "10:47:54",
+      "text": "at callErrorFromStatus (/app/node_modules/@grpc/grpc-js/build/src/call.js:32:19)"
+    },
+    {
+      "id": "l44",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "10:47:54",
+      "text": "{\"level\":50,\"time\":1796985967035,\"pid\":1,\"hostname\":\"d530b80bc8ff\",\"trace_id\":\"9606c5db0f2fcb2c16b49da2bb1090c3\",\"span_id\":\"1be48dcadd6bcde6\",\"trace_flags\":\"01\",\"err\":{\"type\":\"Error\",\"message\":\"13 INTERNAL: shipping quote failure: failed PO"
+    },
+    {
+      "id": "l45",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "10:47:54",
+      "text": "{\"level\":50,\"time\":1796985967042,\"pid\":1,\"hostname\":\"d530b80bc8ff\",\"trace_id\":\"f112b00499a69bef294ee1473a560535\",\"span_id\":\"b52204f5d4109b62\",\"trace_flags\":\"01\",\"err\":{\"type\":\"Error\",\"message\":\"13 INTERNAL: shipping quote failure: failed PO"
+    },
+    {
+      "id": "l46",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "10:47:54",
+      "text": "{\"level\":50,\"time\":1796985988950,\"pid\":1,\"hostname\":\"d530b80bc8ff\",\"trace_id\":\"4a2c5a8db3a1f286d8389092748f705c\",\"span_id\":\"5ed4836b7f3be4f0\",\"trace_flags\":\"01\",\"err\":{\"type\":\"Error\",\"message\":\"13 INTERNAL: shipping quote failure: failed PO"
+    },
+    {
+      "id": "l47",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "10:47:54",
+      "text": "{\"level\":50,\"time\":1796986039610,\"pid\":1,\"hostname\":\"d530b80bc8ff\",\"trace_id\":\"b99c044fd67206f28b124fb2cae9011b\",\"span_id\":\"28601388487541b0\",\"trace_flags\":\"01\",\"err\":{\"type\":\"Error\",\"message\":\"13 INTERNAL: shipping quote failure: failed PO"
+    },
+    {
+      "id": "l48",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "10:47:54",
+      "text": "{\"level\":50,\"time\":1796986060662,\"pid\":1,\"hostname\":\"d530b80bc8ff\",\"trace_id\":\"6e83ce67dd71352e69c007c1b1c4516e\",\"span_id\":\"b2f408060207ef61\",\"trace_flags\":\"01\",\"err\":{\"type\":\"Error\",\"message\":\"4 DEADLINE_EXCEEDED: CallOptions deadline exce"
+    },
+    {
+      "id": "l49",
+      "kind": "log",
+      "service": "cart",
+      "ts": "10:47:54",
+      "text": "warn: Microsoft.AspNetCore.Server.Kestrel[22]"
+    },
+    {
+      "id": "l50",
+      "kind": "log",
+      "service": "image-provider",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:01 [error] 9#26: OTel export failure: failed to connect to all addresses; last error: UNKNOWN: ipv4:172.19.0.26:4317: Failed to connect to remote host: Connection refused"
+    },
+    {
+      "id": "l51",
+      "kind": "log",
+      "service": "image-provider",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:06 [error] 9#26: OTel export failure: failed to connect to all addresses; last error: UNKNOWN: ipv4:172.19.0.26:4317: Failed to connect to remote host: Connection refused"
+    },
+    {
+      "id": "l52",
+      "kind": "log",
+      "service": "image-provider",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:11 [error] 9#26: OTel export failure: failed to connect to all addresses; last error: UNKNOWN: ipv4:172.19.0.26:4317: Failed to connect to remote host: Connection refused"
+    },
+    {
+      "id": "l53",
+      "kind": "log",
+      "service": "image-provider",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:16 [error] 9#26: OTel export failure: failed to connect to all addresses; last error: UNKNOWN: ipv4:172.19.0.26:4317: Failed to connect to remote host: Connection refused"
+    },
+    {
+      "id": "l54",
+      "kind": "log",
+      "service": "image-provider",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:26 [error] 9#26: OTel export failure: failed to connect to all addresses; last error: UNKNOWN: ipv4:172.19.0.26:4317: Failed to connect to remote host: Connection refused"
+    },
+    {
+      "id": "l55",
+      "kind": "log",
+      "service": "image-provider",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:36 [error] 9#26: OTel export failure: failed to connect to all addresses; last error: UNKNOWN: ipv4:172.19.0.26:4317: Failed to connect to remote host: Connection refused"
+    },
+    {
+      "id": "l56",
+      "kind": "log",
+      "service": "image-provider",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:41 [error] 9#26: OTel export failure: failed to connect to all addresses; last error: UNKNOWN: ipv4:172.19.0.26:4317: Failed to connect to remote host: Connection refused"
+    },
+    {
+      "id": "l57",
+      "kind": "log",
+      "service": "image-provider",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:46 [error] 9#26: OTel export failure: failed to connect to all addresses; last error: UNKNOWN: ipv4:172.19.0.26:4317: Failed to connect to remote host: Connection refused"
+    },
+    {
+      "id": "l58",
+      "kind": "log",
+      "service": "quote",
+      "ts": "10:47:54",
+      "text": "OpenTelemetry: [error] Export failure [exception] Export retry limit exceeded [previous] cURL error 7: Failed to connect to otel-collector:4318 after 2 ms: Could not connect to server (see https://curl.se/libcurl/c/libcurl-errors.html) for "
+    },
+    {
+      "id": "l59",
+      "kind": "log",
+      "service": "quote",
+      "ts": "10:47:54",
+      "text": "OpenTelemetry: [error] Export failure [exception] Export retry limit exceeded [previous] cURL error 7: Failed to connect to otel-collector:4318 after 25 ms: Could not connect to server (see https://curl.se/libcurl/c/libcurl-errors.html) for"
+    },
+    {
+      "id": "l60",
+      "kind": "log",
+      "service": "quote",
+      "ts": "10:47:54",
+      "text": "OpenTelemetry: [error] Export failure [exception] Export timeout exceeded [previous] cURL error 7: Failed to connect to otel-collector:4318 after 13 ms: Could not connect to server (see https://curl.se/libcurl/c/libcurl-errors.html) for htt"
+    },
+    {
+      "id": "l61",
+      "kind": "log",
+      "service": "quote",
+      "ts": "10:47:54",
+      "text": "OpenTelemetry: [error] Export failure [exception] Export retry limit exceeded [previous] cURL error 7: Failed to connect to otel-collector:4318 after 0 ms: Could not connect to server (see https://curl.se/libcurl/c/libcurl-errors.html) for "
+    },
+    {
+      "id": "l62",
+      "kind": "log",
+      "service": "quote",
+      "ts": "10:47:54",
+      "text": "OpenTelemetry: [error] Export failure [exception] Export retry limit exceeded [previous] cURL error 7: Failed to connect to otel-collector:4318 after 0 ms: Could not connect to server (see https://curl.se/libcurl/c/libcurl-errors.html) for "
+    },
+    {
+      "id": "l63",
+      "kind": "log",
+      "service": "quote",
+      "ts": "10:47:54",
+      "text": "OpenTelemetry: [error] Export failure [exception] Export timeout exceeded [previous] cURL error 28: Connection timed out after 10001 milliseconds (see https://curl.se/libcurl/c/libcurl-errors.html) for http://otel-collector:4318/v1/logs"
+    },
+    {
+      "id": "l64",
+      "kind": "log",
+      "service": "quote",
+      "ts": "10:47:54",
+      "text": "OpenTelemetry: [error] Export failure [exception] Export retry limit exceeded [previous] cURL error 7: Failed to connect to otel-collector:4318 after 3 ms: Could not connect to server (see https://curl.se/libcurl/c/libcurl-errors.html) for "
+    },
+    {
+      "id": "l65",
+      "kind": "log",
+      "service": "quote",
+      "ts": "10:47:54",
+      "text": "OpenTelemetry: [error] Export failure [exception] Export retry limit exceeded [previous] cURL error 7: Failed to connect to otel-collector:4318 after 3 ms: Could not connect to server (see https://curl.se/libcurl/c/libcurl-errors.html) for "
+    },
+    {
+      "id": "l66",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "10:47:54",
+      "text": "2026-12-11T10:41:55.974Z ERROR 1 --- [recommendation] [lector:4318/...] i.o.exporter.otlp.internal.HttpExporter  : Failed to export 23 metrics. The request could not be executed."
+    },
+    {
+      "id": "l67",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "10:47:54",
+      "text": "java.net.ConnectException: Failed to connect to otel-collector/172.19.0.26:4318"
+    },
+    {
+      "id": "l68",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "10:47:54",
+      "text": "Caused by: java.net.ConnectException: Connection refused"
+    },
+    {
+      "id": "l69",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "10:47:54",
+      "text": "2026-12-11T10:41:55.945Z ERROR 1 --- [recommendation] [lector:4318/...] i.o.exporter.otlp.internal.HttpExporter  : Failed to export 1 logs. The request could not be executed."
+    },
+    {
+      "id": "l70",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "10:47:54",
+      "text": "java.net.ConnectException: Failed to connect to otel-collector/172.19.0.26:4318"
+    },
+    {
+      "id": "l71",
+      "kind": "log",
+      "service": "telemetry-docs",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:01 [error] 8#23: OTel export failure: failed to connect to all addresses; last error: UNKNOWN: ipv4:172.19.0.26:4317: Failed to connect to remote host: Connection refused"
+    },
+    {
+      "id": "l72",
+      "kind": "log",
+      "service": "telemetry-docs",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:06 [error] 8#23: OTel export failure: failed to connect to all addresses; last error: UNKNOWN: ipv4:172.19.0.26:4317: Failed to connect to remote host: Connection refused"
+    },
+    {
+      "id": "l73",
+      "kind": "log",
+      "service": "telemetry-docs",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:11 [error] 8#23: OTel export failure: failed to connect to all addresses; last error: UNKNOWN: ipv4:172.19.0.26:4317: Failed to connect to remote host: Connection refused"
+    },
+    {
+      "id": "l74",
+      "kind": "log",
+      "service": "telemetry-docs",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:21 [error] 8#23: OTel export failure: failed to connect to all addresses; last error: UNKNOWN: ipv4:172.19.0.26:4317: Failed to connect to remote host: Connection refused"
+    },
+    {
+      "id": "l75",
+      "kind": "log",
+      "service": "telemetry-docs",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:26 [error] 8#23: OTel export failure: failed to connect to all addresses; last error: UNKNOWN: ipv4:172.19.0.26:4317: Failed to connect to remote host: Connection refused"
+    },
+    {
+      "id": "l76",
+      "kind": "log",
+      "service": "telemetry-docs",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:36 [error] 8#23: OTel export failure: failed to connect to all addresses; last error: UNKNOWN: ipv4:172.19.0.26:4317: Failed to connect to remote host: Connection refused"
+    },
+    {
+      "id": "l77",
+      "kind": "log",
+      "service": "telemetry-docs",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:41 [error] 8#23: OTel export failure: failed to connect to all addresses; last error: UNKNOWN: ipv4:172.19.0.26:4317: Failed to connect to remote host: Connection refused"
+    },
+    {
+      "id": "l78",
+      "kind": "log",
+      "service": "telemetry-docs",
+      "ts": "10:47:54",
+      "text": "2026/12/11 10:42:46 [error] 8#23: OTel export failure: failed to connect to all addresses; last error: UNKNOWN: ipv4:172.19.0.26:4317: Failed to connect to remote host: Connection refused"
+    },
+    {
+      "id": "l79",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "10:47:54",
+      "text": "Caused by: java.net.ConnectException: Connection refused"
+    },
+    {
+      "id": "l80",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "10:47:54",
+      "text": "2026-12-11T10:41:56.243Z  WARN 1 --- [recommendation] [Reader-worker-1] i.o.s.m.export.PeriodicMetricReader      : Exporter failed"
+    },
+    {
+      "id": "l81",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "10:47:54",
+      "text": "2026-12-11T10:42:06.497Z ERROR 1 --- [recommendation] [lector:4318/...] i.o.exporter.otlp.internal.HttpExporter  : Failed to export 6 logs. The request could not be executed."
+    }
+  ],
+  "groundTruth": {
+    "faultId": "F01",
+    "type": "resource-exhaustion",
+    "rootCauseService": "ad"
+  },
+  "provenance": {
+    "origin": "OpenTelemetry Demo (open source), run by the team on a team-owned machine",
+    "collector": "harness/collect.mjs",
+    "demoCommit": "ac5145a",
+    "collectedAt": "2026-12-11T10:49:02.851Z",
+    "platform": "win32 x64",
+    "node": "v24.15.0",
+    "containsClientData": false
+  }
+}

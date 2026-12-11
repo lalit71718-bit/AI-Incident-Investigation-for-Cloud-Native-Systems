@@ -1,0 +1,623 @@
+{
+  "id": "run-f04-20261211035413",
+  "title": "Collected run 1211035413",
+  "window": "03:49:13 - 03:54:13",
+  "alerts": [
+    "flagd p95 latency > 1200ms",
+    "checkout p95 latency > 1200ms",
+    "cart p95 latency > 6500ms",
+    "frontend p95 latency > 9250ms",
+    "ad p95 latency > 7875ms",
+    "frontend-proxy p95 latency > 15000ms"
+  ],
+  "note": "Collected from the OpenTelemetry Demo.",
+  "source": "collected",
+  "telemetry": [
+    {
+      "id": "m1",
+      "kind": "metric",
+      "service": "flagd",
+      "ts": "03:54:13",
+      "text": "p95_latency_ms",
+      "value": 1200
+    },
+    {
+      "id": "m2",
+      "kind": "metric",
+      "service": "checkout",
+      "ts": "03:54:13",
+      "text": "p95_latency_ms",
+      "value": 1200
+    },
+    {
+      "id": "m3",
+      "kind": "metric",
+      "service": "image-provider",
+      "ts": "03:54:13",
+      "text": "p95_latency_ms",
+      "value": 2
+    },
+    {
+      "id": "m4",
+      "kind": "metric",
+      "service": "cart",
+      "ts": "03:54:13",
+      "text": "p95_latency_ms",
+      "value": 6500
+    },
+    {
+      "id": "m5",
+      "kind": "metric",
+      "service": "frontend",
+      "ts": "03:54:13",
+      "text": "p95_latency_ms",
+      "value": 9250
+    },
+    {
+      "id": "m6",
+      "kind": "metric",
+      "service": "ad",
+      "ts": "03:54:13",
+      "text": "p95_latency_ms",
+      "value": 7875
+    },
+    {
+      "id": "m7",
+      "kind": "metric",
+      "service": "frontend-proxy",
+      "ts": "03:54:13",
+      "text": "p95_latency_ms",
+      "value": 15000
+    },
+    {
+      "id": "m8",
+      "kind": "metric",
+      "service": "load-generator",
+      "ts": "03:54:13",
+      "text": "p95_latency_ms",
+      "value": 15000
+    },
+    {
+      "id": "m9",
+      "kind": "metric",
+      "service": "product-catalog",
+      "ts": "03:54:13",
+      "text": "p95_latency_ms",
+      "value": 4438
+    },
+    {
+      "id": "m10",
+      "kind": "metric",
+      "service": "telemetry-docs",
+      "ts": "03:54:13",
+      "text": "p95_latency_ms",
+      "value": 2
+    },
+    {
+      "id": "m11",
+      "kind": "metric",
+      "service": "frontend-proxy",
+      "ts": "03:54:13",
+      "text": "error_rate_per_s",
+      "value": 0.029
+    },
+    {
+      "id": "m12",
+      "kind": "metric",
+      "service": "frontend",
+      "ts": "03:54:13",
+      "text": "error_rate_per_s",
+      "value": 0
+    },
+    {
+      "id": "m13",
+      "kind": "metric",
+      "service": "load-generator",
+      "ts": "03:54:13",
+      "text": "error_rate_per_s",
+      "value": 0.026
+    },
+    {
+      "id": "m14",
+      "kind": "metric",
+      "service": "ad",
+      "ts": "03:54:13",
+      "text": "error_rate_per_s",
+      "value": 0.013
+    },
+    {
+      "id": "m15",
+      "kind": "metric",
+      "service": "flagd",
+      "ts": "03:54:13",
+      "text": "error_rate_per_s",
+      "value": 0.017
+    },
+    {
+      "id": "m16",
+      "kind": "metric",
+      "service": "payment",
+      "ts": "03:54:13",
+      "text": "error_rate_per_s",
+      "value": 0
+    },
+    {
+      "id": "m17",
+      "kind": "metric",
+      "service": "checkout",
+      "ts": "03:54:13",
+      "text": "error_rate_per_s",
+      "value": 0.004
+    },
+    {
+      "id": "m18",
+      "kind": "metric",
+      "service": "product-catalog",
+      "ts": "03:54:13",
+      "text": "error_rate_per_s",
+      "value": 0.005
+    },
+    {
+      "id": "s1",
+      "kind": "span",
+      "service": "image-provider",
+      "ts": "03:54:07",
+      "text": "GET /status",
+      "value": 0
+    },
+    {
+      "id": "s2",
+      "kind": "span",
+      "service": "image-provider",
+      "ts": "03:54:04",
+      "text": "GET /status",
+      "value": 0
+    },
+    {
+      "id": "s3",
+      "kind": "span",
+      "service": "image-provider",
+      "ts": "03:53:59",
+      "text": "GET /status",
+      "value": 0
+    },
+    {
+      "id": "s4",
+      "kind": "span",
+      "service": "ad",
+      "ts": "03:52:41",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean [error]",
+      "value": 1485
+    },
+    {
+      "id": "s5",
+      "kind": "span",
+      "service": "ad",
+      "ts": "03:52:43",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean [error]",
+      "value": 542
+    },
+    {
+      "id": "s6",
+      "kind": "span",
+      "service": "ad",
+      "ts": "03:50:19",
+      "text": "GET /metrics",
+      "value": 9354
+    },
+    {
+      "id": "s7",
+      "kind": "span",
+      "service": "frontend-proxy",
+      "ts": "03:51:44",
+      "text": "GET [error]",
+      "value": 16871
+    },
+    {
+      "id": "s8",
+      "kind": "span",
+      "service": "frontend-proxy",
+      "ts": "03:51:45",
+      "text": "GET [error]",
+      "value": 16526
+    },
+    {
+      "id": "s9",
+      "kind": "span",
+      "service": "frontend-proxy",
+      "ts": "03:51:45",
+      "text": "GET [error]",
+      "value": 15860
+    },
+    {
+      "id": "s10",
+      "kind": "span",
+      "service": "load-generator",
+      "ts": "03:51:44",
+      "text": "GET [error]",
+      "value": 17796
+    },
+    {
+      "id": "s11",
+      "kind": "span",
+      "service": "load-generator",
+      "ts": "03:51:45",
+      "text": "GET [error]",
+      "value": 17065
+    },
+    {
+      "id": "s12",
+      "kind": "span",
+      "service": "load-generator",
+      "ts": "03:52:02",
+      "text": "GET [error]",
+      "value": 15807
+    },
+    {
+      "id": "s13",
+      "kind": "span",
+      "service": "checkout",
+      "ts": "03:52:35",
+      "text": "grpc.health.v1.Health/Check [error]",
+      "value": 52
+    },
+    {
+      "id": "s14",
+      "kind": "span",
+      "service": "checkout",
+      "ts": "03:52:03",
+      "text": "grpc.health.v1.Health/Check",
+      "value": 1182
+    },
+    {
+      "id": "s15",
+      "kind": "span",
+      "service": "checkout",
+      "ts": "03:52:23",
+      "text": "grpc.health.v1.Health/Check",
+      "value": 557
+    },
+    {
+      "id": "s16",
+      "kind": "span",
+      "service": "product-catalog",
+      "ts": "03:52:15",
+      "text": "astronomy-db [error]",
+      "value": 12
+    },
+    {
+      "id": "s17",
+      "kind": "span",
+      "service": "product-catalog",
+      "ts": "03:52:14",
+      "text": "oteldemo.ProductCatalogService/GetProduct",
+      "value": 3614
+    },
+    {
+      "id": "s18",
+      "kind": "span",
+      "service": "product-catalog",
+      "ts": "03:52:14",
+      "text": "oteldemo.ProductCatalogService/GetProduct",
+      "value": 3024
+    },
+    {
+      "id": "s19",
+      "kind": "span",
+      "service": "cart",
+      "ts": "03:53:41",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean",
+      "value": 4360
+    },
+    {
+      "id": "s20",
+      "kind": "span",
+      "service": "cart",
+      "ts": "03:53:41",
+      "text": "POST",
+      "value": 4230
+    },
+    {
+      "id": "s21",
+      "kind": "span",
+      "service": "cart",
+      "ts": "03:53:48",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean",
+      "value": 1121
+    },
+    {
+      "id": "s22",
+      "kind": "span",
+      "service": "telemetry-docs",
+      "ts": "03:54:15",
+      "text": "GET",
+      "value": 0
+    },
+    {
+      "id": "s23",
+      "kind": "span",
+      "service": "telemetry-docs",
+      "ts": "03:54:04",
+      "text": "GET",
+      "value": 0
+    },
+    {
+      "id": "s24",
+      "kind": "span",
+      "service": "telemetry-docs",
+      "ts": "03:53:57",
+      "text": "GET",
+      "value": 0
+    },
+    {
+      "id": "s25",
+      "kind": "span",
+      "service": "frontend",
+      "ts": "03:49:46",
+      "text": "GET /",
+      "value": 17946
+    },
+    {
+      "id": "s26",
+      "kind": "span",
+      "service": "frontend",
+      "ts": "03:51:53",
+      "text": "GET /",
+      "value": 17827
+    },
+    {
+      "id": "s27",
+      "kind": "span",
+      "service": "frontend",
+      "ts": "03:49:47",
+      "text": "GET /",
+      "value": 16567
+    },
+    {
+      "id": "s28",
+      "kind": "span",
+      "service": "flagd",
+      "ts": "03:52:49",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean [error]",
+      "value": 16
+    },
+    {
+      "id": "s29",
+      "kind": "span",
+      "service": "flagd",
+      "ts": "03:54:08",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean [error]",
+      "value": 3
+    },
+    {
+      "id": "s30",
+      "kind": "span",
+      "service": "flagd",
+      "ts": "03:54:08",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean",
+      "value": 3134
+    },
+    {
+      "id": "l1",
+      "kind": "log",
+      "service": "load-generator",
+      "ts": "03:54:13",
+      "text": "/usr/src/app/locustfile.py:30: DeprecationWarning: The opentelemetry.exporter.otlp.proto.http._log_exporter module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.exporter.otlp.proto.http.log_ex"
+    },
+    {
+      "id": "l2",
+      "kind": "log",
+      "service": "load-generator",
+      "ts": "03:54:13",
+      "text": "/usr/src/app/locustfile.py:31: DeprecationWarning: The opentelemetry.sdk._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.sdk.logs instead."
+    },
+    {
+      "id": "l3",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "03:54:13",
+      "text": "[2026-12-11 03:50:00.924][35][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l4",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "03:54:13",
+      "text": "[2026-12-11 03:50:02.679][32][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l5",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "03:54:13",
+      "text": "[2026-12-11 03:50:10.218][35][error][tracing] [source/extensions/tracers/opentelemetry/http_trace_exporter.cc:86] OTLP HTTP exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l6",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "03:54:13",
+      "text": "[2026-12-11 03:50:26.221][34][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l7",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "03:54:13",
+      "text": "[2026-12-11 03:50:32.868][25][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l8",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "03:54:13",
+      "text": "[2026-12-11 03:50:51.725][36][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l9",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "03:54:13",
+      "text": "[2026-12-11 03:50:52.049][43][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l10",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "03:54:13",
+      "text": "[2026-12-11 03:51:00.356][35][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l11",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "03:54:13",
+      "text": "{\"level\":50,\"time\":1796961278979,\"pid\":1,\"hostname\":\"4fea21ab91e7\",\"trace_id\":\"02ac37ccde4e3ed71901d1c9cce29add\",\"span_id\":\"410f31f975fe8044\",\"trace_flags\":\"01\",\"err\":{\"type\":\"Error\",\"message\":\"4 DEADLINE_EXCEEDED: ClientCall started after "
+    },
+    {
+      "id": "l12",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "03:54:13",
+      "text": "Error: 4 DEADLINE_EXCEEDED: ClientCall started after CallOptions deadline was exceeded. Deadline has been exceeded for 11.374834864s waiting for name_resolver"
+    },
+    {
+      "id": "l13",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "03:54:13",
+      "text": "at callErrorFromStatus (/app/node_modules/@grpc/grpc-js/build/src/call.js:32:19)"
+    },
+    {
+      "id": "l14",
+      "kind": "log",
+      "service": "ad",
+      "ts": "03:54:13",
+      "text": "[otel.javaagent 2026-12-11 03:50:15:102 +0000] [OkHttp http://otel-collector:4318/...] ERROR io.opentelemetry.exporter.otlp.internal.HttpExporter - Failed to export 39 metrics. The request could not be executed."
+    },
+    {
+      "id": "l15",
+      "kind": "log",
+      "service": "ad",
+      "ts": "03:54:13",
+      "text": "java.io.InterruptedIOException: timeout"
+    },
+    {
+      "id": "l16",
+      "kind": "log",
+      "service": "ad",
+      "ts": "03:54:13",
+      "text": "at okhttp3.internal.connection.RealCall.timeoutExit(RealCall.kt:469)"
+    },
+    {
+      "id": "l17",
+      "kind": "log",
+      "service": "ad",
+      "ts": "03:54:13",
+      "text": "Caused by: java.net.SocketException: Socket closed"
+    },
+    {
+      "id": "l18",
+      "kind": "log",
+      "service": "ad",
+      "ts": "03:54:13",
+      "text": "[otel.javaagent 2026-12-11 03:50:15:350 +0000] [PeriodicMetricReader-worker-1] WARN io.opentelemetry.sdk.metrics.export.PeriodicMetricReader - Exporter failed"
+    },
+    {
+      "id": "l19",
+      "kind": "log",
+      "service": "ad",
+      "ts": "03:54:13",
+      "text": "[otel.javaagent 2026-12-11 03:50:21:668 +0000] [OkHttp http://otel-collector:4318/...] ERROR io.opentelemetry.exporter.otlp.internal.HttpExporter - Failed to export 1 spans. The request could not be executed."
+    },
+    {
+      "id": "l20",
+      "kind": "log",
+      "service": "ad",
+      "ts": "03:54:13",
+      "text": "java.io.InterruptedIOException: timeout"
+    },
+    {
+      "id": "l21",
+      "kind": "log",
+      "service": "ad",
+      "ts": "03:54:13",
+      "text": "at okhttp3.internal.connection.RealCall.timeoutExit(RealCall.kt:469)"
+    },
+    {
+      "id": "l22",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "03:54:13",
+      "text": "2026-12-11T03:53:58.553Z  WARN 1 --- [recommendation] [ault-executor-6] io.opentelemetry.usage                   : OpenTelemetry API usage issue detected. To see more details, enable FINEST logging for io.opentelemetry.usage. Stacktraces ar"
+    },
+    {
+      "id": "l23",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "03:54:13",
+      "text": "2026-12-11T03:49:46.343Z\tinfo\tfranz\tkzap@v1.1.2/kzap.go:114\tmetadata update triggered\t{\"resource\": {\"service.instance.id\": \"f51f0a12-72ad-4269-b185-f276726ac982\", \"service.name\": \"otelcol-contrib\", \"service.version\": \"0.166.0\"}, \"otelcol.co"
+    },
+    {
+      "id": "l24",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "03:54:13",
+      "text": "2026-12-11T03:49:48.713Z\twarn\tfranz\tkzap@v1.1.2/kzap.go:116\tunable to open connection to broker\t{\"resource\": {\"service.instance.id\": \"f51f0a12-72ad-4269-b185-f276726ac982\", \"service.name\": \"otelcol-contrib\", \"service.version\": \"0.166.0\"}, \""
+    },
+    {
+      "id": "l25",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "03:54:13",
+      "text": "2026-12-11T03:49:48.751Z\twarn\tdocker@v0.166.0/docker.go:229\tCould not fetch docker containerStats for container\t{\"resource\": {\"service.instance.id\": \"f51f0a12-72ad-4269-b185-f276726ac982\", \"service.name\": \"otelcol-contrib\", \"service.version"
+    },
+    {
+      "id": "l26",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "03:54:13",
+      "text": "2026-12-11T03:49:48.756Z\twarn\tdocker@v0.166.0/docker.go:229\tCould not fetch docker containerStats for container\t{\"resource\": {\"service.instance.id\": \"f51f0a12-72ad-4269-b185-f276726ac982\", \"service.name\": \"otelcol-contrib\", \"service.version"
+    },
+    {
+      "id": "l27",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "03:54:13",
+      "text": "2026-12-11T03:49:48.761Z\twarn\tdocker@v0.166.0/docker.go:229\tCould not fetch docker containerStats for container\t{\"resource\": {\"service.instance.id\": \"f51f0a12-72ad-4269-b185-f276726ac982\", \"service.name\": \"otelcol-contrib\", \"service.version"
+    },
+    {
+      "id": "l28",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "03:54:13",
+      "text": "2026-12-11T03:49:48.761Z\terror\tdocker@v0.166.0/docker.go:441\tCould not inspect updated container\t{\"resource\": {\"service.instance.id\": \"f51f0a12-72ad-4269-b185-f276726ac982\", \"service.name\": \"otelcol-contrib\", \"service.version\": \"0.166.0\"}, "
+    },
+    {
+      "id": "l29",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "03:54:13",
+      "text": "2026-12-11T03:49:48.780Z\twarn\tdocker@v0.166.0/docker.go:229\tCould not fetch docker containerStats for container\t{\"resource\": {\"service.instance.id\": \"f51f0a12-72ad-4269-b185-f276726ac982\", \"service.name\": \"otelcol-contrib\", \"service.version"
+    },
+    {
+      "id": "l30",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "03:54:13",
+      "text": "2026-12-11T03:49:48.782Z\twarn\tdocker@v0.166.0/docker.go:229\tCould not fetch docker containerStats for container\t{\"resource\": {\"service.instance.id\": \"f51f0a12-72ad-4269-b185-f276726ac982\", \"service.name\": \"otelcol-contrib\", \"service.version"
+    },
+    {
+      "id": "e1",
+      "kind": "event",
+      "service": "flagd",
+      "ts": "03:50:11",
+      "text": "Feature flag configuration changed"
+    }
+  ],
+  "groundTruth": {
+    "faultId": "F04",
+    "type": "dependency-failure",
+    "rootCauseService": "payment"
+  }
+}

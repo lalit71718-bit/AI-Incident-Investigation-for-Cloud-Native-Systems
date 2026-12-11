@@ -12,7 +12,7 @@ from . import repo
 MIN_SCENARIOS = 5          # fewer scored real faults than this: no accuracy claim at all
 TARGET_TOP3 = 0.75         # target stated in docs/EVALUATION.md (a target, not a result)
 CATALOGUED_FAULTS = 12
-COMPLETION = {"percent": 50, "asOf": "2026-12-11", "source": "docs/REQUIREMENTS_PROGRESS.md",
+COMPLETION = {"percent": 58, "asOf": "2026-12-11", "source": "docs/REQUIREMENTS_PROGRESS.md",
               "rule": "Strict count: only work that is built and verified counts in full; built but never run for real is capped at 50%; planned is 0%."}
 
 LEVELS = {
@@ -22,11 +22,38 @@ LEVELS = {
     "not-established": "No evidence yet",
 }
 
-# Real collected faults scored so far (docs/results/eval-live-f04.json). Used when this database holds no evaluation.
+# Real collected faults scored so far (docs/results/eval-live-all.json, 10 faults, 2026-12-11). Used when this database holds no evaluation.
 RECORDED_EVALUATIONS = [
+    {"faultId": "F01", "truth": "ad", "aegis": ["product-catalog", "frontend", "frontend-proxy"], "aegisRank": None,
+     "baseline": ["product-catalog"], "baselineRank": None,
+     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
+    {"faultId": "F02", "truth": "ad", "aegis": ["product-catalog", "ad", "frontend-proxy"], "aegisRank": 2,
+     "baseline": ["product-catalog"], "baselineRank": None,
+     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
     {"faultId": "F04", "truth": "payment", "aegis": ["shipping", "quote", "checkout"], "aegisRank": None,
-     "baseline": ["quote", "shipping", "checkout"], "baselineRank": None,
-     "source": "docs/results/eval-live-f04.md", "recordedOn": "2026-12-11"},
+     "baseline": ["quote", "shipping"], "baselineRank": None,
+     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
+    {"faultId": "F05", "truth": "product-catalog", "aegis": ["product-catalog", "recommendation", "frontend"], "aegisRank": 1,
+     "baseline": ["product-catalog"], "baselineRank": 1,
+     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
+    {"faultId": "F06", "truth": "cart", "aegis": ["product-catalog", "frontend", "recommendation"], "aegisRank": None,
+     "baseline": ["product-catalog"], "baselineRank": None,
+     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
+    {"faultId": "F07", "truth": "ad", "aegis": ["cart", "checkout", "product-catalog"], "aegisRank": None,
+     "baseline": ["cart"], "baselineRank": None,
+     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
+    {"faultId": "F08", "truth": "payment", "aegis": ["product-catalog", "frontend", "checkout"], "aegisRank": None,
+     "baseline": [], "baselineRank": None,
+     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
+    {"faultId": "F09", "truth": "image-provider", "aegis": ["product-catalog", "recommendation", "ad"], "aegisRank": None,
+     "baseline": ["product-catalog"], "baselineRank": None,
+     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
+    {"faultId": "F11", "truth": "frontend", "aegis": ["product-catalog", "payment", "recommendation"], "aegisRank": None,
+     "baseline": ["product-catalog"], "baselineRank": None,
+     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
+    {"faultId": "F12", "truth": "recommendation", "aegis": ["product-catalog", "frontend", "checkout"], "aegisRank": None,
+     "baseline": ["product-catalog"], "baselineRank": None,
+     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
 ]
 
 ASSESSMENTS = [
@@ -87,8 +114,10 @@ def build(conn) -> dict:
     assessments = [dict(a, levelLabel=LEVELS[a["level"]]) for a in ASSESSMENTS]
     assessments.insert(0, {"area": "Diagnosis accuracy", "level": acc["level"], "levelLabel": acc["label"], "evidence": acc["detail"], "doc": "docs/EVALUATION.md"})
     total = int(ver["total"])
-    headline = ("Prototype: the checking and approval mechanisms work, but diagnosis accuracy is not yet established."
-                if acc["level"] == "not-established" else f"Prototype: diagnosis accuracy is {acc['label'].lower()} on a small sample.")
+    if acc["level"] == "not-established":
+        headline = "Prototype: the checking and approval mechanisms work, but diagnosis accuracy is not yet established."
+    else:
+        headline = f"Prototype: the checking and approval mechanisms work, but diagnosis accuracy is {acc['label'].lower()} on a small sample ({acc['detail']})"
     return {
         "headline": headline,
         "accuracy": dict(acc, source=source, rows=[{k: r[k] for k in ("faultId", "truth", "aegis", "aegisRank")} for r in rows]),

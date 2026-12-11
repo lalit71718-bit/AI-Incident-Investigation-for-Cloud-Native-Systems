@@ -1,0 +1,720 @@
+{
+  "id": "run-f07-20261211132916",
+  "title": "Collected run 1211132916",
+  "window": "13:22:16 - 13:29:16",
+  "alerts": [
+    "checkout p95 latency > 8417ms",
+    "recommendation p95 latency > 4813ms",
+    "frontend-web p95 latency > 15000ms",
+    "load-generator p95 latency > 15000ms",
+    "frontend p95 latency > 8939ms",
+    "ad p95 latency > 1140ms"
+  ],
+  "note": "Collected from the OpenTelemetry Demo.",
+  "source": "collected",
+  "telemetry": [
+    {
+      "id": "m1",
+      "kind": "metric",
+      "service": "checkout",
+      "ts": "13:29:16",
+      "text": "p95_latency_ms",
+      "value": 8417
+    },
+    {
+      "id": "m2",
+      "kind": "metric",
+      "service": "recommendation",
+      "ts": "13:29:16",
+      "text": "p95_latency_ms",
+      "value": 4813
+    },
+    {
+      "id": "m3",
+      "kind": "metric",
+      "service": "cart",
+      "ts": "13:29:16",
+      "text": "p95_latency_ms",
+      "value": 960
+    },
+    {
+      "id": "m4",
+      "kind": "metric",
+      "service": "frontend-web",
+      "ts": "13:29:16",
+      "text": "p95_latency_ms",
+      "value": 15000
+    },
+    {
+      "id": "m5",
+      "kind": "metric",
+      "service": "currency",
+      "ts": "13:29:16",
+      "text": "p95_latency_ms",
+      "value": 8
+    },
+    {
+      "id": "m6",
+      "kind": "metric",
+      "service": "load-generator",
+      "ts": "13:29:16",
+      "text": "p95_latency_ms",
+      "value": 15000
+    },
+    {
+      "id": "m7",
+      "kind": "metric",
+      "service": "frontend",
+      "ts": "13:29:16",
+      "text": "p95_latency_ms",
+      "value": 8939
+    },
+    {
+      "id": "m8",
+      "kind": "metric",
+      "service": "ad",
+      "ts": "13:29:16",
+      "text": "p95_latency_ms",
+      "value": 1140
+    },
+    {
+      "id": "m9",
+      "kind": "metric",
+      "service": "flagd",
+      "ts": "13:29:16",
+      "text": "p95_latency_ms",
+      "value": 185
+    },
+    {
+      "id": "m10",
+      "kind": "metric",
+      "service": "frontend-proxy",
+      "ts": "13:29:16",
+      "text": "p95_latency_ms",
+      "value": 8692
+    },
+    {
+      "id": "m11",
+      "kind": "metric",
+      "service": "product-catalog",
+      "ts": "13:29:16",
+      "text": "p95_latency_ms",
+      "value": 9616
+    },
+    {
+      "id": "m12",
+      "kind": "metric",
+      "service": "image-provider",
+      "ts": "13:29:16",
+      "text": "p95_latency_ms",
+      "value": 2
+    },
+    {
+      "id": "m13",
+      "kind": "metric",
+      "service": "product-catalog",
+      "ts": "13:29:16",
+      "text": "error_rate_per_s",
+      "value": 0.13
+    },
+    {
+      "id": "m14",
+      "kind": "metric",
+      "service": "load-generator",
+      "ts": "13:29:16",
+      "text": "error_rate_per_s",
+      "value": 0.143
+    },
+    {
+      "id": "m15",
+      "kind": "metric",
+      "service": "checkout",
+      "ts": "13:29:16",
+      "text": "error_rate_per_s",
+      "value": 0.012
+    },
+    {
+      "id": "m16",
+      "kind": "metric",
+      "service": "recommendation",
+      "ts": "13:29:16",
+      "text": "error_rate_per_s",
+      "value": 0.093
+    },
+    {
+      "id": "m17",
+      "kind": "metric",
+      "service": "ad",
+      "ts": "13:29:16",
+      "text": "error_rate_per_s",
+      "value": 0
+    },
+    {
+      "id": "m18",
+      "kind": "metric",
+      "service": "payment",
+      "ts": "13:29:16",
+      "text": "error_rate_per_s",
+      "value": 0
+    },
+    {
+      "id": "m19",
+      "kind": "metric",
+      "service": "frontend-web",
+      "ts": "13:29:16",
+      "text": "error_rate_per_s",
+      "value": 0.019
+    },
+    {
+      "id": "m20",
+      "kind": "metric",
+      "service": "flagd",
+      "ts": "13:29:16",
+      "text": "error_rate_per_s",
+      "value": 0.009
+    },
+    {
+      "id": "m21",
+      "kind": "metric",
+      "service": "frontend",
+      "ts": "13:29:16",
+      "text": "error_rate_per_s",
+      "value": 0.54
+    },
+    {
+      "id": "m22",
+      "kind": "metric",
+      "service": "frontend-proxy",
+      "ts": "13:29:16",
+      "text": "error_rate_per_s",
+      "value": 0.261
+    },
+    {
+      "id": "m23",
+      "kind": "metric",
+      "service": "shipping",
+      "ts": "13:29:16",
+      "text": "error_rate_per_s",
+      "value": 0
+    },
+    {
+      "id": "s1",
+      "kind": "span",
+      "service": "ad",
+      "ts": "13:26:51",
+      "text": "oteldemo.AdService/GetAds",
+      "value": 1889
+    },
+    {
+      "id": "s2",
+      "kind": "span",
+      "service": "ad",
+      "ts": "13:27:27",
+      "text": "GET /metrics",
+      "value": 1362
+    },
+    {
+      "id": "s3",
+      "kind": "span",
+      "service": "ad",
+      "ts": "13:24:51",
+      "text": "oteldemo.AdService/GetAds",
+      "value": 1193
+    },
+    {
+      "id": "s4",
+      "kind": "span",
+      "service": "frontend-proxy",
+      "ts": "13:27:24",
+      "text": "POST [error]",
+      "value": 26002
+    },
+    {
+      "id": "s5",
+      "kind": "span",
+      "service": "frontend-proxy",
+      "ts": "13:27:25",
+      "text": "GET [error]",
+      "value": 22965
+    },
+    {
+      "id": "s6",
+      "kind": "span",
+      "service": "frontend-proxy",
+      "ts": "13:27:37",
+      "text": "GET [error]",
+      "value": 18134
+    },
+    {
+      "id": "s7",
+      "kind": "span",
+      "service": "product-catalog",
+      "ts": "13:25:28",
+      "text": "oteldemo.ProductCatalogService/GetProduct [error]",
+      "value": 8667
+    },
+    {
+      "id": "s8",
+      "kind": "span",
+      "service": "product-catalog",
+      "ts": "13:25:44",
+      "text": "oteldemo.ProductCatalogService/GetProduct [error]",
+      "value": 8509
+    },
+    {
+      "id": "s9",
+      "kind": "span",
+      "service": "product-catalog",
+      "ts": "13:26:30",
+      "text": "oteldemo.ProductCatalogService/GetProduct [error]",
+      "value": 8383
+    },
+    {
+      "id": "s10",
+      "kind": "span",
+      "service": "currency",
+      "ts": "13:24:40",
+      "text": "oteldemo.CurrencyService/GetSupportedCurrencies",
+      "value": 8
+    },
+    {
+      "id": "s11",
+      "kind": "span",
+      "service": "currency",
+      "ts": "13:27:08",
+      "text": "oteldemo.CurrencyService/GetSupportedCurrencies",
+      "value": 5
+    },
+    {
+      "id": "s12",
+      "kind": "span",
+      "service": "currency",
+      "ts": "13:25:19",
+      "text": "oteldemo.CurrencyService/GetSupportedCurrencies",
+      "value": 3
+    },
+    {
+      "id": "s13",
+      "kind": "span",
+      "service": "cart",
+      "ts": "13:27:37",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean",
+      "value": 177057
+    },
+    {
+      "id": "s14",
+      "kind": "span",
+      "service": "cart",
+      "ts": "13:27:37",
+      "text": "POST",
+      "value": 174952
+    },
+    {
+      "id": "s15",
+      "kind": "span",
+      "service": "cart",
+      "ts": "13:27:40",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean",
+      "value": 158224
+    },
+    {
+      "id": "s16",
+      "kind": "span",
+      "service": "load-generator",
+      "ts": "13:27:32",
+      "text": "GET [error]",
+      "value": 236233
+    },
+    {
+      "id": "s17",
+      "kind": "span",
+      "service": "load-generator",
+      "ts": "13:27:32",
+      "text": "POST [error]",
+      "value": 235745
+    },
+    {
+      "id": "s18",
+      "kind": "span",
+      "service": "load-generator",
+      "ts": "13:27:25",
+      "text": "GET [error]",
+      "value": 226202
+    },
+    {
+      "id": "s19",
+      "kind": "span",
+      "service": "image-provider",
+      "ts": "13:27:41",
+      "text": "GET /status",
+      "value": 0
+    },
+    {
+      "id": "s20",
+      "kind": "span",
+      "service": "image-provider",
+      "ts": "13:30:51",
+      "text": "GET /status",
+      "value": 0
+    },
+    {
+      "id": "s21",
+      "kind": "span",
+      "service": "image-provider",
+      "ts": "13:29:18",
+      "text": "GET /status",
+      "value": 0
+    },
+    {
+      "id": "s22",
+      "kind": "span",
+      "service": "recommendation",
+      "ts": "13:26:18",
+      "text": "oteldemo.RecommendationService/ListRecommendations [error]",
+      "value": 4133
+    },
+    {
+      "id": "s23",
+      "kind": "span",
+      "service": "recommendation",
+      "ts": "13:26:18",
+      "text": "get_product_list [error]",
+      "value": 3829
+    },
+    {
+      "id": "s24",
+      "kind": "span",
+      "service": "recommendation",
+      "ts": "13:26:18",
+      "text": "oteldemo.ProductCatalogService/ListProducts [error]",
+      "value": 3088
+    },
+    {
+      "id": "s25",
+      "kind": "span",
+      "service": "frontend",
+      "ts": "13:27:24",
+      "text": "POST /api/checkout [error]",
+      "value": 229032
+    },
+    {
+      "id": "s26",
+      "kind": "span",
+      "service": "frontend",
+      "ts": "13:27:24",
+      "text": "executing api route (pages) /api/checkout [error]",
+      "value": 228956
+    },
+    {
+      "id": "s27",
+      "kind": "span",
+      "service": "frontend",
+      "ts": "13:27:24",
+      "text": "oteldemo.CheckoutService/PlaceOrder [error]",
+      "value": 228804
+    },
+    {
+      "id": "s28",
+      "kind": "span",
+      "service": "frontend-web",
+      "ts": "13:25:18",
+      "text": "GET [error]",
+      "value": 2747
+    },
+    {
+      "id": "s29",
+      "kind": "span",
+      "service": "frontend-web",
+      "ts": "13:25:18",
+      "text": "GET [error]",
+      "value": 2732
+    },
+    {
+      "id": "s30",
+      "kind": "span",
+      "service": "frontend-web",
+      "ts": "13:27:09",
+      "text": "GET [error]",
+      "value": 2638
+    },
+    {
+      "id": "s31",
+      "kind": "span",
+      "service": "flagd",
+      "ts": "13:27:26",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean [error]",
+      "value": 843
+    },
+    {
+      "id": "s32",
+      "kind": "span",
+      "service": "flagd",
+      "ts": "13:27:26",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean [error]",
+      "value": 556
+    },
+    {
+      "id": "s33",
+      "kind": "span",
+      "service": "flagd",
+      "ts": "13:27:05",
+      "text": "flagd.evaluation.v1.Service/EventStream",
+      "value": 9029
+    },
+    {
+      "id": "s34",
+      "kind": "span",
+      "service": "checkout",
+      "ts": "13:27:24",
+      "text": "oteldemo.CheckoutService/PlaceOrder [error]",
+      "value": 204479
+    },
+    {
+      "id": "s35",
+      "kind": "span",
+      "service": "checkout",
+      "ts": "13:25:58",
+      "text": "oteldemo.CheckoutService/PlaceOrder [error]",
+      "value": 9355
+    },
+    {
+      "id": "s36",
+      "kind": "span",
+      "service": "checkout",
+      "ts": "13:26:10",
+      "text": "oteldemo.CheckoutService/PlaceOrder [error]",
+      "value": 8667
+    },
+    {
+      "id": "l1",
+      "kind": "log",
+      "service": "email",
+      "ts": "13:29:16",
+      "text": "E, [2026-12-11T13:29:19.316457 #1] ERROR -- : OpenTelemetry error: PeriodicMetricReader timed out while collecting metrics; skipped exporting them."
+    },
+    {
+      "id": "l2",
+      "kind": "log",
+      "service": "product-catalog",
+      "ts": "13:29:16",
+      "text": "2026/12/11 13:30:46 Post \"http://otel-collector:4318/v1/logs\": exporter export timeout"
+    },
+    {
+      "id": "l3",
+      "kind": "log",
+      "service": "product-catalog",
+      "ts": "13:29:16",
+      "text": "2026/12/11 13:30:55 failed to upload metrics: context deadline exceeded"
+    },
+    {
+      "id": "l4",
+      "kind": "log",
+      "service": "product-catalog",
+      "ts": "13:29:16",
+      "text": "2026/12/11 13:31:09 failed to upload metrics: Post \"http://otel-collector:4318/v1/metrics\": exporter export timeout"
+    },
+    {
+      "id": "l5",
+      "kind": "log",
+      "service": "shipping",
+      "ts": "13:29:16",
+      "text": "\u001b[2m2026-12-11T13:29:35.039905Z\u001b[0m \u001b[33m WARN\u001b[0m \u001b[2mopentelemetry-otlp\u001b[0m\u001b[2m:\u001b[0m \u001b[3mname\u001b[0m\u001b[2m=\u001b[0m\"Export.Failed.DeadlineExceeded\" \u001b[3moperation\u001b[0m\u001b[2m=\u001b[0m\"HttpMetricsClient.Export\" \u001b[3mretries\u001b[0m\u001b[2m=\u001b[0m0 \u001b[3melapsed_ms\u001b[0m\u001b["
+    },
+    {
+      "id": "l6",
+      "kind": "log",
+      "service": "shipping",
+      "ts": "13:29:16",
+      "text": "\u001b[2m2026-12-11T13:29:39.464344Z\u001b[0m \u001b[31mERROR\u001b[0m \u001b[2mopentelemetry_sdk\u001b[0m\u001b[2m:\u001b[0m \u001b[3mname\u001b[0m\u001b[2m=\u001b[0m\"PeriodicReader.ExportError\" \u001b[3merror\u001b[0m\u001b[2m=\u001b[0m\"Operation failed: HTTP export failed: network error\""
+    },
+    {
+      "id": "l7",
+      "kind": "log",
+      "service": "shipping",
+      "ts": "13:29:16",
+      "text": "\u001b[2m2026-12-11T13:30:45.045457Z\u001b[0m \u001b[33m WARN\u001b[0m \u001b[2mopentelemetry-otlp\u001b[0m\u001b[2m:\u001b[0m \u001b[3mname\u001b[0m\u001b[2m=\u001b[0m\"Export.Failed.DeadlineExceeded\" \u001b[3moperation\u001b[0m\u001b[2m=\u001b[0m\"HttpMetricsClient.Export\" \u001b[3mretries\u001b[0m\u001b[2m=\u001b[0m0 \u001b[3melapsed_ms\u001b[0m\u001b["
+    },
+    {
+      "id": "l8",
+      "kind": "log",
+      "service": "shipping",
+      "ts": "13:29:16",
+      "text": "\u001b[2m2026-12-11T13:30:45.150712Z\u001b[0m \u001b[31mERROR\u001b[0m \u001b[2mopentelemetry_sdk\u001b[0m\u001b[2m:\u001b[0m \u001b[3mname\u001b[0m\u001b[2m=\u001b[0m\"PeriodicReader.ExportError\" \u001b[3merror\u001b[0m\u001b[2m=\u001b[0m\"Operation failed: HTTP export failed: network error\""
+    },
+    {
+      "id": "l9",
+      "kind": "log",
+      "service": "shipping",
+      "ts": "13:29:16",
+      "text": "\u001b[2m2026-12-11T13:30:55.529999Z\u001b[0m \u001b[33m WARN\u001b[0m \u001b[2mopentelemetry-otlp\u001b[0m\u001b[2m:\u001b[0m \u001b[3mname\u001b[0m\u001b[2m=\u001b[0m\"Export.Failed.DeadlineExceeded\" \u001b[3moperation\u001b[0m\u001b[2m=\u001b[0m\"HttpMetricsClient.Export\" \u001b[3mretries\u001b[0m\u001b[2m=\u001b[0m0 \u001b[3melapsed_ms\u001b[0m\u001b["
+    },
+    {
+      "id": "l10",
+      "kind": "log",
+      "service": "shipping",
+      "ts": "13:29:16",
+      "text": "\u001b[2m2026-12-11T13:30:55.549712Z\u001b[0m \u001b[31mERROR\u001b[0m \u001b[2mopentelemetry_sdk\u001b[0m\u001b[2m:\u001b[0m \u001b[3mname\u001b[0m\u001b[2m=\u001b[0m\"PeriodicReader.ExportError\" \u001b[3merror\u001b[0m\u001b[2m=\u001b[0m\"Operation failed: HTTP export failed: network error\""
+    },
+    {
+      "id": "l11",
+      "kind": "log",
+      "service": "quote",
+      "ts": "13:29:16",
+      "text": "OpenTelemetry: [error] Export failure [exception] Export timeout exceeded [previous] cURL error 28: Operation timed out after 10156 milliseconds with 0 bytes received (see https://curl.se/libcurl/c/libcurl-errors.html) for http://otel-colle"
+    },
+    {
+      "id": "l12",
+      "kind": "log",
+      "service": "currency",
+      "ts": "13:29:16",
+      "text": "[Error] File: /opentelemetry-cpp/exporters/otlp/src/otlp_http_client.cc:276 [OTLP HTTP Client] Session state: request send failed.Operation timed out after 10280 milliseconds with 0 bytes received"
+    },
+    {
+      "id": "l13",
+      "kind": "log",
+      "service": "currency",
+      "ts": "13:29:16",
+      "text": "[Error] File: /opentelemetry-cpp/exporters/otlp/src/otlp_http_metric_exporter.cc:368 [OTLP METRIC HTTP Exporter] ERROR: Export 1 metric(s) error: 1"
+    },
+    {
+      "id": "l14",
+      "kind": "log",
+      "service": "currency",
+      "ts": "13:29:16",
+      "text": "[Error] File: /opentelemetry-cpp/exporters/otlp/src/otlp_http_client.cc:251 [OTLP HTTP Client] Session state: connection failed.Resolving timed out after 17398 milliseconds"
+    },
+    {
+      "id": "l15",
+      "kind": "log",
+      "service": "currency",
+      "ts": "13:29:16",
+      "text": "[Error] File: /opentelemetry-cpp/exporters/otlp/src/otlp_http_metric_exporter.cc:368 [OTLP METRIC HTTP Exporter] ERROR: Export 1 metric(s) error: 1"
+    },
+    {
+      "id": "l16",
+      "kind": "log",
+      "service": "currency",
+      "ts": "13:29:16",
+      "text": "[Error] File: /opentelemetry-cpp/exporters/otlp/src/otlp_http_client.cc:276 [OTLP HTTP Client] Session state: request send failed.Operation timed out after 10002 milliseconds with 0 bytes received"
+    },
+    {
+      "id": "l17",
+      "kind": "log",
+      "service": "currency",
+      "ts": "13:29:16",
+      "text": "[Error] File: /opentelemetry-cpp/exporters/otlp/src/otlp_http_metric_exporter.cc:368 [OTLP METRIC HTTP Exporter] ERROR: Export 1 metric(s) error: 1"
+    },
+    {
+      "id": "l18",
+      "kind": "log",
+      "service": "cart",
+      "ts": "13:29:16",
+      "text": "warn: Microsoft.AspNetCore.Server.Kestrel[22]"
+    },
+    {
+      "id": "l19",
+      "kind": "log",
+      "service": "cart",
+      "ts": "13:29:16",
+      "text": "warn: Microsoft.AspNetCore.Server.Kestrel[22]"
+    },
+    {
+      "id": "l20",
+      "kind": "log",
+      "service": "cart",
+      "ts": "13:29:16",
+      "text": "Connection failed. Disposing the object"
+    },
+    {
+      "id": "l21",
+      "kind": "log",
+      "service": "cart",
+      "ts": "13:29:16",
+      "text": "fail: cart.cartstore.ValkeyCartStore[1444252036]"
+    },
+    {
+      "id": "l22",
+      "kind": "log",
+      "service": "cart",
+      "ts": "13:29:16",
+      "text": "Failed to apply valkeyMemoryPressure to Valkey"
+    },
+    {
+      "id": "l23",
+      "kind": "log",
+      "service": "cart",
+      "ts": "13:29:16",
+      "text": "StackExchange.Redis.RedisTimeoutException: The message timed out in the backlog attempting to send because no connection became available, command=GET, timeout: 5000, inst: 0, qu: 0, qs: 0, aw: False, bw: CheckingForTimeout, rs: NotStarted,"
+    },
+    {
+      "id": "l24",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "13:29:16",
+      "text": "2026-12-11T13:31:10.724Z ERROR 1 --- [recommendation] [lector:4318/...] i.o.exporter.otlp.internal.HttpExporter  : Failed to export 38 metrics. The request could not be executed."
+    },
+    {
+      "id": "l25",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "13:29:16",
+      "text": "java.io.InterruptedIOException: timeout"
+    },
+    {
+      "id": "l26",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "13:29:16",
+      "text": "at okhttp3.internal.connection.RealCall.timeoutExit(RealCall.kt:469) ~[okhttp-jvm-5.5.1.jar!/:na]"
+    },
+    {
+      "id": "l27",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "13:29:16",
+      "text": "Caused by: java.net.SocketException: Socket closed"
+    },
+    {
+      "id": "l28",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "13:29:16",
+      "text": "2026-12-11T13:31:16.036Z  WARN 1 --- [recommendation] [Reader-worker-1] i.o.s.m.export.PeriodicMetricReader      : Exporter failed"
+    },
+    {
+      "id": "l29",
+      "kind": "log",
+      "service": "ad",
+      "ts": "13:29:16",
+      "text": "[otel.javaagent 2026-12-11 13:31:07:663 +0000] [OkHttp http://otel-collector:4318/...] ERROR io.opentelemetry.exporter.otlp.internal.HttpExporter - Failed to export 1 spans. The request could not be executed."
+    },
+    {
+      "id": "l30",
+      "kind": "log",
+      "service": "ad",
+      "ts": "13:29:16",
+      "text": "java.io.InterruptedIOException: timeout"
+    },
+    {
+      "id": "l31",
+      "kind": "log",
+      "service": "ad",
+      "ts": "13:29:16",
+      "text": "at okhttp3.internal.connection.RealCall.timeoutExit(RealCall.kt:469)"
+    }
+  ],
+  "groundTruth": {
+    "faultId": "F07",
+    "type": "dependency-failure",
+    "rootCauseService": "ad"
+  },
+  "provenance": {
+    "origin": "OpenTelemetry Demo (open source), run by the team on a team-owned machine",
+    "collector": "harness/collect.mjs",
+    "demoCommit": "ac5145a",
+    "collectedAt": "2026-12-11T13:31:51.804Z",
+    "platform": "win32 x64",
+    "node": "v24.15.0",
+    "containsClientData": false
+  }
+}
