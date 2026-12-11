@@ -2,7 +2,7 @@
 
 Team **404BRAIN** · CODERED'26 · Problem Statement 02, *AI Incident Investigation for Cloud-Native Systems* (NTT DATA / Niveus)
 
-**Live prototype:** https://aegis-incident-investigation.vercel.app (workbench at [`/dashboard`](https://aegis-incident-investigation.vercel.app/dashboard))
+**Live prototype:** https://aegis-incident-investigation.vercel.app (create an account on the sign-in page, then use the dashboard and the workbench)
 
 AEGIS is an AI assistant for the first minutes of a cloud incident. It reads logs, metrics and traces, asks Gemini for the most likely root causes, **proves every claim by checking the cited evidence with plain code**, and waits for a human to confirm and approve any fix. It proposes dry-run actions only and never changes a system.
 
@@ -12,12 +12,13 @@ AEGIS is an AI assistant for the first minutes of a cloud incident. It reads log
 
 ## Try it in 3 minutes
 
-1. Open the [workbench](https://aegis-incident-investigation.vercel.app/dashboard). The free API sleeps when idle, so the first request can take about a minute.
-2. Pick the sample incident *Checkout latency spike* and click **Run Investigation**. Watch the live steps: intake, bounded telemetry fetch, redaction, context control, Gemini request, evidence audit.
-3. Open a hypothesis. Each claim lists evidence ids such as `l3` or `m2`; open them and see the exact log line or metric. A badge shows whether the citations were verified.
-4. Click **Confirm Diagnosis** (or **Correct Diagnosis** / **Reject Hypothesis**), then **Approve Dry-Run** for the proposed action (or **Block Unsafe Action**). It is a dry run: nothing is executed anywhere.
-5. Click **Check recovery** to compare the telemetry before and after, and read the **Audit log** panel: every run and decision is recorded. (**Run Evaluation** is disabled on the public site because it makes many model calls; it returns an error there by design.)
-6. Optional: use **Incident intake** to submit your own alert text. Do not paste real or confidential data (see the data notice on the form).
+1. Open the [live site](https://aegis-incident-investigation.vercel.app) and click **Open platform**. **Create an account** (any email and a password of 10+ characters; use a password you use nowhere else), then sign in. The free API sleeps when idle, so the first request can take about a minute.
+2. The **Dashboard** shows how far the platform can be trusted today: an accuracy confidence level with the rule behind it, claims checked, real faults scored (including the miss), and a rating with evidence for each area. Click **Open the workbench**.
+3. Pick the sample incident *Checkout latency spike* and click **Run Investigation**. Watch the live steps: intake, bounded telemetry fetch, redaction, context control, Gemini request, evidence audit.
+4. Open a hypothesis. Each claim lists evidence ids such as `l3` or `m2`; open them and see the exact log line or metric. A badge shows whether the citations were verified.
+5. Click **Confirm Diagnosis** (or **Correct Diagnosis** / **Reject Hypothesis**), then **Approve Dry-Run** for the proposed action (or **Block Unsafe Action**). It is a dry run: nothing is executed anywhere.
+6. Click **Check recovery** to compare the telemetry before and after, and read the **Audit log** panel: every run and decision is recorded, with the account that did it. (**Run Evaluation** is disabled on the public site because it makes many model calls; it returns an error there by design.)
+7. Optional: use **Incident intake** to submit your own alert text. Do not paste real or confidential data (see the data notice on the form).
 
 The mode label always tells you what produced a result: `GEMINI`, `GEMINI + ADK AGENT`, or `OFFLINE RULES · NO MODEL` (a transparent rule-based fallback used when Gemini is unavailable or the daily cap is reached).
 
@@ -70,7 +71,8 @@ Default model: `gemini-2.5-flash`. The key lives only in server settings, never 
 - **Approval is server-enforced** and recorded in an append-only audit table (a PostgreSQL trigger blocks updates and deletes).
 - **Redaction** of secrets and emails before analysis and before display; ground-truth labels never leave the server.
 - **Public-site limits** (`AEGIS_PUBLIC=1`): per-visitor and global rate limits, a daily Gemini cap that falls back to the offline analyzer, the evaluation run disabled, a request size limit. Covered by tests in `backend/tests/test_public.py`.
-- **Not provided:** user login, per-user identity on audit rows, or protection against a determined abuser of the free public instance.
+- **Login:** email and password accounts in PostgreSQL (salted scrypt hashes, server-side sessions in HttpOnly cookies, login throttling). Every run, decision and recovery check in the audit log carries the signed-in account. Prototype-grade: no password reset, email verification or multi-factor authentication.
+- **Not provided:** protection against a determined abuser of the free public instance.
 
 ---
 
@@ -88,7 +90,7 @@ Only **1 of 12** planned fault scenarios has been run live. We make **no accurac
 
 - 11 of 12 fault scenarios not executed; F10 (Kafka) needs the full demo, which the dev laptop cannot hold.
 - No practitioner feedback collected yet ([plan and questions](docs/PRACTITIONER_FEEDBACK.md)); demo video not recorded.
-- No authentication; free-tier instances sleep when idle.
+- Login is prototype-grade (no password reset, email verification or multi-factor); free-tier instances sleep when idle.
 - The evaluation page in the UI is fed from the stored run in PostgreSQL; nothing on it is invented.
 
 The itemised, row-by-row status of all 52 requirements, with rules for the percentages, is in [`docs/REQUIREMENTS_PROGRESS.md`](docs/REQUIREMENTS_PROGRESS.md) (about **50%** overall at the time of writing).
@@ -101,10 +103,10 @@ Requirements: Node 20+, Docker Desktop, Python 3.12 (for the backend). The `npm 
 
 ```bash
 npm install
-npm run dev                 # http://localhost:3000 (landing) and /dashboard (workbench)
+npm run dev                 # http://localhost:3000 (landing); /dashboard and /workbench after sign-in
 ```
 
-Without a backend the app uses built-in Next.js handlers with an offline analyzer. For the real stack:
+Without a backend the app uses built-in Next.js handlers with an offline analyzer, and there is no login. For the real stack (add `AEGIS_REQUIRE_AUTH=1` to require login locally):
 
 ```bash
 docker compose up -d db                                  # PostgreSQL on localhost:5433
@@ -120,7 +122,7 @@ Copy `.env.example` to `.env` and set `GEMINI_API_KEY` (git-ignored) to use Gemi
 |---|---|
 | `npm run typecheck`, `npm run build` | type check and production build |
 | `npm run workbench:test` | intake, approval gate, recovery, audit (Next.js side) |
-| `npm run backend:test` | 43 backend tests against a real throwaway PostgreSQL (needs the `db` container) |
+| `npm run backend:test` | 56 backend tests against a real throwaway PostgreSQL (needs the `db` container) |
 | `npm run harness:test` | fault-harness self-tests (no Docker needed) |
 | `npm run backend:eval` | evaluation CLI: AEGIS vs. baseline on collected incidents |
 
@@ -134,8 +136,8 @@ Copy `.env.example` to `.env` and set `GEMINI_API_KEY` (git-ignored) to use Gemi
 
 | Path | What |
 |---|---|
-| `app/`, `components/`, `lib/` | Next.js app: landing page, `/dashboard` workbench, built-in fallback handlers |
-| `backend/` | FastAPI service, Gemini and ADK integration, citation verifier, migrations, evaluation, 43 tests |
+| `app/`, `components/`, `lib/` | Next.js app: landing page, `/login`, `/dashboard` (platform confidence), `/workbench`, built-in fallback handlers |
+| `backend/` | FastAPI service, Gemini and ADK integration, citation verifier, migrations, evaluation, 56 tests |
 | `harness/` | fault-injection and telemetry-collection scripts for the OpenTelemetry Demo, 12-fault catalogue |
 | `docs/` | [evaluation method](docs/EVALUATION.md), [scenarios](docs/SCENARIOS.md), [deployment](docs/DEPLOYMENT.md), [requirements status](docs/REQUIREMENTS_PROGRESS.md), [practitioner feedback plan](docs/PRACTITIONER_FEEDBACK.md), saved result files |
 | `render.yaml`, `docker-compose.yml` | Render blueprint for the API; local PostgreSQL |

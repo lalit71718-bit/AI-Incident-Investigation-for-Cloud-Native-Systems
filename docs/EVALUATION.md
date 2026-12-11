@@ -76,3 +76,6 @@ Conditions that probably made this hard (stated, not proven): the demo ran on a 
 
 Run history for F04 (all on this PC): run 1 (4-minute fault, 2 users) did not show the fault in the data and was set aside; two runs failed during collection (Jaeger gateway timeout) before the collector was made retry-tolerant; run 4 produced the scored data above. These are recorded so the single scored run is not mistaken for a cherry-picked best of one.
 
+## Where the dashboard gets its numbers
+
+The platform dashboard (`/dashboard`) derives the accuracy confidence level by a stated rule from scored real faults: fewer than 5 scored faults means "not established", otherwise top-3 below 50% is "low", below 75% is "moderate", and at or above 75% is "meets target (small sample)". When the deployment's database holds no evaluation run, it uses the recorded results in `backend/app/platform_status.py` (`RECORDED_EVALUATIONS`). **Add a row there whenever a new real fault is scored**, so the dashboard and these results agree.

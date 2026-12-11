@@ -1,0 +1,153 @@
+"""Login, sessions, enforcement, audit identity and the platform-confidence data. Real PostgreSQL, Gemini unset (offline analyzer)."""
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+
+from app import auth, config, guard
+
+PW = "correct horse battery"
+
+
+@pytest.fixture()
+def client(test_db_url, monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "DATABASE_URL", test_db_url)
+    monkeypatch.setenv("AEGIS_REQUIRE_AUTH", "1")
+    monkeypatch.delenv("AEGIS_PUBLIC", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    guard.limiter.reset()
+    from app import main
+
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path)
+    with TestClient(main.app) as c:
+        with psycopg.connect(test_db_url) as conn:  # the test database is shared: start every test without accounts
+            conn.execute("delete from users")  # sessions go with them
+            conn.commit()
+        yield c
+    guard.limiter.reset()
+
+
+def signup(c, email="Ana@Example.com", pw=PW, name="Ana"):
+    return c.post("/api/auth/signup", json={"email": email, "password": pw, "name": name})
+
+
+def test_signup_sets_httponly_cookie_and_me_works(client):
+    r = signup(client)
+    assert r.status_code == 201 and r.json()["user"]["email"] == "ana@example.com"
+    cookie = r.headers["set-cookie"].lower()
+    assert "aegis_session=" in cookie and "httponly" in cookie and "samesite=lax" in cookie
+    assert PW not in r.text
+    me = client.get("/api/auth/me").json()
+    assert me["authRequired"] is True and me["user"]["name"] == "Ana"
+
+
+def test_signup_validation_and_duplicates(client):
+    assert signup(client, email="not-an-email").status_code == 400
+    assert signup(client, pw="short").status_code == 400
+    assert signup(client).status_code == 201
+    assert signup(client, email="ANA@example.COM").status_code == 409  # case-insensitive duplicate
+
+
+def test_passwords_are_stored_hashed_and_sessions_as_digests(client, test_db_url):
+    signup(client)
+    with psycopg.connect(test_db_url) as c:
+        h = c.execute("select password_hash from users where email='ana@example.com'").fetchone()[0]
+        token = client.cookies.get("aegis_session")
+        stored = [r[0] for r in c.execute("select token_hash from sessions")]
+    assert h.startswith("scrypt$") and PW not in h
+    assert token and token not in stored and len(stored[0]) == 64
+
+
+def test_login_wrong_password_and_unknown_email_look_the_same(client):
+    signup(client)
+    client.cookies.clear()
+    a = client.post("/api/auth/login", json={"email": "ana@example.com", "password": "wrong-password-1"})
+    b = client.post("/api/auth/login", json={"email": "nobody@example.com", "password": "wrong-password-1"})
+    assert a.status_code == b.status_code == 401 and a.json() == b.json()
+    ok = client.post("/api/auth/login", json={"email": "ANA@example.com", "password": PW})
+    assert ok.status_code == 200 and client.get("/api/auth/me").json()["user"]["email"] == "ana@example.com"
+
+
+def test_logout_really_ends_the_session(client):
+    signup(client)
+    token = client.cookies.get("aegis_session")
+    assert client.post("/api/auth/logout").status_code == 200
+    client.cookies.set("aegis_session", token)  # replay the old token
+    assert client.get("/api/auth/me").json()["user"] is None
+    assert client.get("/api/investigate").status_code == 401
+
+
+def test_expired_session_is_rejected(client, test_db_url):
+    signup(client)
+    with psycopg.connect(test_db_url) as c:
+        c.execute("update sessions set expires_at = now() - interval '1 minute'")
+        c.commit()
+    assert client.get("/api/investigate").status_code == 401
+
+
+def test_api_requires_login_but_health_and_auth_are_open(client):
+    assert client.get("/api/health").status_code == 200
+    for method, path in [("get", "/api/investigate"), ("post", "/api/investigate"), ("post", "/api/incidents"),
+                         ("get", "/api/decisions?incidentId=x"), ("post", "/api/decisions"), ("post", "/api/recovery"),
+                         ("get", "/api/platform"), ("get", "/api/stats"), ("get", "/api/evaluate")]:
+        r = getattr(client, method)(path)
+        assert r.status_code == 401, path
+    signup(client)
+    assert client.get("/api/investigate").status_code == 200
+
+
+def test_audit_records_who_acted(client):
+    signup(client)
+    client.post("/api/investigate", json={"incidentId": "inc-checkout-latency"})
+    r = client.post("/api/decisions", json={"incidentId": "inc-checkout-latency", "action": "confirm", "title": "x"}).json()
+    assert r["entry"]["actor"] == "ana@example.com"
+    entries = client.get("/api/decisions?incidentId=inc-checkout-latency").json()["entries"]
+    mine = entries[-2:]  # the shared test database may hold older entries from other tests; check the two this test just made
+    assert [e["action"] for e in mine] == ["investigation_run", "confirm"]
+    assert {e["actor"] for e in mine} == {"ana@example.com"}
+
+
+def test_login_attempts_are_throttled_per_email(client):
+    signup(client)
+    client.cookies.clear()
+    codes = [client.post("/api/auth/login", json={"email": "ana@example.com", "password": "wrong-password-1"}).status_code for _ in range(7)]
+    assert codes[:5] == [401] * 5 and codes[5:] == [429, 429]
+
+
+def test_public_deployment_requires_login_unless_switched_off(monkeypatch):
+    monkeypatch.delenv("AEGIS_REQUIRE_AUTH", raising=False)
+    monkeypatch.delenv("AEGIS_PUBLIC", raising=False)
+    assert auth.required() is False
+    monkeypatch.setenv("AEGIS_PUBLIC", "1")
+    assert auth.required() is True
+    monkeypatch.setenv("AEGIS_REQUIRE_AUTH", "0")
+    assert auth.required() is False
+
+
+def test_hashing_round_trip_and_salt():
+    a, b = auth.hash_password(PW), auth.hash_password(PW)
+    assert a != b and auth.verify_password(PW, a) and not auth.verify_password(PW + "x", a)
+    assert not auth.verify_password(PW, "garbage")
+
+
+def test_platform_confidence_is_honest_about_few_faults(client):
+    signup(client)
+    p = client.get("/api/platform").json()
+    acc = p["accuracy"]
+    assert acc["level"] == "not-established" and acc["scored"] < acc["minScenarios"]
+    assert "not yet established" in p["headline"]
+    areas = {a["area"]: a for a in p["assessments"]}
+    assert areas["Diagnosis accuracy"]["level"] == "not-established"
+    assert areas["Practitioner validation"]["level"] == "not-established"
+    assert p["completion"]["percent"] <= 100 and set(p["levels"]) == {"verified", "tested", "partial", "not-established"}
+
+
+def test_accuracy_rule_thresholds():
+    from app.platform_status import accuracy_confidence
+
+    def rows(ranks):
+        return [{"faultId": f"F{i}", "truth": "x", "aegis": [], "aegisRank": r, "baselineRank": None} for i, r in enumerate(ranks)]
+
+    assert accuracy_confidence(rows([1, 1, 1, 1]))["level"] == "not-established"          # too few, however good
+    assert accuracy_confidence(rows([None] * 5))["level"] == "low"
+    assert accuracy_confidence(rows([1, 2, 3, None, None]))["level"] == "moderate"        # 60%
+    assert accuracy_confidence(rows([1, 2, 3, 1, None]))["level"] == "meets-target"       # 80%

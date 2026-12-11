@@ -70,9 +70,9 @@ def client_key(request: Request) -> str:
     return first or (request.client.host if request.client else "unknown")
 
 
-def check_rate(request: Request, bucket: str, per_visitor: int, global_limit: int) -> int:
-    """Returns 0 if allowed, else retry-after seconds. Only enforced on a public deployment."""
-    if not is_public():
+def check_rate(request: Request, bucket: str, per_visitor: int, global_limit: int, always: bool = False) -> int:
+    """Returns 0 if allowed, else retry-after seconds. Enforced on a public deployment, or always when asked to."""
+    if not always and not is_public():
         return 0
     wait = limiter.check(f"{bucket}:global", global_limit)
     if wait:

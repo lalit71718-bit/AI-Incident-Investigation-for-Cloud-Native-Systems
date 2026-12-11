@@ -36,4 +36,5 @@ To make the UI use it, put `BACKEND_URL=http://localhost:8000` in `.env.developm
 - One real incident from the OpenTelemetry Demo (F04) has been collected and scored: AEGIS missed it. 11 of 12 catalogued faults have not been run.
 - `/api/evaluate` is served by this backend; running it is disabled when `AEGIS_PUBLIC=1`.
 - Deployed on Render with Neon PostgreSQL (`../docs/DEPLOYMENT.md`), with rate limits and a daily Gemini cap in public mode (`app/guard.py`, 6 tests).
-- No authentication: the actor on audit rows is a fixed label, not an identity.
+- Login (`app/auth.py`, `app/auth_routes.py`): email and password, salted scrypt hashes, server-side sessions in HttpOnly cookies, login throttling; the audit log records the signed-in account. No password reset, email verification or multi-factor authentication. Required when `AEGIS_REQUIRE_AUTH=1` or on a public deployment.
+- `/api/platform` returns the evidence behind the dashboard's confidence levels (`app/platform_status.py`).

@@ -15,7 +15,7 @@ Brief: "AI Incident Investigation for Cloud-Native Systems" (Niveus Solutions / 
 | 9 | R4 User can submit an alert | Frontend | Free-form form (title, alerts, optional telemetry lines) and `POST /api/incidents`; bounded and validated; unit-tested parser; browser-verified save, select and run | Telemetry must be typed in a fixed line format; no alert-webhook or real collector hookup; will be re-implemented in FastAPI | 70% |
 | 10 | R4 User can follow the investigation | Frontend | `/api/investigate?stream=1` streams each pipeline step (NDJSON); UI shows steps as they arrive; stream verified by API | Offline runs finish in ~1 ms so intermediate state was not seen visually; Gemini-time progress not observed with a real key | 60% |
 | 11 | R4 User can inspect evidence | Frontend | Redacted telemetry viewer, cited lines highlighted, per-citation VERIFIED/FLAGGED list | No filtering or drill-down to raw source; no automated UI test or recorded browser check | 50% |
-| 12 | R4 User can confirm, correct or reject a diagnosis | Frontend | Confirm, Correct (service and cause) and Reject, all recorded on the server; browser-verified | No user identity (actor is a label); Next.js file store until the DB exists | 80% |
+| 12 | R4 User can confirm, correct or reject a diagnosis | Frontend | Confirm, Correct and Reject recorded on the server and now tied to the signed-in account; browser-verified locally with login | Login not yet checked on the live deployment; prototype-grade (no reset, verification or MFA) | 85% |
 | 13 | R4 Explicit approval before any system change | Safety | Server-enforced gate: approve/block refused (HTTP 409) without a confirmed or corrected diagnosis, and only once; browser and API verified; dry-run only, no executor by design | No real executor (intended); file store, no auth | 70% |
 | 14 | R4 User can block proposed actions | Frontend | Block recorded on the server and enforced by the same gate (API-verified); Block button in UI | Block path not clicked in the browser; no auth | 65% |
 | 15 | Workflow: verify the result after approval and compare with baseline | Backend | Recovery check endpoint and UI: compares error logs and peak latency before and after for the diagnosed service; unit-tested and browser-verified | Post-change telemetry is pasted by the user, not re-queried automatically; thresholds are simple | 60% |
@@ -37,7 +37,7 @@ Brief: "AI Incident Investigation for Cloud-Native Systems" (Niveus Solutions / 
 | 31 | S2 Redaction of secrets | Safety | 3 regex rules applied before model and before browser; unit-tested in `backend/tests` (Bearer, key, email, no-op) | Narrow patterns; redaction count not in eval report | 60% |
 | 32 | S2 Least privilege, read-only by default | Safety | No cluster or Kubernetes credentials anywhere; actions are dry-run text only | No read-only collector role defined; none needed until live telemetry | 60% |
 | 33 | S2 Protected credentials | Safety | `GEMINI_API_KEY` read only server-side; `.env*` and `/data/` git-ignored; scanned all files and history before the public push: no key; key worked on real calls without ever being printed | No automated secret scan in CI | 80% |
-| 34 | S2 Mandatory approval for changes enforced | Safety | Same server-side gate and append-only audit (`data/audit.jsonl`); verified | Auth identity; DB-backed audit | 65% |
+| 34 | S2 Mandatory approval for changes enforced | Safety | Same server-side gate and append-only audit; audit entries now carry the signed-in account; verified locally | Not yet verified on the live site after the login change | 70% |
 | 35 | S3 Practitioner feedback or disclosed assumptions | Docs-Demo | Landing feedback form (visitor's browser only); `docs/PRACTITIONER_FEEDBACK.md` with who/what/questions and an empty responses table | No real practitioner feedback yet; assumptions list not yet in README | 10% |
 | 36 | S3 Integration effort estimate | Docs-Demo | Nothing | Written estimate | 0% |
 | 37 | S3 Cost as telemetry grows | Evaluation | `npm run backend:scaling`: real Gemini run at 15, 150 and 1500 items (synthetic padding): context cap holds input near 7.6k real tokens; est. 52k if all sent | One run per size; synthetic noise; top answer went wrong at 1500 items | 45% |
@@ -52,18 +52,18 @@ Brief: "AI Incident Investigation for Cloud-Native Systems" (Niveus Solutions / 
 | 46 | C Not presented as autonomous or production-ready | Safety | Landing footer states prototype, no autonomous changes; actions are dry-run only | Copy corrected 2026-12-12; still needs a full read-through of the UI | 65% |
 | 47 | Plan: FastAPI backend (replaces Next.js route handlers for investigation, evaluation, decisions) | Backend | FastAPI service (investigate incl. NDJSON stream, incidents, decisions, recovery, health); 23 pytest tests incl. API against real PostgreSQL; UI proxied to it and browser-verified | `/api/evaluate` not ported; no auth | 60% |
 | 48 | Plan: PostgreSQL schema (incidents, telemetry, investigations, decisions, audit, eval runs) | Database | `migrations/001_init.sql`: incidents, telemetry_items, investigations, decisions, audit_log (append-only trigger), eval_runs; applied idempotently on real PostgreSQL 16 in Docker; seeded fixtures and imported harness output | eval_runs not written yet; no downgrade migrations; indexes minimal | 75% |
-| 49 | Persist diagnoses, approvals, blocks and audit trail | Database | Runs, decisions (with correction), recovery checks recorded in PostgreSQL; audit_log UPDATE/DELETE blocked by trigger (tested); per-incident advisory lock serialises decisions; rows seen via psql after a UI run | No user identity or auth; no export | 80% |
+| 49 | Persist diagnoses, approvals, blocks and audit trail | Database | Runs, decisions, recovery checks, accounts and sessions in PostgreSQL; audit_log UPDATE/DELETE blocked by trigger; actor is the signed-in account | No export; login not yet checked on the live deployment | 85% |
 | 50 | Plan: local Docker Compose (API, DB, OTel Demo) | Infra-Harness | `docker-compose.yml`: PostgreSQL 16 (healthy) and API container (`--profile api`) built and running, UI to API to DB verified | OpenTelemetry Demo not in the stack or run | 50% |
 | 51 | Plan: Google ADK agents with log, metric, trace tools | Gemini-AI | `backend/app/agent.py` ADK agent with 4 read-only bounded tools, offline fallback; real Gemini runs showed tool use and verified citations on the cart fixture | Agent graph is a single agent; only 3 real runs; ADK-internal retries are not reported | 60% |
-| 52 | Workbench UI at /dashboard (supporting) | Frontend | Workbench has intake form, live steps, decision gate, recovery check; flows browser-verified against FastAPI + Postgres | Automated UI tests, accessibility pass, Gemini-time view | 65% |
-| S1 | **Layer summary: Frontend** (mean of 7 rows) | Frontend | | | **61%** |
+| 52 | Workbench UI at /workbench and platform dashboard at /dashboard (supporting) | Frontend | Workbench has intake form, live steps, decision gate, recovery check; flows browser-verified against FastAPI + Postgres | Automated UI tests, accessibility pass, Gemini-time view | 65% |
+| S1 | **Layer summary: Frontend** (mean of 7 rows) | Frontend | | | **62%** |
 | S2 | **Layer summary: Backend** (mean of 5 rows) | Backend | | | **53%** |
-| S3 | **Layer summary: Database** (mean of 2 rows) | Database | | | **78%** |
+| S3 | **Layer summary: Database** (mean of 2 rows) | Database | | | **80%** |
 | S4 | **Layer summary: Gemini-AI** (mean of 4 rows) | Gemini-AI | | | **58%** |
 | S5 | **Layer summary: Evaluation** (mean of 11 rows) | Evaluation | | | **42%** |
 | S6 | **Layer summary: Infra-Harness** (mean of 4 rows) | Infra-Harness | | | **49%** |
 | S7 | **Layer summary: Docs-Demo** (mean of 9 rows) | Docs-Demo | | | **27%** |
-| S8 | **Layer summary: Safety** (mean of 10 rows) | Safety | | | **59%** |
+| S8 | **Layer summary: Safety** (mean of 10 rows) | Safety | | | **60%** |
 | S9 | **OVERALL** (mean of 52 rows) | All | | | **50%** |
 
 **Percentage rules:** only what is built AND verified (tests or browser check) counts as complete; built but never run against real services (Gemini with a real key, live OpenTelemetry Demo, Docker) is at most 50%; planned but not written is 0%. Each row is scored conservatively; layer and overall figures are unweighted means of their rows.
@@ -85,3 +85,4 @@ Progress log: 2026-12-12 (a) honesty copy and README fixed; (b) workbench gaps b
 2026-12-11 first live fault run: demo started on the dev PC, F04 collected and scored (both systems missed). Only 1 of 12 faults executed.
 2026-12-11 deployment prepared (not deployed): `render.yaml`, `docs/DEPLOYMENT.md`, public-mode abuse controls with tests (6), production build and deploy image checked locally. Needs the owner's Render and Vercel accounts and Gemini key entry.
 2026-12-11 deployed: Vercel web + Render API + Neon database; real Gemini run verified through the public address (see docs/DEPLOYMENT.md). Public-mode limits tested locally only, not under load.
+2026-12-11 login (email and password) and the platform-confidence dashboard built and verified locally in the browser; not yet pushed or checked on the live site.

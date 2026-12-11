@@ -29,7 +29,7 @@ export function Navbar() {
           href="/dashboard"
           className="font-mono-ui rounded-full bg-orchid px-5 py-2.5 text-[11px] font-bold tracking-[0.12em] text-ink transition hover:scale-[1.04] hover:shadow-[0_0_0_6px_var(--accent-orchid-soft)]"
         >
-          LAUNCH WORKBENCH ↗
+          OPEN PLATFORM ↗
         </Link>
       </div>
     </header>

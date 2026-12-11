@@ -11,7 +11,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from . import config, db, guard, repo
+from . import auth, auth_routes, config, db, guard, platform_status, repo
 from .core import (
     LIMITS, check_transition, compare_recovery, gate_state, parse_telemetry_text, redact_items, validate_intake,
 )
@@ -27,11 +27,36 @@ async def lifespan(app: FastAPI):
     with db.connect() as conn:
         repo.seed_fixtures(conn)
         repo.import_collected(conn, DATA_DIR / "incidents")
+        auth.seed_demo_user(conn)
         conn.commit()
     yield
 
 
 app = FastAPI(title="AEGIS backend", lifespan=lifespan)
+app.include_router(auth_routes.router)
+
+
+def _lookup_user(token: str):
+    with db.connect() as conn:
+        return auth.user_for_token(conn, token)
+
+
+@app.middleware("http")
+async def session_gate(request: Request, call_next):
+    """Resolves the signed-in user for every API call; when login is required, refuses API calls without a valid session."""
+    path = request.url.path
+    user = None
+    if path.startswith("/api/") and (token := auth.request_token(request)):
+        user = await _in_thread(lambda: _lookup_user(token))
+    request.state.user = user
+    if auth.required() and path.startswith("/api/") and path not in auth.OPEN_PATHS and request.method != "OPTIONS" and not user:
+        return JSONResponse({"error": "Sign in required"}, status_code=401)
+    return await call_next(request)
+
+
+def actor_of(request: Request) -> str | None:
+    u = getattr(request.state, "user", None)
+    return u["email"] if u else None
 
 
 @app.middleware("http")
@@ -59,7 +84,7 @@ def public_result(result: dict, incident: dict, investigation_id: str) -> dict:
     return {**result, "investigationId": investigation_id, "source": incident["source"], "telemetry": redact_items(incident["telemetry"])}
 
 
-def _run_and_store(incident: dict, on_step=None) -> dict:
+def _run_and_store(incident: dict, on_step=None, actor: str | None = None) -> dict:
     allow = True
     if guard.is_public() and config.gemini_key():
         with db.connect() as conn:
@@ -67,7 +92,7 @@ def _run_and_store(incident: dict, on_step=None) -> dict:
     result = investigate(incident, on_step, allow_gemini=allow)
     with db.connect() as conn:
         inv_id = repo.save_investigation(conn, incident["id"], result)
-        repo.add_audit(conn, incident["id"], "investigation_run", f"Investigation run ({result.get('model') if result['mode'].startswith('gemini') else 'offline rules'}); {len(result['hypotheses'])} hypotheses; retries {result.get('retries', 0)}")
+        repo.add_audit(conn, incident["id"], "investigation_run", f"Investigation run ({result.get('model') if result['mode'].startswith('gemini') else 'offline rules'}); {len(result['hypotheses'])} hypotheses; retries {result.get('retries', 0)}", actor=actor)
         conn.commit()
     return public_result(result, incident, inv_id)
 
@@ -83,6 +108,12 @@ def health():
 def stats():
     with db.connect() as conn:
         return repo.run_stats(conn)
+
+
+@app.get("/api/platform")
+def platform():
+    with db.connect() as conn:
+        return platform_status.build(conn)
 
 
 @app.get("/api/investigate")
@@ -104,13 +135,14 @@ async def run_investigation(request: Request, stream: str | None = None):
     if not incident:
         return err(404, "unknown incident")
     if stream != "1":
-        return await _in_thread(lambda: _run_and_store(incident))
+        return await _in_thread(lambda: _run_and_store(incident, None, actor_of(request)))
 
     q: queue.Queue = queue.Queue()
+    who = actor_of(request)
 
     def work():
         try:
-            q.put({"type": "result", "result": _run_and_store(incident, lambda s: q.put({"type": "step", **s}))})
+            q.put({"type": "result", "result": _run_and_store(incident, lambda s: q.put({"type": "step", **s}), who)})
         except Exception as e:  # noqa: BLE001
             q.put({"type": "error", "error": str(e)})
         q.put(None)
@@ -144,7 +176,7 @@ async def submit_incident(request: Request):
     inc = {"id": f"sub-{uuid.uuid4().hex[:8]}", "title": v["title"], "window": v["window"], "alerts": v["alerts"], "telemetry": v["telemetry"], "note": "Submitted by a user through the intake form; no ground truth."}
     with db.connect() as conn:
         repo.save_incident(conn, inc, "submitted", provenance={"origin": "user-submitted through the intake form"})
-        repo.add_audit(conn, inc["id"], "incident_submitted", f"Alert submitted: {inc['title']} ({len(inc['telemetry'])} telemetry items)")
+        repo.add_audit(conn, inc["id"], "incident_submitted", f"Alert submitted: {inc['title']} ({len(inc['telemetry'])} telemetry items)", actor=actor_of(request))
         conn.commit()
     return {
         "incident": {"id": inc["id"], "title": inc["title"], "window": inc["window"], "alerts": inc["alerts"], "source": "submitted"},
@@ -204,8 +236,8 @@ async def post_decision(request: Request):
             "reject": f"Diagnosis rejected: {title}",
         }[action]
         idx = b.get("hypothesisIndex") if isinstance(b.get("hypothesisIndex"), int) else None
-        entry = repo.add_audit(conn, incident_id, action, detail, idx, correction)
-        repo.add_decision(conn, incident_id, action, detail, idx, correction, repo.latest_investigation_id(conn, incident_id))
+        entry = repo.add_audit(conn, incident_id, action, detail, idx, correction, actor_of(request))
+        repo.add_decision(conn, incident_id, action, detail, idx, correction, repo.latest_investigation_id(conn, incident_id), actor_of(request))
         entries, state = _state(conn, incident_id)
         conn.commit()
     return {"entry": entry, "entries": entries, "state": state}
@@ -234,7 +266,7 @@ async def post_recovery(request: Request):
             return err(409, refusal, state=state)
         after = redact_items(parse_telemetry_text(after_text)[0])
         report = compare_recovery(redact_items(incident["telemetry"]), after, service)
-        entry = repo.add_audit(conn, incident["id"], "recovery_check", f"Recovery check on {report['service']}: {report['verdict']}. {report['reason']}")
+        entry = repo.add_audit(conn, incident["id"], "recovery_check", f"Recovery check on {report['service']}: {report['verdict']}. {report['reason']}", actor=actor_of(request))
         conn.commit()
     return {"report": report, "entry": entry}
 

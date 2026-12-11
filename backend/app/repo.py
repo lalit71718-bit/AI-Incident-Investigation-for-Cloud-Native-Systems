@@ -81,19 +81,20 @@ def save_investigation(conn, incident_id: str, inv: dict) -> str:
     return iid
 
 
-def add_audit(conn, incident_id: str | None, action: str, detail: str, hypothesis_index: int | None = None, correction: dict | None = None) -> dict:
+def add_audit(conn, incident_id: str | None, action: str, detail: str, hypothesis_index: int | None = None, correction: dict | None = None, actor: str | None = None) -> dict:
+    actor = actor or ACTOR
     rid = str(uuid.uuid4())
     r = conn.execute(
         "INSERT INTO audit_log (id,incident_id,action,detail,actor,hypothesis_index,correction) VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id,created_at",
-        (rid, incident_id, action, detail, ACTOR, hypothesis_index, Jsonb(correction) if correction else None),
+        (rid, incident_id, action, detail, actor, hypothesis_index, Jsonb(correction) if correction else None),
     ).fetchone()
-    return {"id": str(r["id"]), "at": r["created_at"].isoformat(), "incidentId": incident_id, "action": action, "detail": detail, "actor": ACTOR, "hypothesisIndex": hypothesis_index, "correction": correction}
+    return {"id": str(r["id"]), "at": r["created_at"].isoformat(), "incidentId": incident_id, "action": action, "detail": detail, "actor": actor, "hypothesisIndex": hypothesis_index, "correction": correction}
 
 
-def add_decision(conn, incident_id: str, action: str, detail: str, hypothesis_index: int | None, correction: dict | None, investigation_id: str | None) -> None:
+def add_decision(conn, incident_id: str, action: str, detail: str, hypothesis_index: int | None, correction: dict | None, investigation_id: str | None, actor: str | None = None) -> None:
     conn.execute(
         "INSERT INTO decisions (id,incident_id,investigation_id,action,hypothesis_index,correction,detail,actor) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
-        (str(uuid.uuid4()), incident_id, investigation_id, action, hypothesis_index, Jsonb(correction) if correction else None, detail, ACTOR),
+        (str(uuid.uuid4()), incident_id, investigation_id, action, hypothesis_index, Jsonb(correction) if correction else None, detail, actor or ACTOR),
     )
 
 

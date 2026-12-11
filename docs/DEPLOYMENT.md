@@ -17,9 +17,13 @@ Set by `render.yaml` (`AEGIS_PUBLIC=1`), tested in `backend/tests/test_public.py
 | Daily Gemini cap (counted in the database) | 100 runs per UTC day | protects the free quota; after it, runs are offline and labelled "daily Gemini limit reached" |
 | Evaluation run disabled | on | it makes many model calls; run it locally |
 | Request body limit | 256 KB | no huge pastes |
+| Login required for every API call except health and sign-in | on (`AEGIS_REQUIRE_AUTH=1`) | strangers cannot use the model or write to the database without an account |
+| Login throttling | 10 per minute per visitor and 5 per email per minute | password guessing |
 | Redaction before model and before the browser | always | secrets in pasted text |
 
-Limits: no login (anyone can use the site), rate-limit windows are in memory (reset on restart), and per-visitor keys can be forged, so the global limit is the real guard. Pasted text is stored in the database and sent to Gemini free tier; the form says so.
+Login: email and password accounts (salted scrypt hashes, server-side sessions, HttpOnly cookies). Anyone can create an account, so login identifies users and audit entries but does not restrict who may use the demo. An optional shared demo account is created at start-up when `AEGIS_DEMO_EMAIL` and `AEGIS_DEMO_PASSWORD` are set in Render's settings (never in the repository).
+
+Limits: no password reset, email verification or multi-factor authentication; rate-limit windows are in memory (reset on restart), and per-visitor keys can be forged, so the global limit is the real guard. Pasted text is stored in the database and sent to Gemini free tier; the form says so.
 
 ## Steps (owner)
 
@@ -35,3 +39,7 @@ Limits: no login (anyone can use the site), rate-limit windows are in memory (re
 - Free tiers change; check Neon's and Render's current free terms before the demo date.
 - Free-tier Gemini inputs may be used by Google to improve products. Only synthetic or demo-app data should be used in public.
 - Without `BACKEND_URL` the site still runs on the built-in Next.js handlers, but on Vercel the file store is not persistent, so use the Render backend for anything beyond a look.
+
+## Login settings (Render)
+
+`AEGIS_REQUIRE_AUTH=1` is in `render.yaml`; a public deployment requires login by default even without it. If the service was created before this setting existed, run **Manual sync** on the blueprint or add the variable under the service's **Environment** tab. Optional: `AEGIS_DEMO_EMAIL` and `AEGIS_DEMO_PASSWORD` for a shared reviewer account. No Vercel change is needed beyond a redeploy, which happens automatically on push.

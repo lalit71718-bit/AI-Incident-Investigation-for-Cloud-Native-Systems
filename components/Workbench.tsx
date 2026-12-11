@@ -1,5 +1,6 @@
 "use client";
 
+import { LogoutButton } from "./LogoutButton";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Logo } from "./Logo";
@@ -38,7 +39,7 @@ type Step = { name: string; detail: string };
 
 const nav = ["Incidents", "Investigation", "Evidence", "Approvals", "Evaluation"];
 
-export function Workbench() {
+export function Workbench({ user = null }: { user?: { email: string; name: string } | null }) {
   const [incidents, setIncidents] = useState<IncidentMeta[]>([]);
   const [geminiConfigured, setGemini] = useState(false);
   const [sel, setSel] = useState<string>("");
@@ -260,7 +261,11 @@ export function Workbench() {
             <span className="badge">{incident?.source === "collected" ? "COLLECTED FROM OTEL DEMO" : incident?.source === "submitted" ? "USER-SUBMITTED" : "FIXTURE TELEMETRY"}</span>
             {loading && <span className="badge active-glow">INVESTIGATION RUNNING…</span>}
           </div>
-          <Link href="/" className="btn-secondary !px-4 !py-2 text-xs">← Overview</Link>
+          <div className="flex items-center gap-3">
+            {user && <span className="hidden text-xs text-[rgba(5,5,5,0.68)] sm:inline" title={user.email}>Signed in as <strong>{user.name}</strong></span>}
+            <Link href="/dashboard" className="btn-secondary !px-4 !py-2 text-xs">← Dashboard</Link>
+            {user && <LogoutButton />}
+          </div>
         </header>
 
         <main className="grid flex-1 content-start gap-5 p-5 md:p-8 xl:grid-cols-3">

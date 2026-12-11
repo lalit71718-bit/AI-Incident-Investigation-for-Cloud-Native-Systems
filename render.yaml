@@ -20,6 +20,8 @@ services:
         value: gemini-2.5-flash
       - key: AEGIS_PUBLIC
         value: "1"
+      - key: AEGIS_REQUIRE_AUTH
+        value: "1"
       - key: AEGIS_GEMINI_DAILY_CAP
         value: "100"
       - key: AEGIS_RATE_PER_MIN

@@ -11,6 +11,7 @@ from app import config, gemini, guard
 def pub(test_db_url, monkeypatch, tmp_path):
     monkeypatch.setattr(config, "DATABASE_URL", test_db_url)
     monkeypatch.setenv("AEGIS_PUBLIC", "1")
+    monkeypatch.setenv("AEGIS_REQUIRE_AUTH", "0")  # these tests cover the abuse controls on their own; login has its own tests
     monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-real")
     monkeypatch.setenv("AEGIS_GEMINI_DAILY_CAP", "2")
     monkeypatch.setenv("AEGIS_RATE_PER_MIN", "3")
