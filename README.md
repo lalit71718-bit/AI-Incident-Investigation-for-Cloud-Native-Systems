@@ -45,7 +45,9 @@ Next.js (App Router), React, TypeScript, Tailwind CSS 4, Three.js (custom GLSL h
 
 ## Deploy (Vercel + Render)
 
-`render.yaml` defines the API and PostgreSQL on Render; the Next.js app goes on Vercel with `BACKEND_URL` pointing at the API. A public deployment turns on rate limits, a daily Gemini cap and disables the evaluation run. Steps, limits and what is not yet verified are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Not deployed yet.
+`render.yaml` defines the API and PostgreSQL on Render; the Next.js app goes on Vercel with `BACKEND_URL` pointing at the API. A public deployment turns on rate limits, a daily Gemini cap and disables the evaluation run. Steps and limits are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+**Live prototype:** https://aegis-incident-investigation.vercel.app (API on Render, database on Neon free tier). It is a prototype with synthetic fixtures and dry-run actions only; do not paste real or confidential data. The free API sleeps when idle, so the first request can take about a minute.
 
 ## Configuration
 

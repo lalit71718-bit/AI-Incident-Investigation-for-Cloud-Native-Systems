@@ -1,6 +1,6 @@
 # Deployment: Vercel (web) + Render (API and database)
 
-**Status: prepared and tested locally; not deployed yet.** Nothing below has run on Vercel or Render until the owner does the account steps. The accounts, the Gemini key and the click-through are the owner's actions; no keys are stored in the repo.
+**Status: deployed 2026-12-11.** Web: https://aegis-incident-investigation.vercel.app (Vercel). API: https://aegis-api-gry6.onrender.com (Render, Docker, free). Database: Neon free PostgreSQL. Checked from outside after deploy: health OK, fixtures served from the database, a real Gemini run through the Vercel address (gemini-2.5-flash, no ground truth or unredacted secrets in the response), evaluation run blocked (403). Not checked: a long idle period, load from many visitors, the daily cap on the live site. The Gemini key and database string live only in Render's settings; no keys are in the repo.
 
 ## Shape
 
