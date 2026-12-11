@@ -4,7 +4,7 @@
 
 ## Shape
 
-Browser -> Vercel (Next.js, same origin) -> `/api/*` rewritten to the Render FastAPI service -> Render PostgreSQL. Gemini is called only from the API server, with the key in Render's environment settings.
+Browser -> Vercel (Next.js, same origin) -> `/api/*` rewritten to the Render FastAPI service -> external PostgreSQL (Neon free tier; a Render account allows only one free database). Gemini is called only from the API server, with the key in Render's environment settings.
 
 ## What protects a public site
 
@@ -23,7 +23,8 @@ Limits: no login (anyone can use the site), rate-limit windows are in memory (re
 
 ## Steps (owner)
 
-1. **Render** (https://render.com): sign in with GitHub, **New > Blueprint**, pick this repository, apply `render.yaml`. When asked for `GEMINI_API_KEY`, paste your key there (the Render dashboard, not the repo). Wait until `aegis-api` is live and open `https://<name>.onrender.com/api/health`: it should show `{"ok":true}`.
+0. **Neon** (https://neon.tech): create a project and copy its **direct** (not pooled) connection string. Do not paste it in chat or into the repo.
+1. **Render** (https://render.com): sign in with GitHub, **New > Blueprint**, pick this repository, apply `render.yaml`. When asked for `DATABASE_URL`, paste the Neon string; when asked for `GEMINI_API_KEY`, paste your key (the Render dashboard, not the repo). Wait until `aegis-api` is live and open `https://<name>.onrender.com/api/health`: it should show `{"ok":true}`.
 2. **Vercel** (https://vercel.com): sign in with GitHub, **Add New > Project**, import this repository (framework Next.js, root directory is the repo root). Under Environment Variables add `BACKEND_URL` = the Render URL (no trailing slash), optionally `NEXT_PUBLIC_REPO_URL`. Deploy.
 3. Open the Vercel URL, run an investigation on a fixture, then check the Render logs. The result should show "GEMINI" mode, not "OFFLINE".
 4. If `BACKEND_URL` is changed later, redeploy on Vercel: rewrites are fixed at build time.
@@ -31,6 +32,6 @@ Limits: no login (anyone can use the site), rate-limit windows are in memory (re
 ## Things to know before the finale
 
 - Render's free web service sleeps after inactivity and takes about a minute to wake: open the site a few minutes before presenting.
-- Free tiers change; check Render's current free database terms (free databases have historically expired after a limited period). Re-create or upgrade before the demo date if needed.
+- Free tiers change; check Neon's and Render's current free terms before the demo date.
 - Free-tier Gemini inputs may be used by Google to improve products. Only synthetic or demo-app data should be used in public.
 - Without `BACKEND_URL` the site still runs on the built-in Next.js handlers, but on Vercel the file store is not persistent, so use the Render backend for anything beyond a look.

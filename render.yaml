@@ -1,10 +1,7 @@
-# Render Blueprint: FastAPI backend + PostgreSQL. The Next.js app is deployed separately on Vercel (see docs/DEPLOYMENT.md).
+# Render Blueprint: FastAPI backend (PostgreSQL is external). The Next.js app is deployed separately on Vercel (see docs/DEPLOYMENT.md).
 # Secrets are never stored here: GEMINI_API_KEY is entered in the Render dashboard (sync: false).
-databases:
-  - name: aegis-db
-    databaseName: aegis
-    user: aegis
-    plan: free
+# The database is an external free PostgreSQL (for example Neon), not a Render database: a Render account allows only one free database.
+# Paste its connection string as DATABASE_URL in the Render dashboard.
 
 services:
   - type: web
@@ -16,9 +13,7 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: DATABASE_URL
-        fromDatabase:
-          name: aegis-db
-          property: connectionString
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
