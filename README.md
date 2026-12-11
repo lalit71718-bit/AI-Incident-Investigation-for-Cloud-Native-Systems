@@ -43,6 +43,10 @@ Next.js (App Router), React, TypeScript, Tailwind CSS 4, Three.js (custom GLSL h
 
 `harness/README.md` describes the 12-fault catalog for the OpenTelemetry Demo. `npm run harness:test` runs its offline self-tests. Nothing has been run against a live demo yet (Docker is not installed on the dev machine).
 
+## Deploy (Vercel + Render)
+
+`render.yaml` defines the API and PostgreSQL on Render; the Next.js app goes on Vercel with `BACKEND_URL` pointing at the API. A public deployment turns on rate limits, a daily Gemini cap and disables the evaluation run. Steps, limits and what is not yet verified are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Not deployed yet.
+
 ## Configuration
 
 Copy `.env.example` to `.env.local` and set:

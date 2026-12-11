@@ -1,0 +1,36 @@
+# Deployment: Vercel (web) + Render (API and database)
+
+**Status: prepared and tested locally; not deployed yet.** Nothing below has run on Vercel or Render until the owner does the account steps. The accounts, the Gemini key and the click-through are the owner's actions; no keys are stored in the repo.
+
+## Shape
+
+Browser -> Vercel (Next.js, same origin) -> `/api/*` rewritten to the Render FastAPI service -> Render PostgreSQL. Gemini is called only from the API server, with the key in Render's environment settings.
+
+## What protects a public site
+
+Set by `render.yaml` (`AEGIS_PUBLIC=1`), tested in `backend/tests/test_public.py`:
+
+| Control | Default | Why |
+|---|---|---|
+| Per-visitor rate limit on investigations | 6 per minute | one visitor cannot loop the model |
+| Global rate limit on investigations | 30 per minute | holds even if a visitor forges the forwarding header |
+| Daily Gemini cap (counted in the database) | 100 runs per UTC day | protects the free quota; after it, runs are offline and labelled "daily Gemini limit reached" |
+| Evaluation run disabled | on | it makes many model calls; run it locally |
+| Request body limit | 256 KB | no huge pastes |
+| Redaction before model and before the browser | always | secrets in pasted text |
+
+Limits: no login (anyone can use the site), rate-limit windows are in memory (reset on restart), and per-visitor keys can be forged, so the global limit is the real guard. Pasted text is stored in the database and sent to Gemini free tier; the form says so.
+
+## Steps (owner)
+
+1. **Render** (https://render.com): sign in with GitHub, **New > Blueprint**, pick this repository, apply `render.yaml`. When asked for `GEMINI_API_KEY`, paste your key there (the Render dashboard, not the repo). Wait until `aegis-api` is live and open `https://<name>.onrender.com/api/health`: it should show `{"ok":true}`.
+2. **Vercel** (https://vercel.com): sign in with GitHub, **Add New > Project**, import this repository (framework Next.js, root directory is the repo root). Under Environment Variables add `BACKEND_URL` = the Render URL (no trailing slash), optionally `NEXT_PUBLIC_REPO_URL`. Deploy.
+3. Open the Vercel URL, run an investigation on a fixture, then check the Render logs. The result should show "GEMINI" mode, not "OFFLINE".
+4. If `BACKEND_URL` is changed later, redeploy on Vercel: rewrites are fixed at build time.
+
+## Things to know before the finale
+
+- Render's free web service sleeps after inactivity and takes about a minute to wake: open the site a few minutes before presenting.
+- Free tiers change; check Render's current free database terms (free databases have historically expired after a limited period). Re-create or upgrade before the demo date if needed.
+- Free-tier Gemini inputs may be used by Google to improve products. Only synthetic or demo-app data should be used in public.
+- Without `BACKEND_URL` the site still runs on the built-in Next.js handlers, but on Vercel the file store is not persistent, so use the Render backend for anything beyond a look.

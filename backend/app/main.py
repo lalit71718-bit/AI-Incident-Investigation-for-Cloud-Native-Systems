@@ -11,7 +11,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from . import config, db, repo
+from . import config, db, guard, repo
 from .core import (
     LIMITS, check_transition, compare_recovery, gate_state, parse_telemetry_text, redact_items, validate_intake,
 )
@@ -34,6 +34,22 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="AEGIS backend", lifespan=lifespan)
 
 
+@app.middleware("http")
+async def limit_body(request: Request, call_next):
+    if request.method == "POST":
+        try:
+            size = int(request.headers.get("content-length") or 0)
+        except ValueError:
+            size = 0
+        if size > guard.max_body_bytes():
+            return JSONResponse({"error": f"request too large (max {guard.max_body_bytes()} bytes)"}, status_code=413)
+    return await call_next(request)
+
+
+def too_many(wait: int):
+    return JSONResponse({"error": f"Too many requests. Try again in {wait} seconds."}, status_code=429, headers={"Retry-After": str(wait)})
+
+
 def err(status: int, message: str, **extra):
     return JSONResponse({"error": message, **extra}, status_code=status)
 
@@ -44,7 +60,11 @@ def public_result(result: dict, incident: dict, investigation_id: str) -> dict:
 
 
 def _run_and_store(incident: dict, on_step=None) -> dict:
-    result = investigate(incident, on_step)
+    allow = True
+    if guard.is_public() and config.gemini_key():
+        with db.connect() as conn:
+            allow = repo.gemini_attempts_today(conn) < guard.daily_gemini_cap()
+    result = investigate(incident, on_step, allow_gemini=allow)
     with db.connect() as conn:
         inv_id = repo.save_investigation(conn, incident["id"], result)
         repo.add_audit(conn, incident["id"], "investigation_run", f"Investigation run ({result.get('model') if result['mode'].startswith('gemini') else 'offline rules'}); {len(result['hypotheses'])} hypotheses; retries {result.get('retries', 0)}")
@@ -73,6 +93,8 @@ def list_incidents():
 
 @app.post("/api/investigate")
 async def run_investigation(request: Request, stream: str | None = None):
+    if wait := guard.check_rate(request, "investigate", *guard.investigate_limits()):
+        return too_many(wait)
     try:
         body = await request.json()
     except ValueError:
@@ -110,6 +132,8 @@ async def _in_thread(fn):
 
 @app.post("/api/incidents")
 async def submit_incident(request: Request):
+    if wait := guard.check_rate(request, "submit", *guard.submit_limits()):
+        return too_many(wait)
     try:
         body = await request.json()
     except ValueError:
@@ -224,6 +248,8 @@ def get_evaluation():
 @app.post("/api/evaluate")
 def run_evaluation(fixtures: str | None = None):
     """Runs AEGIS and the raw-log baseline on collected incidents with ground truth (fixtures only with ?fixtures=1, as a labelled smoke test)."""
+    if guard.is_public():
+        return err(403, "Running the evaluation is disabled on the public demo (it makes many model calls). Run it locally: see docs/EVALUATION.md.")
     with db.connect() as conn:
         res = ev.run_eval(conn, include_fixtures=fixtures == "1")
         if res["scored"] == 0:

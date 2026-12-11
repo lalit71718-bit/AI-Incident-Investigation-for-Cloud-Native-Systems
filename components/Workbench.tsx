@@ -302,7 +302,7 @@ export function Workbench() {
                 <label className="block font-medium">Telemetry (optional)
                   <textarea rows={5} placeholder="10:02:14 [log] paymentservice: ERROR upstream timeout&#10;10:03 [metric] paymentservice: p95_latency_ms = 2890" value={form.telemetryText} onChange={(e) => setForm({ ...form, telemetryText: e.target.value })} className="font-mono-ui mt-1 w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#e048c4]" />
                 </label>
-                <p className="text-xs text-[rgba(5,5,5,0.68)]">Format: <code>[HH:MM:SS ][kind] service: text [= number]</code>, kind is log, metric, span or event. Secrets are redacted before analysis; do not paste client or employer data.</p>
+                <p className="text-xs text-[rgba(5,5,5,0.68)]">Format: <code>[HH:MM:SS ][kind] service: text [= number]</code>, kind is log, metric, span or event. Secrets are redacted before analysis. What you save is stored in this demo's database, and when the model is used it is sent to Google Gemini on a free tier, where inputs may be used by Google to improve its products. Do not paste real, client or employer data.</p>
                 <button type="submit" className="btn-primary !px-5 !py-2.5 text-sm">Save alert</button>
                 {formMsg && <p role="status" className="text-xs font-semibold">{formMsg}</p>}
               </form>

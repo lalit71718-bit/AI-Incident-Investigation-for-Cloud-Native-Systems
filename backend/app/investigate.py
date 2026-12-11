@@ -23,7 +23,7 @@ Rules: cite evidence only by the "id" values above and include the service of ea
 Return JSON: an array of {{"title": string, "service": string, "confidence": "low"|"medium"|"high", "rationale": string, "evidence": [{{"id": string, "service": string}}]}}."""
 
 
-def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_gemini, agent_runner=run_agent, model_override=None) -> dict:
+def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_gemini, agent_runner=run_agent, model_override=None, allow_gemini: bool = True) -> dict:
     started = time.monotonic()
     steps: list[dict] = []
 
@@ -49,7 +49,7 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
     if partial:
         push("Data quality", partial)
 
-    key = config.gemini_key()
+    key = config.gemini_key() if allow_gemini else None
     model = config.gemini_model()
     sent, ctx = select_context(clean)
     payload = json.dumps([{k: i[k] for k in ("id", "kind", "service", "ts", "text", "value") if k in i} for i in sent])
@@ -97,6 +97,6 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
             return done({"mode": "offline-heuristic", "note": f"Gemini unavailable: {e}. Showing the offline rule-based analysis instead.", "retries": retries, "failed": True, "waitedMs": round(getattr(e, "waited_s", 0) * 1000), "hypotheses": hyps})
 
     hyps = finalize(offline_hypotheses(clean), clean)
-    push("Offline analysis", "rule-based scoring (no model; set GEMINI_API_KEY to use Gemini)")
+    push("Offline analysis", "rule-based scoring (no model call: daily Gemini limit reached)" if not allow_gemini else "rule-based scoring (no model; set GEMINI_API_KEY to use Gemini)")
     audit_step(hyps)
-    return done({"mode": "offline-heuristic", "note": "No GEMINI_API_KEY set: this is a transparent rule-based analysis, not a model result.", "retries": 0, "hypotheses": hyps})
+    return done({"mode": "offline-heuristic", "note": ("This public demo reached its daily Gemini limit: this is a transparent rule-based analysis, not a model result. Try again tomorrow." if not allow_gemini else "No GEMINI_API_KEY set: this is a transparent rule-based analysis, not a model result."), "retries": 0, "hypotheses": hyps})

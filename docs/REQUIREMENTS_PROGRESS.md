@@ -83,3 +83,4 @@ Progress log: 2026-12-12 (a) honesty copy and README fixed; (b) workbench gaps b
 
 2026-12-11 harness checked against the real OpenTelemetry Demo source (static): 7 of 12 flag names were wrong for the current version and were fixed; the demo itself still has not been started.
 2026-12-11 first live fault run: demo started on the dev PC, F04 collected and scored (both systems missed). Only 1 of 12 faults executed.
+2026-12-11 deployment prepared (not deployed): `render.yaml`, `docs/DEPLOYMENT.md`, public-mode abuse controls with tests (6), production build and deploy image checked locally. Needs the owner's Render and Vercel accounts and Gemini key entry.

@@ -1,0 +1,33 @@
+# Render Blueprint: FastAPI backend + PostgreSQL. The Next.js app is deployed separately on Vercel (see docs/DEPLOYMENT.md).
+# Secrets are never stored here: GEMINI_API_KEY is entered in the Render dashboard (sync: false).
+databases:
+  - name: aegis-db
+    databaseName: aegis
+    user: aegis
+    plan: free
+
+services:
+  - type: web
+    name: aegis-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: aegis-db
+          property: connectionString
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: AEGIS_PUBLIC
+        value: "1"
+      - key: AEGIS_GEMINI_DAILY_CAP
+        value: "100"
+      - key: AEGIS_RATE_PER_MIN
+        value: "6"
+      - key: AEGIS_GLOBAL_PER_MIN
+        value: "30"

@@ -121,3 +121,13 @@ def run_stats(conn) -> dict:
            FROM investigations"""
     ).fetchone()
     return {k: int(v) for k, v in r.items()}
+
+
+def gemini_attempts_today(conn) -> int:
+    """Investigations today (UTC) that used or tried the model, including ones that fell back after a failure."""
+    r = conn.execute(
+        """SELECT count(*) AS n FROM investigations
+           WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc'
+             AND (mode LIKE 'gemini%%' OR failed)"""
+    ).fetchone()
+    return int(r["n"])
