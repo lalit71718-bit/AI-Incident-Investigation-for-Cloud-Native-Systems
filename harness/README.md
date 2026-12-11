@@ -57,3 +57,9 @@ In the workbench, **Run Evaluation** (or `POST /api/evaluate`) scores every coll
 - With 7.7 GB RAM and Docker capped at 5 GB, `product-catalog` and `checkout` were OOM-killed at the demo's 20 MB limits. A local, untracked override `compose.local-override.yaml` (80 MB for those two) fixed it; pass it as an extra `-f`.
 - Under load Jaeger can return 504; the collector retries and records any remaining gap in the incident `note`.
 - Use `--wait 420 --minutes 7` on slow machines; check that the faulty service actually appears in the collected items before trusting a run.
+
+## Safety and run quality
+
+- **Local targets only.** `collect.mjs` refuses any metrics or trace address that is not `localhost`, `127.0.0.1` or `::1`. Override with `AEGIS_ALLOW_REMOTE_TARGET=1` only for a system your team owns.
+- **Provenance.** Every collected incident carries a `provenance` block (origin, collector, demo commit, time, platform, `containsClientData: false`). The backend stores it with the incident.
+- **Run quality check.** `npm run harness:check-runs` reports, per collected incident, whether the telemetry shows any sign of trouble on the true root-cause service. A run that shows none probably never triggered the fault. Re-run it, and if it is set aside, record why. It is a quality check, not a score.

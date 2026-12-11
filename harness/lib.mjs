@@ -1,6 +1,8 @@
 // Shared helpers for the fault harness (Node 18+, no dependencies).
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 export const here = path.dirname(fileURLToPath(import.meta.url));
@@ -39,4 +41,34 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
   return i > -1 ? process.argv[i + 1] : fallback;
+}
+
+// The harness injects faults and reads telemetry. It must only ever talk to a system the team owns, which in practice means this machine.
+export function assertLocalTarget(...urls) {
+  if (process.env.AEGIS_ALLOW_REMOTE_TARGET === "1") return;
+  for (const u of urls) {
+    const host = new URL(u).hostname.replace(/^\[|\]$/g, "");
+    if (!["localhost", "127.0.0.1", "::1"].includes(host)) {
+      throw new Error(`Refusing to collect from "${host}": the harness targets local, team-owned systems only. Set AEGIS_ALLOW_REMOTE_TARGET=1 only for a system your team owns.`);
+    }
+  }
+}
+
+// Where a collected incident came from, stored with it. No machine name, no personal data.
+export function provenance() {
+  let demoCommit = null;
+  try {
+    demoCommit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: demoDir(), encoding: "utf8" }).trim();
+  } catch {
+    /* not a git checkout: leave it null rather than guess */
+  }
+  return {
+    origin: "OpenTelemetry Demo (open source), run by the team on a team-owned machine",
+    collector: "harness/collect.mjs",
+    demoCommit,
+    collectedAt: new Date().toISOString(),
+    platform: `${os.platform()} ${os.arch()}`,
+    node: process.version,
+    containsClientData: false,
+  };
 }

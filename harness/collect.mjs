@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { getFault, here, arg, demoDir } from "./lib.mjs";
+import { getFault, here, arg, demoDir, assertLocalTarget, provenance } from "./lib.mjs";
 
 const PROM = process.env.PROM_URL || "http://localhost:9090";
 const JAEGER = process.env.JAEGER_URL || "http://localhost:8080/jaeger/ui";
@@ -184,6 +184,7 @@ function dockerLogs(minutes) {
 }
 
 async function main() {
+  assertLocalTarget(PROM, JAEGER);
   const fault = getFault(process.argv[2]);
   const minutes = Number(arg("minutes", "5"));
   const end = new Date();
@@ -200,6 +201,7 @@ async function main() {
   const logs = dockerLogs(minutes);
 
   const incident = buildIncident({ fault, start, end, p95, errRate, spans, logs, flagChangeAt: changeAt });
+  incident.provenance = provenance();
   if (gaps.length) {
     console.warn(`WARNING: incomplete data: ${gaps.join("; ")}`);
     incident.note = `${incident.note ?? ""} Data gaps: ${gaps.join("; ")}.`.trim();

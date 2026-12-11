@@ -50,7 +50,7 @@ def import_collected(conn, directory: Path) -> int:
             continue
         if conn.execute("SELECT 1 FROM incidents WHERE id=%s", (inc["id"],)).fetchone():
             continue
-        save_incident(conn, inc, "collected", inc.get("groundTruth"), {"origin": "team-run OpenTelemetry Demo via harness/collect.mjs", "file": f.name})
+        save_incident(conn, inc, "collected", inc.get("groundTruth"), {"origin": "team-run OpenTelemetry Demo via harness/collect.mjs", "file": f.name, **(inc.get("provenance") or {})})
         n += 1
     return n
 

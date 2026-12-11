@@ -79,3 +79,7 @@ Run history for F04 (all on this PC): run 1 (4-minute fault, 2 users) did not sh
 ## Where the dashboard gets its numbers
 
 The platform dashboard (`/dashboard`) derives the accuracy confidence level by a stated rule from scored real faults: fewer than 5 scored faults means "not established", otherwise top-3 below 50% is "low", below 75% is "moderate", and at or above 75% is "meets target (small sample)". When the deployment's database holds no evaluation run, it uses the recorded results in `backend/app/platform_status.py` (`RECORDED_EVALUATIONS`). **Add a row there whenever a new real fault is scored**, so the dashboard and these results agree.
+
+## Three systems on the same telemetry
+
+Every scored incident goes to three analyzers: AEGIS (Gemini with bounded, redacted, verified evidence), a raw-log Gemini baseline (the same telemetry pasted into one prompt, no verification), and a rule-based correlation analyzer with no model. `python -m app.evaluate` reports top-1, top-3, citation validity (AEGIS only) and failures for all three, misses included.

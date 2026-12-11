@@ -80,3 +80,6 @@ def test_eval_scores_misses_failures_and_reports_not_run(test_db_url, monkeypatc
     assert any("synthetic fixtures" in n for n in res["notes"])
     md = evaluate.to_markdown(res)
     assert "MISS" in md and "ERROR" in md and "Not evaluated" in md
+    # The rule-based baseline runs on the same telemetry with no model and is reported alongside the others.
+    assert res["rules"]["summary"]["n"] == 2 and all("rulesRank" in r for r in res["rows"])
+    assert "Rule-based" in evaluate.to_markdown(res)

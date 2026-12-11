@@ -17,6 +17,7 @@ from psycopg.types.json import Jsonb
 
 from . import config, db, repo
 from .baseline import baseline_raw
+from .core import offline_hypotheses, redact_items
 from .gemini import call_gemini
 from .investigate import investigate
 from .scoring import citation_validity, cost_per_incident, rank_of, summarize
@@ -56,7 +57,7 @@ def run_eval(conn, *, include_fixtures: bool = False, gemini=call_gemini, invest
     key, model = config.gemini_key(), config.gemini_model()
     price_in, price_out = _price("GEMINI_PRICE_IN_PER_M"), _price("GEMINI_PRICE_OUT_PER_M")
     scs = scenarios(conn, include_fixtures)
-    a_runs, b_runs, rows, hyp_lists = [], [], [], []
+    a_runs, b_runs, r_runs, rows, hyp_lists = [], [], [], [], []
     all_model = bool(key)
     for sc in scs:
         inc, truth, fid = sc["inc"], sc["truth"], sc["faultId"]
@@ -67,6 +68,10 @@ def run_eval(conn, *, include_fixtures: bool = False, gemini=call_gemini, invest
         rank = rank_of(pred, truth)
         a_runs.append({"rank": rank, "ms": a["latencyMs"], "tokensIn": a.get("tokensIn"), "tokensOut": a.get("tokensOut"), "error": "no model result" if a.get("failed") or a["mode"] == "no-data" else None})
         hyp_lists.append(a["hypotheses"])
+        # Second baseline: the free rule-based correlation analyzer (no model), on the same redacted telemetry.
+        r_pred = list(dict.fromkeys(h["service"] for h in offline_hypotheses(redact_items(inc["telemetry"]))))[:3]
+        r_rank = rank_of(r_pred, truth)
+        r_runs.append({"rank": r_rank, "ms": 0})
         b_pred, b_rank, b_err = None, None, None
         if key:
             try:
@@ -77,7 +82,7 @@ def run_eval(conn, *, include_fixtures: bool = False, gemini=call_gemini, invest
                 b_err = str(e)
                 b_runs.append({"rank": None, "ms": 0, "error": b_err})
         cv = citation_validity([a["hypotheses"]])
-        rows.append({"incidentId": inc["id"], "faultId": fid, "truth": truth, "aegis": pred, "aegisMode": a["mode"], "aegisRank": rank, "baseline": b_pred, "baselineRank": b_rank, "baselineError": b_err, "citationRate": cv["rate"], "retries": a.get("retries", 0), "dataQuality": a.get("dataQuality")})
+        rows.append({"incidentId": inc["id"], "faultId": fid, "truth": truth, "aegis": pred, "aegisMode": a["mode"], "aegisRank": rank, "baseline": b_pred, "baselineRank": b_rank, "baselineError": b_err, "rules": r_pred, "rulesRank": r_rank, "citationRate": cv["rate"], "retries": a.get("retries", 0), "dataQuality": a.get("dataQuality")})
     a_sum = summarize(a_runs)
     b_sum = summarize(b_runs) if key else None
     ran = {r["faultId"] for r in rows}
@@ -109,6 +114,7 @@ def run_eval(conn, *, include_fixtures: bool = False, gemini=call_gemini, invest
             "modelFailures": sum(1 for r in a_runs if r.get("error")),
         },
         "baseline": {"summary": b_sum, "costPerIncident": cost_per_incident(b_sum, price_in, price_out)} if b_sum else None,
+        "rules": {"summary": summarize(r_runs)},
         "notes": notes,
         "rows": rows,
         "notRun": not_run,
@@ -128,17 +134,17 @@ def latest_eval(conn) -> dict | None:
 
 def to_markdown(r: dict) -> str:
     pct = lambda v: "n/a" if v is None else f"{v * 100:.0f}%"  # noqa: E731
-    a, b = r["aegis"], r["baseline"]
+    a, b, ru = r["aegis"], r["baseline"], r.get("rules")
     L = [f"# AEGIS evaluation ({r['at']})", "", f"Scope: {r['scope']}. Scenarios scored: {r['scored']}. Model: {r['model'] or 'none (offline rules)'}.", "",
-         "| Metric | Raw-log baseline | AEGIS |", "|---|---|---|",
-         f"| Top-1 | {pct(b['summary']['top1']) if b else 'not run'} | {pct(a['summary']['top1'])} |",
-         f"| Top-3 | {pct(b['summary']['top3']) if b else 'not run'} | {pct(a['summary']['top3'])} |",
-         f"| Citation validity (refs that exist and match) | not applicable (no citations) | {pct(a['citation']['rate'])} ({a['citation']['verified']}/{a['citation']['refs']}) |",
-         f"| Hypotheses fully verified | not applicable | {a['citation']['fullyVerified']}/{a['citation']['hypotheses']} |",
-         f"| Model failures / retries | {b['summary']['failed'] if b else 'n/a'} | {a['modelFailures']} / {a['retries']} |", "",
-         "| Fault | Truth | AEGIS (mode) | Baseline |", "|---|---|---|---|"]
+         "| Metric | Rule-based (no model) | Raw-log Gemini baseline | AEGIS |", "|---|---|---|---|",
+         f"| Top-1 | {pct(ru['summary']['top1']) if ru else 'n/a'} | {pct(b['summary']['top1']) if b else 'not run'} | {pct(a['summary']['top1'])} |",
+         f"| Top-3 | {pct(ru['summary']['top3']) if ru else 'n/a'} | {pct(b['summary']['top3']) if b else 'not run'} | {pct(a['summary']['top3'])} |",
+         f"| Citation validity (refs that exist and match) | not applicable | not applicable (no citations) | {pct(a['citation']['rate'])} ({a['citation']['verified']}/{a['citation']['refs']}) |",
+         f"| Hypotheses fully verified | not applicable | not applicable | {a['citation']['fullyVerified']}/{a['citation']['hypotheses']} |",
+         f"| Model failures / retries | n/a | {b['summary']['failed'] if b else 'n/a'} | {a['modelFailures']} / {a['retries']} |", "",
+         "| Fault | Truth | AEGIS (mode) | Raw-log baseline | Rule-based |", "|---|---|---|---|---|"]
     for x in r["rows"]:
-        L.append(f"| {x['faultId']} | {x['truth']} | {'rank ' + str(x['aegisRank']) if x['aegisRank'] else 'MISS'} ({x['aegisMode']}) | {('rank ' + str(x['baselineRank']) if x['baselineRank'] else 'MISS') if x['baseline'] is not None else ('ERROR' if x['baselineError'] else 'not run')} |")
+        L.append(f"| {x['faultId']} | {x['truth']} | {'rank ' + str(x['aegisRank']) if x['aegisRank'] else 'MISS'} ({x['aegisMode']}) | {('rank ' + str(x['baselineRank']) if x['baselineRank'] else 'MISS') if x['baseline'] is not None else ('ERROR' if x['baselineError'] else 'not run')} | {('rank ' + str(x['rulesRank']) if x.get('rulesRank') else 'MISS') if x.get('rules') is not None else 'n/a'} |")
     if r["notRun"]:
         L += ["", "Not evaluated (no collected run):", ", ".join(n["faultId"] for n in r["notRun"])]
     L += [""] + [f"- {n}" for n in r["notes"]]
