@@ -1,17 +1,101 @@
 {
-  "_comment": "Fault catalog for the OpenTelemetry Demo. 'flag' must exist in the demo's src/flagd/demo.flagd.json; scripts/inject.mjs refuses to run if it does not. Flag names change between demo versions, so verify them once against the version you run. rootCauseService is the ground truth used only for scoring and is never sent to the analyzer.",
+  "_comment": "Fault catalog for the OpenTelemetry Demo. 'flag' must exist in the demo's src/flagd/demo.flagd.json; scripts/inject.mjs refuses to run if it does not. Flag names change between demo versions: run `npm run harness:check-flags` after cloning. Verified against opentelemetry-demo commit ac5145a (2026-12-10). rootCauseService is the ground truth used only for scoring and is never sent to the analyzer.",
   "faults": [
-    { "id": "F01", "type": "resource-exhaustion", "flag": "adServiceHighCpu",                  "variant": "on", "rootCauseService": "ad",                "expected": "CPU saturation in ad" },
-    { "id": "F02", "type": "resource-exhaustion", "flag": "adServiceManualGc",                 "variant": "on", "rootCauseService": "ad",                "expected": "GC pressure / pauses in ad" },
-    { "id": "F03", "type": "resource-exhaustion", "flag": "emailMemoryLeak",                   "variant": "on", "rootCauseService": "email",             "expected": "memory growth in email" },
-    { "id": "F04", "type": "dependency-failure",  "flag": "paymentServiceFailure",             "variant": "on", "rootCauseService": "payment",           "expected": "charge errors in payment" },
-    { "id": "F05", "type": "dependency-failure",  "flag": "productCatalogFailure",             "variant": "on", "rootCauseService": "product-catalog",   "expected": "errors in product-catalog" },
-    { "id": "F06", "type": "dependency-failure",  "flag": "cartServiceFailure",                "variant": "on", "rootCauseService": "cart",              "expected": "errors in cart" },
-    { "id": "F07", "type": "dependency-failure",  "flag": "adServiceFailure",                  "variant": "on", "rootCauseService": "ad",                "expected": "errors in ad" },
-    { "id": "F08", "type": "network",             "flag": "paymentServiceUnreachable",         "variant": "on", "rootCauseService": "payment",           "expected": "checkout cannot reach payment" },
-    { "id": "F09", "type": "network",             "flag": "imageSlowLoad",                     "variant": "5sec", "rootCauseService": "image-provider",  "expected": "slow responses from image-provider" },
-    { "id": "F10", "type": "load-and-queues",     "flag": "kafkaQueueProblems",                "variant": "on", "rootCauseService": "kafka",             "expected": "queue backlog affecting consumers" },
-    { "id": "F11", "type": "load-and-queues",     "flag": "loadGeneratorFloodHomepage",        "variant": "on", "rootCauseService": "frontend",          "expected": "traffic flood on frontend" },
-    { "id": "F12", "type": "load-and-queues",     "flag": "recommendationServiceCacheFailure", "variant": "on", "rootCauseService": "recommendation",    "expected": "cache failure in recommendation" }
+    {
+      "id": "F01",
+      "type": "resource-exhaustion",
+      "flag": "adHighCpu",
+      "variant": "on",
+      "rootCauseService": "ad",
+      "expected": "CPU saturation in ad"
+    },
+    {
+      "id": "F02",
+      "type": "resource-exhaustion",
+      "flag": "adManualGc",
+      "variant": "on",
+      "rootCauseService": "ad",
+      "expected": "GC pressure / pauses in ad"
+    },
+    {
+      "id": "F03",
+      "type": "resource-exhaustion",
+      "flag": "emailMemoryLeak",
+      "variant": "100x",
+      "rootCauseService": "email",
+      "expected": "memory growth in email"
+    },
+    {
+      "id": "F04",
+      "type": "dependency-failure",
+      "flag": "paymentFailure",
+      "variant": "100%",
+      "rootCauseService": "payment",
+      "expected": "charge errors in payment"
+    },
+    {
+      "id": "F05",
+      "type": "dependency-failure",
+      "flag": "productCatalogFailure",
+      "variant": "on",
+      "rootCauseService": "product-catalog",
+      "expected": "errors in product-catalog"
+    },
+    {
+      "id": "F06",
+      "type": "dependency-failure",
+      "flag": "cartFailure",
+      "variant": "100%",
+      "rootCauseService": "cart",
+      "expected": "errors in cart"
+    },
+    {
+      "id": "F07",
+      "type": "dependency-failure",
+      "flag": "adFailure",
+      "variant": "on",
+      "rootCauseService": "ad",
+      "expected": "errors in ad"
+    },
+    {
+      "id": "F08",
+      "type": "network",
+      "flag": "paymentUnreachable",
+      "variant": "on",
+      "rootCauseService": "payment",
+      "expected": "checkout cannot reach payment"
+    },
+    {
+      "id": "F09",
+      "type": "network",
+      "flag": "imageSlowLoad",
+      "variant": "5sec",
+      "rootCauseService": "image-provider",
+      "expected": "slow responses from image-provider"
+    },
+    {
+      "id": "F10",
+      "type": "load-and-queues",
+      "flag": "kafkaQueueProblems",
+      "variant": "5sec",
+      "rootCauseService": "fraud-detection",
+      "expected": "consumer lag: fraud-detection throttled while consuming from kafka (needs the full demo, not minimal)"
+    },
+    {
+      "id": "F11",
+      "type": "load-and-queues",
+      "flag": "loadGeneratorFloodHomepage",
+      "variant": "on",
+      "rootCauseService": "frontend",
+      "expected": "traffic flood on frontend"
+    },
+    {
+      "id": "F12",
+      "type": "load-and-queues",
+      "flag": "recommendationCacheFailure",
+      "variant": "on",
+      "rootCauseService": "recommendation",
+      "expected": "cache failure in recommendation"
+    }
   ]
 }

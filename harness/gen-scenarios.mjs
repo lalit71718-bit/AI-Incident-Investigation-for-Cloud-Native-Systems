@@ -11,7 +11,7 @@ const md = `# Fault scenarios with known root causes
 
 Generated from \`harness/faults.json\` by \`node harness/gen-scenarios.mjs\`. ${faults.length} faults across ${types.length} types (${types.join(", ")}), injected into the OpenTelemetry Demo with its feature flags.
 
-**Status:** none of these has been executed live yet (Docker is available, the demo has not been started). Flag names are unverified against a real demo version. Until a fault has a collected run it is listed as "not evaluated" in every evaluation report.
+**Status:** flag names and variants were checked against the OpenTelemetry Demo source (commit ac5145a, 2026-12-10) with \`npm run harness:check-flags\`. That is a static check: **no fault has been executed live yet** (the demo has not been started). Until a fault has a collected run it is listed as "not evaluated" in every evaluation report. F10 (Kafka) needs the full demo, not the minimal one, and its ground truth is the throttled \`fraud-detection\` consumer, not Kafka itself.
 
 | Fault | Type | Flag | Root-cause service (ground truth) | Expected symptom |
 |---|---|---|---|---|

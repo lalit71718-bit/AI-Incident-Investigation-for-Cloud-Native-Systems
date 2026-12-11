@@ -23,5 +23,5 @@ assert.ok(inc.alerts.some((a) => a.startsWith("checkout")), "latency alert");
 assert.ok(inc.telemetry.every((t) => t.id && t.kind && t.service));
 assert.equal(new Set(inc.telemetry.map((t) => t.id)).size, inc.telemetry.length, "ids unique");
 assert.equal(inc.groundTruth.rootCauseService, "payment");
-assert.ok(!JSON.stringify(inc.telemetry).includes("paymentServiceFailure"), "no fault name leaks into telemetry");
+assert.ok(!JSON.stringify(inc.telemetry).includes("paymentFailure"), "no fault name leaks into telemetry");
 console.log("selftest ok");

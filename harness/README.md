@@ -3,12 +3,24 @@
 Reproducible fault injection on the OpenTelemetry Demo (Online Boutique-style microservices), with a collector that writes
 bounded incident files the workbench can investigate. Plain Node 18+, no dependencies.
 
-## One-time setup
+## One-time setup (Windows, PowerShell)
 
-1. Install Docker Desktop.
-2. `git clone https://github.com/open-telemetry/opentelemetry-demo` and start it (`docker compose up -d`).
-3. Check that every `flag` in `harness/faults.json` exists in the demo's `src/flagd/demo.flagd.json`. Flag names differ between demo versions. `inject.mjs` stops with a clear error when one is missing, so fix the catalog rather than guessing.
-4. Confirm the endpoints: Prometheus (`PROM_URL`, default `http://localhost:9090`) and Jaeger (`JAEGER_URL`, default `http://localhost:8080/jaeger/ui`). Check the metric name `traces_span_metrics_duration_milliseconds_bucket` exists in your Prometheus; adjust the queries in `collect.mjs` if not.
+1. Docker Desktop installed and running. This PC has about 7.7 GB RAM: use the **minimal** demo below, close other heavy apps, and expect F10 (Kafka) to need the full demo.
+2. Clone the demo next to this repo (it is a separate project, not part of AEGIS):
+   `git clone --depth 1 https://github.com/open-telemetry/opentelemetry-demo.git`
+3. Start it (minimal = core services plus Jaeger, Prometheus, Grafana, no Kafka):
+   ```powershell
+   cd ..\opentelemetry-demo
+   docker compose --env-file .env --env-file .env.override -f compose.yaml -f compose.observability.yaml -f compose.extras.yaml up --force-recreate --remove-orphans --detach
+   ```
+   The first start downloads several GB of images. Demo UI: http://localhost:8080, Jaeger: http://localhost:8080/jaeger/ui, flag UI: http://localhost:8080/feature/, Prometheus: http://localhost:9090.
+4. Check the fault catalog against this demo version (flag names change between versions):
+   ```powershell
+   $env:DEMO_DIR = "C:\Users\D E L L\Desktop\CODE RED\opentelemetry-demo"
+   npm run harness:check-flags
+   ```
+   All 12 matched demo commit ac5145a on 2026-12-10 (static check only).
+5. Confirm the metric `traces_span_metrics_duration_milliseconds_bucket` exists in Prometheus (http://localhost:9090) and adjust the queries in `collect.mjs` if not.
 
 ## Run one fault
 
@@ -21,7 +33,7 @@ This resets all flags, injects one fault, waits 240 s, collects the window and r
 
 ## Safety and honesty
 
-- Targets only your own local demo. Do not point `DEMO_DIR` at anything shared.
+- Targets only your own local demo (`DEMO_DIR`). Do not point `DEMO_DIR` at anything shared.
 - The collector adds only a neutral change event ("Feature flag configuration changed"); the fault name and the ground truth never reach the analyzer or the browser.
 - `groundTruth` in each file is for scoring only.
 
@@ -38,3 +50,10 @@ In the workbench, **Run Evaluation** (or `POST /api/evaluate`) scores every coll
 - Metrics: top-1 and top-3 service accuracy, median latency, tokens (real API usage), and cost only if `GEMINI_PRICE_IN_PER_M` / `GEMINI_PRICE_OUT_PER_M` are set. Baseline failures count as misses.
 - Output: `data/results.json`; the landing page reads it, so numbers appear only after a real run.
 - Tested so far with the unit tests in `harness/score-test.mjs` and a throwaway offline run; no real fault runs or Gemini comparison yet.
+
+## Lessons from the first live run (small PC)
+
+- Jaeger 2.x has no `/api/services` or `/api/traces`; `collect.mjs` uses `/jaeger/ui/api/v3/...` and falls back to v1 for older versions.
+- With 7.7 GB RAM and Docker capped at 5 GB, `product-catalog` and `checkout` were OOM-killed at the demo's 20 MB limits. A local, untracked override `compose.local-override.yaml` (80 MB for those two) fixed it; pass it as an extra `-f`.
+- Under load Jaeger can return 504; the collector retries and records any remaining gap in the incident `note`.
+- Use `--wait 420 --minutes 7` on slow machines; check that the faulty service actually appears in the collected items before trusting a run.

@@ -2,22 +2,22 @@
 
 Generated from `harness/faults.json` by `node harness/gen-scenarios.mjs`. 12 faults across 4 types (resource-exhaustion, dependency-failure, network, load-and-queues), injected into the OpenTelemetry Demo with its feature flags.
 
-**Status:** none of these has been executed live yet (Docker is available, the demo has not been started). Flag names are unverified against a real demo version. Until a fault has a collected run it is listed as "not evaluated" in every evaluation report.
+**Status:** flag names and variants were checked against the OpenTelemetry Demo source (commit ac5145a, 2026-12-10) with `npm run harness:check-flags`. That is a static check: **no fault has been executed live yet** (the demo has not been started). Until a fault has a collected run it is listed as "not evaluated" in every evaluation report. F10 (Kafka) needs the full demo, not the minimal one, and its ground truth is the throttled `fraud-detection` consumer, not Kafka itself.
 
 | Fault | Type | Flag | Root-cause service (ground truth) | Expected symptom |
 |---|---|---|---|---|
-| F01 | resource-exhaustion | `adServiceHighCpu` = on | ad | CPU saturation in ad |
-| F02 | resource-exhaustion | `adServiceManualGc` = on | ad | GC pressure / pauses in ad |
-| F03 | resource-exhaustion | `emailMemoryLeak` = on | email | memory growth in email |
-| F04 | dependency-failure | `paymentServiceFailure` = on | payment | charge errors in payment |
+| F01 | resource-exhaustion | `adHighCpu` = on | ad | CPU saturation in ad |
+| F02 | resource-exhaustion | `adManualGc` = on | ad | GC pressure / pauses in ad |
+| F03 | resource-exhaustion | `emailMemoryLeak` = 100x | email | memory growth in email |
+| F04 | dependency-failure | `paymentFailure` = 100% | payment | charge errors in payment |
 | F05 | dependency-failure | `productCatalogFailure` = on | product-catalog | errors in product-catalog |
-| F06 | dependency-failure | `cartServiceFailure` = on | cart | errors in cart |
-| F07 | dependency-failure | `adServiceFailure` = on | ad | errors in ad |
-| F08 | network | `paymentServiceUnreachable` = on | payment | checkout cannot reach payment |
+| F06 | dependency-failure | `cartFailure` = 100% | cart | errors in cart |
+| F07 | dependency-failure | `adFailure` = on | ad | errors in ad |
+| F08 | network | `paymentUnreachable` = on | payment | checkout cannot reach payment |
 | F09 | network | `imageSlowLoad` = 5sec | image-provider | slow responses from image-provider |
-| F10 | load-and-queues | `kafkaQueueProblems` = on | kafka | queue backlog affecting consumers |
+| F10 | load-and-queues | `kafkaQueueProblems` = 5sec | fraud-detection | consumer lag: fraud-detection throttled while consuming from kafka (needs the full demo, not minimal) |
 | F11 | load-and-queues | `loadGeneratorFloodHomepage` = on | frontend | traffic flood on frontend |
-| F12 | load-and-queues | `recommendationServiceCacheFailure` = on | recommendation | cache failure in recommendation |
+| F12 | load-and-queues | `recommendationCacheFailure` = on | recommendation | cache failure in recommendation |
 
 ## What a correct investigation should show
 

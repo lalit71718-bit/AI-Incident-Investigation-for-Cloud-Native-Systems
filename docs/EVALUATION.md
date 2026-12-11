@@ -59,3 +59,20 @@ npm run backend:scaling -- --sizes 15,150,1500 --live                          #
 | 1500 | 120 | 7,598 | checkoutservice (wrong) |
 
 Observations, with the caveats that each size was run once and the noise is synthetic: context control caps the input at 120 items, so tokens stop growing (the whole window would have been about 52k estimated tokens at 1500 items); the cap did not make the model robust, because at 1500 items the top answer changed to a downstream service; our rough "chars / 4" estimate under-counts real tokens by about 1.8x.
+
+## First real collected run (OpenTelemetry Demo, 2026-12-11): F04 payment failure
+
+**Result: AEGIS missed. The true cause was not in its top 3. The raw-log baseline missed too.** One scenario out of 12; this says almost nothing about overall accuracy. Files: `docs/results/eval-live-f04.md` and `.json`.
+
+| | Top-1 | Top-3 | Ranking returned |
+|---|---|---|---|
+| Truth | payment | | |
+| AEGIS (gemini-2.5-flash, single prompt) | miss | miss | shipping, quote, checkout |
+| Raw-log baseline | miss | miss | quote, shipping, checkout |
+
+AEGIS citation validity on this run: 9/9 references exist and match (the citations were real, the conclusion was wrong). 4,940 tokens in, 446 out, 5.2 s, no retries or failures.
+
+Conditions that probably made this hard (stated, not proven): the demo ran on a 7.7 GB PC with Docker capped at 5 GB, so many unrelated services showed high latency and some errors (shipping, quote, checkout, flagd, load-generator), which drowned the payment signal. `payment` had 5 of 90 items: p95 latency, error rate 0.008/s, and two `Charge [error]` spans. The fault window was 7 minutes with 5 load-generator users and the demo's checkout traffic is sparse. Nothing was tuned after seeing this result.
+
+Run history for F04 (all on this PC): run 1 (4-minute fault, 2 users) did not show the fault in the data and was set aside; two runs failed during collection (Jaeger gateway timeout) before the collector was made retry-tolerant; run 4 produced the scored data above. These are recorded so the single scored run is not mistaken for a cherry-picked best of one.
+

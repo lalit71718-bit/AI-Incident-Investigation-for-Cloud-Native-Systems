@@ -14,8 +14,8 @@ export function getFault(id) {
 
 export function demoDir() {
   const d = process.env.DEMO_DIR;
-  if (!d) throw new Error("Set DEMO_DIR to the folder of your opentelemetry-demo checkout (the one with docker-compose.yml).");
-  if (!fs.existsSync(path.join(d, "docker-compose.yml"))) throw new Error(`No docker-compose.yml in DEMO_DIR (${d}).`);
+  if (!d) throw new Error("Set DEMO_DIR to the folder of your opentelemetry-demo checkout (the one with compose.yaml).");
+  if (!["compose.yaml", "docker-compose.yml"].some((n) => fs.existsSync(path.join(d, n)))) throw new Error(`No compose.yaml or docker-compose.yml in DEMO_DIR (${d}).`);
   return d;
 }
 

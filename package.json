@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
+    "harness:check-flags": "node harness/check-flags.mjs",
     "harness:test": "node harness/selftest.mjs && node harness/score-test.mjs",
     "backend:test": "backend\\.venv\\Scripts\\python.exe -m pytest -c backend/pytest.ini backend/tests -q -W ignore",
     "backend:dev": "backend\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --app-dir backend --port 8000",

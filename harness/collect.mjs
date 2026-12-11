@@ -58,8 +58,25 @@ export function buildIncident({ fault, start, end, p95, errRate, spans, logs, fl
 }
 
 // ---- Collectors ----
+// Gaps in collected data (a service whose traces could not be fetched) are recorded here and written into the incident note.
+const gaps = [];
+
+// The demo can be slow or briefly unreachable on a small machine; retry network-level failures (not HTTP errors).
+async function fetchRetry(url, attempts = 4) {
+  for (let i = 1; ; i++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(120000) });
+      if ([502, 503, 504].includes(res.status) && i < attempts) throw new Error(`HTTP ${res.status}`);
+      return res;
+    } catch (e) {
+      if (i >= attempts) throw new Error(`${url} -> ${e.cause?.code ?? e.name}: ${e.message} (after ${i} attempts)`);
+      await new Promise((r) => setTimeout(r, 5000 * i));
+    }
+  }
+}
+
 async function getJson(url) {
-  const res = await fetch(url);
+  const res = await fetchRetry(url);
   if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
   return res.json();
 }
@@ -71,7 +88,59 @@ async function promVector(query) {
     .filter((r) => Number.isFinite(r.value));
 }
 
+// Jaeger 2.x removed the v1 query API (/api/services, /api/traces); it serves OTLP-JSON under /api/v3.
+// v3 is tried first; the v1 shape is kept as a fallback for older Jaeger versions.
+async function jaegerSpansV3(minutes) {
+  const services = (await getJson(`${JAEGER}/api/v3/services`)).services ?? [];
+  const end = new Date();
+  const start = new Date(end.getTime() - minutes * 60000);
+  const out = [];
+  for (const svc of services) {
+    if (svc.startsWith("jaeger")) continue;
+    const url =
+      `${JAEGER}/api/v3/traces?query.service_name=${encodeURIComponent(svc)}` +
+      `&query.start_time_min=${start.toISOString()}&query.start_time_max=${end.toISOString()}&query.search_depth=30`;
+    let res;
+    try {
+      res = await fetchRetry(url);
+    } catch (e) {
+      gaps.push(`traces for ${svc} could not be fetched (${String(e.message).slice(0, 80)})`);
+      continue;
+    }
+    if (res.status === 404) continue; // "No traces found" for this service in the window
+    if (!res.ok) {
+      gaps.push(`traces for ${svc} could not be fetched (HTTP ${res.status})`);
+      continue;
+    }
+    for (const line of (await res.text()).split("\n")) {
+      if (!line.trim()) continue;
+      for (const rs of JSON.parse(line).result?.resourceSpans ?? []) {
+        const service = rs.resource?.attributes?.find((a) => a.key === "service.name")?.value?.stringValue;
+        if (service !== svc) continue;
+        for (const ss of rs.scopeSpans ?? []) {
+          for (const sp of ss.spans ?? []) {
+            const t0 = BigInt(sp.startTimeUnixNano);
+            out.push({
+              service,
+              op: sp.name,
+              ms: Number(BigInt(sp.endTimeUnixNano) - t0) / 1e6,
+              at: new Date(Number(t0 / 1000000n)),
+              error: sp.status?.code === 2 || sp.status?.code === "STATUS_CODE_ERROR",
+            });
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
 async function jaegerSpans(minutes) {
+  try {
+    return await jaegerSpansV3(minutes);
+  } catch (e) {
+    if (!/HTTP 404/.test(String(e))) throw e;
+  }
   const services = (await getJson(`${JAEGER}/api/services`)).data ?? [];
   const out = [];
   for (const svc of services) {
@@ -131,6 +200,10 @@ async function main() {
   const logs = dockerLogs(minutes);
 
   const incident = buildIncident({ fault, start, end, p95, errRate, spans, logs, flagChangeAt: changeAt });
+  if (gaps.length) {
+    console.warn(`WARNING: incomplete data: ${gaps.join("; ")}`);
+    incident.note = `${incident.note ?? ""} Data gaps: ${gaps.join("; ")}.`.trim();
+  }
   const dir = path.join(here, "..", "data", "incidents");
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${incident.id}.json`);

@@ -1,0 +1,137 @@
+{
+  "at": "2026-12-11T04:40:55.558258+00:00",
+  "scored": 1,
+  "model": "gemini-2.5-flash",
+  "scope": "collected",
+  "aegis": {
+    "mode": "gemini",
+    "summary": {
+      "n": 1,
+      "failed": 0,
+      "top1": 0.0,
+      "top3": 0.0,
+      "medianMs": 5234,
+      "tokensInPerIncident": 4940.0,
+      "tokensOutPerIncident": 446.0
+    },
+    "costPerIncident": null,
+    "citation": {
+      "refs": 9,
+      "verified": 9,
+      "rate": 1.0,
+      "hypotheses": 3,
+      "fullyVerified": 3
+    },
+    "retries": 0,
+    "modelFailures": 0
+  },
+  "baseline": {
+    "summary": {
+      "n": 1,
+      "failed": 0,
+      "top1": 0.0,
+      "top3": 0.0,
+      "medianMs": 1906,
+      "tokensInPerIncident": 3742.0,
+      "tokensOutPerIncident": 18.0
+    },
+    "costPerIncident": null
+  },
+  "notes": [
+    "Set GEMINI_PRICE_IN_PER_M and GEMINI_PRICE_OUT_PER_M to report cost; none is assumed.",
+    "11 of 12 catalogued faults have no collected run and were NOT evaluated."
+  ],
+  "rows": [
+    {
+      "incidentId": "run-f04-20261211043411",
+      "faultId": "F04",
+      "truth": "payment",
+      "aegis": [
+        "shipping",
+        "quote",
+        "checkout"
+      ],
+      "aegisMode": "gemini",
+      "aegisRank": null,
+      "baseline": [
+        "quote",
+        "shipping",
+        "checkout"
+      ],
+      "baselineRank": null,
+      "baselineError": null,
+      "citationRate": 1.0,
+      "retries": 0,
+      "dataQuality": {
+        "total": 90,
+        "kinds": {
+          "log": 16,
+          "metric": 26,
+          "span": 48,
+          "event": 0
+        },
+        "missing": [
+          "event"
+        ],
+        "services": 16
+      }
+    }
+  ],
+  "notRun": [
+    {
+      "faultId": "F01",
+      "type": "resource-exhaustion",
+      "rootCauseService": "ad"
+    },
+    {
+      "faultId": "F02",
+      "type": "resource-exhaustion",
+      "rootCauseService": "ad"
+    },
+    {
+      "faultId": "F03",
+      "type": "resource-exhaustion",
+      "rootCauseService": "email"
+    },
+    {
+      "faultId": "F05",
+      "type": "dependency-failure",
+      "rootCauseService": "product-catalog"
+    },
+    {
+      "faultId": "F06",
+      "type": "dependency-failure",
+      "rootCauseService": "cart"
+    },
+    {
+      "faultId": "F07",
+      "type": "dependency-failure",
+      "rootCauseService": "ad"
+    },
+    {
+      "faultId": "F08",
+      "type": "network",
+      "rootCauseService": "payment"
+    },
+    {
+      "faultId": "F09",
+      "type": "network",
+      "rootCauseService": "image-provider"
+    },
+    {
+      "faultId": "F10",
+      "type": "load-and-queues",
+      "rootCauseService": "fraud-detection"
+    },
+    {
+      "faultId": "F11",
+      "type": "load-and-queues",
+      "rootCauseService": "frontend"
+    },
+    {
+      "faultId": "F12",
+      "type": "load-and-queues",
+      "rootCauseService": "recommendation"
+    }
+  ]
+}

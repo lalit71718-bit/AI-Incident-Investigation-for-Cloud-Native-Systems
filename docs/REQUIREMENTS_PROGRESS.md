@@ -25,12 +25,12 @@ Brief: "AI Incident Investigation for Cloud-Native Systems" (Niveus Solutions / 
 | 19 | R5 Report every scenario incl. misses; handle missing data and API failures | Evaluation | Every catalogued fault listed (misses, failures, 'not evaluated'); no-data run makes no model call; partial telemetry disclosed and sent to the model; baseline errors count as misses; retries/failures per run; unit-tested | Collector's real partial output never seen; not tested against real failures beyond one 503 | 65% |
 | 20 | D1 GitHub repository accessible for review | Docs-Demo | Public GitHub repository https://github.com/lalit71718-bit/AI-Incident-Investigation-for-Cloud-Native-Systems with 6 commits (code, harness, backend, docs); single contributor, no secrets in history (scanned) | Results, scenario write-ups and demo link not in the repo yet | 80% |
 | 21 | D1 README: setup, where Gemini is used, model per feature | Docs-Demo | README covers landing page and env; harness README is good | README now has Gemini section, env and harness pointers; no backend/DB setup yet | 30% |
-| 22 | D2 Target application and fault-injection scripts | Infra-Harness | inject/reset/collect/run-fault scripts; inject and reset tested against a fake flag file; `npm run harness:test` passes | Docker not installed; OTel Demo never started; flag names, Prometheus and Jaeger queries never run live | 30% |
-| 23 | D2 Documented scenario set with known causes | Infra-Harness | `faults.json` (12 faults, 4 types) and generated `docs/SCENARIOS.md` with ground truth, expected symptom, what a good investigation cites, coverage and limits | Flag names unverified against a real demo version; no fault executed live | 55% |
-| 24 | D2 Baseline and prototype results | Evaluation | Results format, UI table, saved eval runs; real smoke-test and scaling results in `docs/results/` (synthetic fixtures only, labelled) | No results on real collected faults | 15% |
+| 22 | D2 Target application and fault-injection scripts | Infra-Harness | inject/reset/collect/run-fault scripts; `harness:check-flags` verified all 12 flags against the real demo source; **run live for F04**: demo started in Docker, collector ported to Jaeger 2.x v3 API and made retry-tolerant, one fault collected and scored; harness tests pass | Only F04 executed (of 12); needed 4 attempts on a small PC; docker-log collection works only for the default compose services; F10 needs the full demo | 50% |
+| 23 | D2 Documented scenario set with known causes | Infra-Harness | `faults.json` (12 faults, 4 types) with ground truth, flags checked against the real demo; `docs/SCENARIOS.md`; F04 executed and its payment errors confirmed in collected telemetry | 11 of 12 faults never executed; F09 ground truth unconfirmed | 62% |
+| 24 | D2 Baseline and prototype results | Evaluation | Results format, UI table, saved eval runs; first real collected run (F04) scored: AEGIS and baseline both MISSED (`docs/results/eval-live-f04.*`, `docs/EVALUATION.md`) | 1 of 12 faults; no multi-run statistics; environment noisy (small PC) | 25% |
 | 25 | D2 Data provenance and limitations written | Docs-Demo | Fixtures labelled synthetic in UI; harness README safety and honesty notes | No consolidated provenance and limitations document | 30% |
 | 26 | D3 Short working demo with real Gemini, cited evidence, approval, missing-data/API-failure handling | Docs-Demo | Nothing | Demo video and script; needs real key and live telemetry first | 0% |
-| 27 | S1 Accuracy (top-1, top-3) vs baseline | Evaluation | `summarize` computes top-1/top-3 (tested) and the UI/report show them; measured on 2 synthetic fixtures only (100% both systems, not meaningful) | No measured values on real faults | 40% |
+| 27 | S1 Accuracy (top-1, top-3) vs baseline | Evaluation | `summarize` computes top-1/top-3; measured on 1 real collected fault (both systems 0%) and 2 synthetic fixtures (100%, not meaningful) | 11 of 12 real faults not run; no accuracy claim is possible yet | 35% |
 | 28 | S1 Time to diagnosis, tokens, cost per incident | Evaluation | Real Gemini token counts, latency and retries measured per run and in the report (fixtures); cost computed when prices are set | No prices set; no real faults; manual-investigation time not collected | 45% |
 | 29 | S1 Defined targets and a relevant baseline | Evaluation | Targets stated in writing in `docs/EVALUATION.md` (top-3 >= 75%, citation validity >= 95%, median <= 60 s); raw-log baseline run | Rule-based correlation baseline not compared; targets not yet tested on real faults | 50% |
 | 30 | S2 Evidence and source-supported claims measured | Evaluation | Citation validity (refs existing and matching, hypotheses fully verified) aggregated in eval output, Markdown and UI; 13/13 on fixtures with real Gemini | Existence-level check only; no real faults | 60% |
@@ -38,7 +38,7 @@ Brief: "AI Incident Investigation for Cloud-Native Systems" (Niveus Solutions / 
 | 32 | S2 Least privilege, read-only by default | Safety | No cluster or Kubernetes credentials anywhere; actions are dry-run text only | No read-only collector role defined; none needed until live telemetry | 60% |
 | 33 | S2 Protected credentials | Safety | `GEMINI_API_KEY` read only server-side; `.env*` and `/data/` git-ignored; scanned all files and history before the public push: no key; key worked on real calls without ever being printed | No automated secret scan in CI | 80% |
 | 34 | S2 Mandatory approval for changes enforced | Safety | Same server-side gate and append-only audit (`data/audit.jsonl`); verified | Auth identity; DB-backed audit | 65% |
-| 35 | S3 Practitioner feedback or disclosed assumptions | Docs-Demo | Landing feedback form (stored in the visitor's browser only) | Real practitioner feedback; assumptions list | 5% |
+| 35 | S3 Practitioner feedback or disclosed assumptions | Docs-Demo | Landing feedback form (visitor's browser only); `docs/PRACTITIONER_FEEDBACK.md` with who/what/questions and an empty responses table | No real practitioner feedback yet; assumptions list not yet in README | 10% |
 | 36 | S3 Integration effort estimate | Docs-Demo | Nothing | Written estimate | 0% |
 | 37 | S3 Cost as telemetry grows | Evaluation | `npm run backend:scaling`: real Gemini run at 15, 150 and 1500 items (synthetic padding): context cap holds input near 7.6k real tokens; est. 52k if all sent | One run per size; synthetic noise; top answer went wrong at 1500 items | 45% |
 | 38 | S3 Small follow-up test on a larger environment | Evaluation | Nothing | Run on a larger setup and report | 0% |
@@ -61,10 +61,10 @@ Brief: "AI Incident Investigation for Cloud-Native Systems" (Niveus Solutions / 
 | S3 | **Layer summary: Database** (mean of 2 rows) | Database | | | **78%** |
 | S4 | **Layer summary: Gemini-AI** (mean of 4 rows) | Gemini-AI | | | **58%** |
 | S5 | **Layer summary: Evaluation** (mean of 11 rows) | Evaluation | | | **42%** |
-| S6 | **Layer summary: Infra-Harness** (mean of 4 rows) | Infra-Harness | | | **42%** |
+| S6 | **Layer summary: Infra-Harness** (mean of 4 rows) | Infra-Harness | | | **49%** |
 | S7 | **Layer summary: Docs-Demo** (mean of 9 rows) | Docs-Demo | | | **27%** |
 | S8 | **Layer summary: Safety** (mean of 10 rows) | Safety | | | **59%** |
-| S9 | **OVERALL** (mean of 52 rows) | All | | | **49%** |
+| S9 | **OVERALL** (mean of 52 rows) | All | | | **50%** |
 
 **Percentage rules:** only what is built AND verified (tests or browser check) counts as complete; built but never run against real services (Gemini with a real key, live OpenTelemetry Demo, Docker) is at most 50%; planned but not written is 0%. Each row is scored conservatively; layer and overall figures are unweighted means of their rows.
 
@@ -80,3 +80,6 @@ Progress log: 2026-12-12 (a) honesty copy and README fixed; (b) workbench gaps b
 2026-12-11 first real Gemini runs (key in git-ignored `aegis/.env`; only redacted synthetic fixtures were sent): single prompt OK, ADK agent OK twice, one real 503 handled by the offline fallback. Not yet: collected OpenTelemetry Demo telemetry, evaluation vs baseline with real numbers.
 
 2026-12-11 (e) evaluation tooling: eval CLI + API + UI, baseline port, citation validity, no-data/partial telemetry handling, generated scenario docs, evaluation method with targets, live scaling measurement. Real runs so far: fixtures only. The decisive evidence (12 collected faults) needs the OpenTelemetry Demo.
+
+2026-12-11 harness checked against the real OpenTelemetry Demo source (static): 7 of 12 flag names were wrong for the current version and were fixed; the demo itself still has not been started.
+2026-12-11 first live fault run: demo started on the dev PC, F04 collected and scored (both systems missed). Only 1 of 12 faults executed.
