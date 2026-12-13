@@ -12,6 +12,7 @@ next-env.d.ts
 /data/*
 !/data/incidents/
 !/data/incidents-rejected/
+!/data/incidents-round1-no-control/
 /data/incidents/submitted-*
 
 # Python backend

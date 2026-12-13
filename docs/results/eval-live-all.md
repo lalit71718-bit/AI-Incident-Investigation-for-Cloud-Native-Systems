@@ -1,6 +1,6 @@
 # AEGIS evaluation (2026-12-11T14:13:01.138034+00:00)
 
-> **WITHDRAWN (13 December 2026): do not quote the real-fault accuracy figures below.** The test setup had broken the `product-catalog` service in most runs, so they measure that setup, not AEGIS. A new batch with no-fault control windows is being measured.
+> **WITHDRAWN (13 December 2026): do not quote the real-fault accuracy figures below.** The test setup had broken the `product-catalog` service in most runs, so they measure that setup, not AEGIS. The current result is in [eval-live-round2.md](eval-live-round2.md).
 
 Scope: collected. Scenarios scored: 10. Model: gemini-2.5-flash.
 

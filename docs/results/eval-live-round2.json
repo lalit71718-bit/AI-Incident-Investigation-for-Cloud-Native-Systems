@@ -1,0 +1,460 @@
+{
+  "at": "2026-12-13T08:04:14.903915+00:00",
+  "scored": 10,
+  "model": "gemini-2.5-flash",
+  "scope": "collected",
+  "aegis": {
+    "mode": "offline-heuristic",
+    "summary": {
+      "n": 10,
+      "failed": 1,
+      "top1": 0.1,
+      "top3": 0.3,
+      "medianMs": 3008.5,
+      "tokensInPerIncident": 5841.666666666667,
+      "tokensOutPerIncident": 463.0
+    },
+    "costPerIncident": null,
+    "citation": {
+      "refs": 94,
+      "verified": 94,
+      "rate": 1.0,
+      "hypotheses": 30,
+      "fullyVerified": 30
+    },
+    "retries": 3,
+    "modelFailures": 1
+  },
+  "baseline": {
+    "summary": {
+      "n": 10,
+      "failed": 0,
+      "top1": 0.1,
+      "top3": 0.1,
+      "medianMs": 2203.0,
+      "tokensInPerIncident": 4112.5,
+      "tokensOutPerIncident": 13.7
+    },
+    "costPerIncident": null
+  },
+  "rules": {
+    "summary": {
+      "n": 10,
+      "failed": 0,
+      "top1": 0.0,
+      "top3": 0.1,
+      "medianMs": 0.0,
+      "tokensInPerIncident": null,
+      "tokensOutPerIncident": null
+    }
+  },
+  "notes": [
+    "At least one AEGIS run did not produce a model result (fallback or no data); the AEGIS label is offline.",
+    "Set GEMINI_PRICE_IN_PER_M and GEMINI_PRICE_OUT_PER_M to report cost; none is assumed.",
+    "2 of 12 catalogued faults have no collected run and were NOT evaluated."
+  ],
+  "rows": [
+    {
+      "incidentId": "run-f01-20261212145526",
+      "faultId": "F01",
+      "truth": "ad",
+      "aegis": [
+        "product-catalog",
+        "shipping",
+        "flagd"
+      ],
+      "aegisMode": "gemini",
+      "aegisRank": null,
+      "baseline": [
+        "quote",
+        "shipping",
+        "checkout"
+      ],
+      "baselineRank": null,
+      "baselineError": null,
+      "rules": [
+        "frontend-proxy",
+        "load-generator",
+        "checkout"
+      ],
+      "rulesRank": null,
+      "citationRate": 1.0,
+      "retries": 0,
+      "dataQuality": {
+        "total": 90,
+        "kinds": {
+          "log": 33,
+          "metric": 27,
+          "span": 30,
+          "event": 0
+        },
+        "missing": [
+          "event"
+        ],
+        "services": 16
+      }
+    },
+    {
+      "incidentId": "run-f02-20261212153400",
+      "faultId": "F02",
+      "truth": "ad",
+      "aegis": [
+        "ad",
+        "payment",
+        "otel-collector"
+      ],
+      "aegisMode": "gemini",
+      "aegisRank": 1,
+      "baseline": [
+        "ad",
+        "recommendation",
+        "checkout"
+      ],
+      "baselineRank": 1,
+      "baselineError": null,
+      "rules": [
+        "frontend-proxy",
+        "load-generator",
+        "recommendation"
+      ],
+      "rulesRank": null,
+      "citationRate": 1.0,
+      "retries": 0,
+      "dataQuality": {
+        "total": 90,
+        "kinds": {
+          "log": 20,
+          "metric": 28,
+          "span": 42,
+          "event": 0
+        },
+        "missing": [
+          "event"
+        ],
+        "services": 17
+      }
+    },
+    {
+      "incidentId": "run-f04-20261213061613",
+      "faultId": "F04",
+      "truth": "payment",
+      "aegis": [
+        "product-catalog",
+        "flagd",
+        "frontend-proxy"
+      ],
+      "aegisMode": "gemini",
+      "aegisRank": null,
+      "baseline": [
+        "otel-collector",
+        "shipping",
+        "frontend-web"
+      ],
+      "baselineRank": null,
+      "baselineError": null,
+      "rules": [
+        "frontend-proxy",
+        "load-generator",
+        "frontend-web"
+      ],
+      "rulesRank": null,
+      "citationRate": 1.0,
+      "retries": 0,
+      "dataQuality": {
+        "total": 90,
+        "kinds": {
+          "log": 14,
+          "metric": 28,
+          "span": 48,
+          "event": 0
+        },
+        "missing": [
+          "event"
+        ],
+        "services": 16
+      }
+    },
+    {
+      "incidentId": "run-f05-20261212124456",
+      "faultId": "F05",
+      "truth": "product-catalog",
+      "aegis": [
+        "cart",
+        "checkout",
+        "frontend-proxy"
+      ],
+      "aegisMode": "gemini",
+      "aegisRank": null,
+      "baseline": [
+        "otel-collector"
+      ],
+      "baselineRank": null,
+      "baselineError": null,
+      "rules": [
+        "frontend-proxy",
+        "load-generator",
+        "shipping"
+      ],
+      "rulesRank": null,
+      "citationRate": 1.0,
+      "retries": 0,
+      "dataQuality": {
+        "total": 90,
+        "kinds": {
+          "log": 16,
+          "metric": 29,
+          "span": 45,
+          "event": 0
+        },
+        "missing": [
+          "event"
+        ],
+        "services": 17
+      }
+    },
+    {
+      "incidentId": "run-f06-20261212130136",
+      "faultId": "F06",
+      "truth": "cart",
+      "aegis": [
+        "shipping",
+        "checkout",
+        "frontend-proxy"
+      ],
+      "aegisMode": "gemini",
+      "aegisRank": null,
+      "baseline": [
+        "quote"
+      ],
+      "baselineRank": null,
+      "baselineError": null,
+      "rules": [
+        "shipping",
+        "frontend-proxy",
+        "email"
+      ],
+      "rulesRank": null,
+      "citationRate": 1.0,
+      "retries": 0,
+      "dataQuality": {
+        "total": 90,
+        "kinds": {
+          "log": 13,
+          "metric": 29,
+          "span": 48,
+          "event": 0
+        },
+        "missing": [
+          "event"
+        ],
+        "services": 17
+      }
+    },
+    {
+      "incidentId": "run-f07-20261212131940",
+      "faultId": "F07",
+      "truth": "ad",
+      "aegis": [
+        "shipping",
+        "cart",
+        "ad"
+      ],
+      "aegisMode": "gemini",
+      "aegisRank": 3,
+      "baseline": [
+        "shipping"
+      ],
+      "baselineRank": null,
+      "baselineError": null,
+      "rules": [
+        "load-generator",
+        "frontend-proxy",
+        "email"
+      ],
+      "rulesRank": null,
+      "citationRate": 1.0,
+      "retries": 0,
+      "dataQuality": {
+        "total": 90,
+        "kinds": {
+          "log": 13,
+          "metric": 29,
+          "span": 48,
+          "event": 0
+        },
+        "missing": [
+          "event"
+        ],
+        "services": 17
+      }
+    },
+    {
+      "incidentId": "run-f08-20261212133622",
+      "faultId": "F08",
+      "truth": "payment",
+      "aegis": [
+        "shipping",
+        "cart",
+        "recommendation"
+      ],
+      "aegisMode": "gemini",
+      "aegisRank": null,
+      "baseline": [
+        "shipping",
+        "quote"
+      ],
+      "baselineRank": null,
+      "baselineError": null,
+      "rules": [
+        "shipping",
+        "frontend-proxy",
+        "load-generator"
+      ],
+      "rulesRank": null,
+      "citationRate": 1.0,
+      "retries": 0,
+      "dataQuality": {
+        "total": 90,
+        "kinds": {
+          "log": 24,
+          "metric": 27,
+          "span": 39,
+          "event": 0
+        },
+        "missing": [
+          "event"
+        ],
+        "services": 17
+      }
+    },
+    {
+      "incidentId": "run-f09-20261212135754",
+      "faultId": "F09",
+      "truth": "image-provider",
+      "aegis": [
+        "shipping",
+        "checkout",
+        "frontend-proxy"
+      ],
+      "aegisMode": "gemini",
+      "aegisRank": null,
+      "baseline": [
+        "quote"
+      ],
+      "baselineRank": null,
+      "baselineError": null,
+      "rules": [
+        "frontend-proxy",
+        "shipping",
+        "load-generator"
+      ],
+      "rulesRank": null,
+      "citationRate": 1.0,
+      "retries": 0,
+      "dataQuality": {
+        "total": 90,
+        "kinds": {
+          "log": 20,
+          "metric": 28,
+          "span": 42,
+          "event": 0
+        },
+        "missing": [
+          "event"
+        ],
+        "services": 17
+      }
+    },
+    {
+      "incidentId": "run-f11-20261212141433",
+      "faultId": "F11",
+      "truth": "frontend",
+      "aegis": [
+        "shipping",
+        "quote",
+        "checkout"
+      ],
+      "aegisMode": "gemini",
+      "aegisRank": null,
+      "baseline": [
+        "quote",
+        "shipping"
+      ],
+      "baselineRank": null,
+      "baselineError": null,
+      "rules": [
+        "frontend-proxy",
+        "shipping",
+        "checkout"
+      ],
+      "rulesRank": null,
+      "citationRate": 1.0,
+      "retries": 0,
+      "dataQuality": {
+        "total": 90,
+        "kinds": {
+          "log": 24,
+          "metric": 27,
+          "span": 39,
+          "event": 0
+        },
+        "missing": [
+          "event"
+        ],
+        "services": 16
+      }
+    },
+    {
+      "incidentId": "run-f12-20261212143150",
+      "faultId": "F12",
+      "truth": "recommendation",
+      "aegis": [
+        "frontend-proxy",
+        "shipping",
+        "recommendation"
+      ],
+      "aegisMode": "offline-heuristic",
+      "aegisRank": 3,
+      "baseline": [
+        "quote",
+        "shipping",
+        "checkout"
+      ],
+      "baselineRank": null,
+      "baselineError": null,
+      "rules": [
+        "frontend-proxy",
+        "shipping",
+        "recommendation"
+      ],
+      "rulesRank": 3,
+      "citationRate": 1.0,
+      "retries": 3,
+      "dataQuality": {
+        "total": 90,
+        "kinds": {
+          "log": 20,
+          "metric": 28,
+          "span": 42,
+          "event": 0
+        },
+        "missing": [
+          "event"
+        ],
+        "services": 16
+      }
+    }
+  ],
+  "notRun": [
+    {
+      "faultId": "F03",
+      "type": "resource-exhaustion",
+      "rootCauseService": "email"
+    },
+    {
+      "faultId": "F10",
+      "type": "load-and-queues",
+      "rootCauseService": "fraud-detection"
+    }
+  ]
+}

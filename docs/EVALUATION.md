@@ -1,6 +1,6 @@
 # Evaluation method
 
-> **WITHDRAWN (13 December 2026): do not quote the real-fault accuracy figures below.** The test setup had broken the `product-catalog` service in most runs, so they measure that setup, not AEGIS. A new batch with no-fault control windows is being measured.
+> **WITHDRAWN (13 December 2026): do not quote the real-fault accuracy figures below.** The test setup had broken the `product-catalog` service in most runs, so they measure that setup, not AEGIS. **Current result (13 December): AEGIS top-3 3 of 10, top-1 1 of 10; see [eval-live-round2.md](results/eval-live-round2.md).**
 
 Everything here is reproducible with the commands shown. Numbers appear only where a run produced them; otherwise the report says "not run".
 

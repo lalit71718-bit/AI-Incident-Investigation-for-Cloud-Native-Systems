@@ -1,0 +1,421 @@
+{
+  "id": "run-f04-20261212120627",
+  "title": "Collected run 1212120627",
+  "window": "11:59:27 - 12:06:27",
+  "alerts": [
+    "no threshold alert fired (collector found no anomaly)"
+  ],
+  "note": "Collected from the OpenTelemetry Demo. Metrics carry a no-fault control value (\"normal\") measured 2026-12-12T09:25:34.453Z.",
+  "source": "collected",
+  "telemetry": [
+    {
+      "id": "s1",
+      "kind": "span",
+      "service": "frontend-proxy",
+      "ts": "12:23:07",
+      "text": "GET [error]",
+      "value": 16586
+    },
+    {
+      "id": "s2",
+      "kind": "span",
+      "service": "frontend-proxy",
+      "ts": "12:20:56",
+      "text": "GET",
+      "value": 126299
+    },
+    {
+      "id": "s3",
+      "kind": "span",
+      "service": "frontend-proxy",
+      "ts": "12:23:07",
+      "text": "router frontend egress",
+      "value": 15123
+    },
+    {
+      "id": "s4",
+      "kind": "span",
+      "service": "image-provider",
+      "ts": "12:20:43",
+      "text": "GET /status",
+      "value": 0
+    },
+    {
+      "id": "s5",
+      "kind": "span",
+      "service": "image-provider",
+      "ts": "12:23:08",
+      "text": "GET /status",
+      "value": 0
+    },
+    {
+      "id": "s6",
+      "kind": "span",
+      "service": "image-provider",
+      "ts": "12:20:49",
+      "text": "GET /status",
+      "value": 0
+    },
+    {
+      "id": "s7",
+      "kind": "span",
+      "service": "recommendation",
+      "ts": "12:20:50",
+      "text": "oteldemo.RecommendationService/ListRecommendations [error]",
+      "value": 21567
+    },
+    {
+      "id": "s8",
+      "kind": "span",
+      "service": "recommendation",
+      "ts": "12:20:55",
+      "text": "get_product_list [error]",
+      "value": 16170
+    },
+    {
+      "id": "s9",
+      "kind": "span",
+      "service": "recommendation",
+      "ts": "12:21:06",
+      "text": "oteldemo.ProductCatalogService/ListProducts [error]",
+      "value": 4307
+    },
+    {
+      "id": "s10",
+      "kind": "span",
+      "service": "cart",
+      "ts": "12:20:10",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean",
+      "value": 41388
+    },
+    {
+      "id": "s11",
+      "kind": "span",
+      "service": "cart",
+      "ts": "12:20:10",
+      "text": "POST",
+      "value": 40690
+    },
+    {
+      "id": "s12",
+      "kind": "span",
+      "service": "cart",
+      "ts": "12:20:37",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean",
+      "value": 15107
+    },
+    {
+      "id": "s13",
+      "kind": "span",
+      "service": "telemetry-docs",
+      "ts": "12:20:43",
+      "text": "GET",
+      "value": 0
+    },
+    {
+      "id": "s14",
+      "kind": "span",
+      "service": "telemetry-docs",
+      "ts": "12:20:43",
+      "text": "GET",
+      "value": 0
+    },
+    {
+      "id": "s15",
+      "kind": "span",
+      "service": "flagd",
+      "ts": "12:23:05",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean",
+      "value": 2369
+    },
+    {
+      "id": "s16",
+      "kind": "span",
+      "service": "flagd",
+      "ts": "12:23:05",
+      "text": "resolveBoolean",
+      "value": 2259
+    },
+    {
+      "id": "s17",
+      "kind": "span",
+      "service": "flagd",
+      "ts": "12:20:50",
+      "text": "flagd.evaluation.v2.Service/ResolveBoolean",
+      "value": 1154
+    },
+    {
+      "id": "l1",
+      "kind": "log",
+      "service": "shipping",
+      "ts": "12:06:27",
+      "text": "\u001b[2m2026-12-12T12:31:00.740789Z\u001b[0m \u001b[33m WARN\u001b[0m \u001b[2mopentelemetry-otlp\u001b[0m\u001b[2m:\u001b[0m \u001b[3mname\u001b[0m\u001b[2m=\u001b[0m\"Export.Failed.DeadlineExceeded\" \u001b[3moperation\u001b[0m\u001b[2m=\u001b[0m\"HttpMetricsClient.Export\" \u001b[3mretries\u001b[0m\u001b[2m=\u001b[0m0 \u001b[3melapsed_ms\u001b[0m\u001b["
+    },
+    {
+      "id": "l2",
+      "kind": "log",
+      "service": "shipping",
+      "ts": "12:06:27",
+      "text": "\u001b[2m2026-12-12T12:31:01.420194Z\u001b[0m \u001b[31mERROR\u001b[0m \u001b[2mopentelemetry_sdk\u001b[0m\u001b[2m:\u001b[0m \u001b[3mname\u001b[0m\u001b[2m=\u001b[0m\"PeriodicReader.ExportError\" \u001b[3merror\u001b[0m\u001b[2m=\u001b[0m\"Operation failed: HTTP export failed: network error\""
+    },
+    {
+      "id": "l3",
+      "kind": "log",
+      "service": "product-catalog",
+      "ts": "12:06:27",
+      "text": "2026/12/12 12:31:02 failed to upload metrics: Post \"http://otel-collector:4318/v1/metrics\": reader collect and export timeout"
+    },
+    {
+      "id": "l4",
+      "kind": "log",
+      "service": "currency",
+      "ts": "12:06:27",
+      "text": "[Error] File: /opentelemetry-cpp/exporters/otlp/src/otlp_http_client.cc:276 [OTLP HTTP Client] Session state: request send failed.Operation timed out after 10724 milliseconds with 0 bytes received"
+    },
+    {
+      "id": "l5",
+      "kind": "log",
+      "service": "currency",
+      "ts": "12:06:27",
+      "text": "[Error] File: /opentelemetry-cpp/exporters/otlp/src/otlp_http_metric_exporter.cc:368 [OTLP METRIC HTTP Exporter] ERROR: Export 1 metric(s) error: 1"
+    },
+    {
+      "id": "l6",
+      "kind": "log",
+      "service": "quote",
+      "ts": "12:06:27",
+      "text": "OpenTelemetry: [error] Export failure [exception] Export timeout exceeded [previous] cURL error 28: Operation timed out after 10004 milliseconds with 0 bytes received (see https://curl.se/libcurl/c/libcurl-errors.html) for http://otel-colle"
+    },
+    {
+      "id": "l7",
+      "kind": "log",
+      "service": "cart",
+      "ts": "12:06:27",
+      "text": "fail: cart.cartstore.ValkeyCartStore[1444252036]"
+    },
+    {
+      "id": "l8",
+      "kind": "log",
+      "service": "cart",
+      "ts": "12:06:27",
+      "text": "Failed to apply valkeyMemoryPressure to Valkey"
+    },
+    {
+      "id": "l9",
+      "kind": "log",
+      "service": "cart",
+      "ts": "12:06:27",
+      "text": "StackExchange.Redis.RedisTimeoutException: Timeout awaiting response (outbound=0KiB, inbound=0KiB, 5444ms elapsed, timeout is 5000ms), command=GET, next: GET otel-demo:cart:valkey-memory-pressure, inst: 0, qu: 0, qs: 0, aw: False, bw: Spinn"
+    },
+    {
+      "id": "l10",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "12:06:27",
+      "text": "[2026-12-12 12:25:35.231][34][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l11",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "12:06:27",
+      "text": "[2026-12-12 12:25:35.824][30][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l12",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "12:06:27",
+      "text": "[2026-12-12 12:25:36.544][34][error][tracing] [source/extensions/tracers/opentelemetry/http_trace_exporter.cc:86] OTLP HTTP exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l13",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "12:06:27",
+      "text": "[2026-12-12 12:25:47.669][29][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l14",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "12:06:27",
+      "text": "[2026-12-12 12:25:53.750][26][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l15",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "12:06:27",
+      "text": "[2026-12-12 12:25:55.308][26][error][tracing] [source/extensions/tracers/opentelemetry/http_trace_exporter.cc:86] OTLP HTTP exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l16",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "12:06:27",
+      "text": "[2026-12-12 12:26:00.460][34][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l17",
+      "kind": "log",
+      "service": "frontend-proxy",
+      "ts": "12:06:27",
+      "text": "[2026-12-12 12:31:01.693][25][error][misc] [source/extensions/access_loggers/open_telemetry/http_access_log_impl.cc:141] OTLP HTTP access log exporter received a non-success status code: 504 while exporting the OTLP message"
+    },
+    {
+      "id": "l18",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "12:06:27",
+      "text": "2026-12-12T12:23:46.093Z ERROR 1 --- [recommendation] [lector:4318/...] i.o.exporter.otlp.internal.HttpExporter  : Failed to export 2 logs. The request could not be executed."
+    },
+    {
+      "id": "l19",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "12:06:27",
+      "text": "java.io.InterruptedIOException: timeout"
+    },
+    {
+      "id": "l20",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "12:06:27",
+      "text": "at okhttp3.internal.connection.RealCall.timeoutExit(RealCall.kt:469) ~[okhttp-jvm-5.5.1.jar!/:na]"
+    },
+    {
+      "id": "l21",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "12:06:27",
+      "text": "Caused by: java.net.SocketException: Socket closed"
+    },
+    {
+      "id": "l22",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "12:06:27",
+      "text": "2026-12-12T12:23:37.718Z ERROR 1 --- [recommendation] [lector:4318/...] i.o.exporter.otlp.internal.HttpExporter  : Failed to export 3 spans. The request could not be executed."
+    },
+    {
+      "id": "l23",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "12:06:27",
+      "text": "java.io.InterruptedIOException: timeout"
+    },
+    {
+      "id": "l24",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "12:06:27",
+      "text": "at okhttp3.internal.connection.RealCall.timeoutExit(RealCall.kt:469) ~[okhttp-jvm-5.5.1.jar!/:na]"
+    },
+    {
+      "id": "l25",
+      "kind": "log",
+      "service": "recommendation",
+      "ts": "12:06:27",
+      "text": "Caused by: java.net.SocketException: Socket closed"
+    },
+    {
+      "id": "l26",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "12:06:27",
+      "text": "2026-12-12T12:25:34.912Z\tinfo\tinternal/retry_sender.go:138\tExporting failed. Will retry the request after interval.\t{\"resource\": {\"service.instance.id\": \"ad72e81b-4e30-4fe0-b7be-3310d2f49c95\", \"service.name\": \"otelcol-contrib\", \"service.ver"
+    },
+    {
+      "id": "l27",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "12:06:27",
+      "text": "2026-12-12T12:25:39.897Z\tinfo\tinternal/retry_sender.go:138\tExporting failed. Will retry the request after interval.\t{\"resource\": {\"service.instance.id\": \"ad72e81b-4e30-4fe0-b7be-3310d2f49c95\", \"service.name\": \"otelcol-contrib\", \"service.ver"
+    },
+    {
+      "id": "l28",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "12:06:27",
+      "text": "2026-12-12T12:25:39.808Z\tinfo\tinternal/retry_sender.go:138\tExporting failed. Will retry the request after interval.\t{\"resource\": {\"service.instance.id\": \"ad72e81b-4e30-4fe0-b7be-3310d2f49c95\", \"service.name\": \"otelcol-contrib\", \"service.ver"
+    },
+    {
+      "id": "l29",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "12:06:27",
+      "text": "2026-12-12T12:25:40.246Z\tinfo\tinternal/retry_sender.go:138\tExporting failed. Will retry the request after interval.\t{\"resource\": {\"service.instance.id\": \"ad72e81b-4e30-4fe0-b7be-3310d2f49c95\", \"service.name\": \"otelcol-contrib\", \"service.ver"
+    },
+    {
+      "id": "l30",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "12:06:27",
+      "text": "2026-12-12T12:25:40.318Z\tinfo\tinternal/retry_sender.go:138\tExporting failed. Will retry the request after interval.\t{\"resource\": {\"service.instance.id\": \"ad72e81b-4e30-4fe0-b7be-3310d2f49c95\", \"service.name\": \"otelcol-contrib\", \"service.ver"
+    },
+    {
+      "id": "l31",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "12:06:27",
+      "text": "2026-12-12T12:25:39.941Z\terror\tinternal/queue_sender.go:57\tExporting failed. Dropping data.\t{\"resource\": {\"service.instance.id\": \"ad72e81b-4e30-4fe0-b7be-3310d2f49c95\", \"service.name\": \"otelcol-contrib\", \"service.version\": \"0.166.0\"}, \"otel"
+    },
+    {
+      "id": "l32",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "12:06:27",
+      "text": "2026-12-12T12:25:46.445Z\terror\tnginxreceiver@v0.166.0/scraper.go:51\tFailed to fetch nginx stats\t{\"resource\": {\"service.instance.id\": \"ad72e81b-4e30-4fe0-b7be-3310d2f49c95\", \"service.name\": \"otelcol-contrib\", \"service.version\": \"0.166.0\"}, \""
+    },
+    {
+      "id": "l33",
+      "kind": "log",
+      "service": "otel-collector",
+      "ts": "12:06:27",
+      "text": "2026-12-12T12:25:47.084Z\terror\tscraperhelper@v0.166.0/obs_metrics.go:61\tError scraping metrics\t{\"resource\": {\"service.instance.id\": \"ad72e81b-4e30-4fe0-b7be-3310d2f49c95\", \"service.name\": \"otelcol-contrib\", \"service.version\": \"0.166.0\"}, \"o"
+    },
+    {
+      "id": "l34",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "12:06:27",
+      "text": "Error: 4 DEADLINE_EXCEEDED: ClientCall started after CallOptions deadline was exceeded -1.657052033 seconds ago. Name resolution delay 0.000000000 seconds."
+    },
+    {
+      "id": "l35",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "12:06:27",
+      "text": "at callErrorFromStatus (/app/node_modules/@grpc/grpc-js/build/src/call.js:32:19)"
+    },
+    {
+      "id": "l36",
+      "kind": "log",
+      "service": "frontend",
+      "ts": "12:06:27",
+      "text": "{\"level\":50,\"time\":1797078664945,\"pid\":1,\"hostname\":\"d530b80bc8ff\",\"trace_id\":\"b61b94469b3df49f92495834aa62c384\",\"span_id\":\"d0a5d8edeb8cf14d\",\"trace_flags\":\"01\",\"err\":{\"type\":\"Error\",\"message\":\"4 DEADLINE_EXCEEDED: ClientCall started after "
+    },
+    {
+      "id": "e1",
+      "kind": "event",
+      "service": "flagd",
+      "ts": "09:25:34",
+      "text": "Feature flag configuration changed"
+    }
+  ],
+  "groundTruth": {
+    "faultId": "F04",
+    "type": "dependency-failure",
+    "rootCauseService": "payment"
+  },
+  "provenance": {
+    "origin": "OpenTelemetry Demo (open source), run by the team on a team-owned machine",
+    "collector": "harness/collect.mjs",
+    "demoCommit": "ac5145a",
+    "collectedAt": "2026-12-12T12:31:21.950Z",
+    "platform": "win32 x64",
+    "node": "v24.15.0",
+    "containsClientData": false
+  }
+}

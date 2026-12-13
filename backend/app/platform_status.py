@@ -12,7 +12,7 @@ from . import repo
 MIN_SCENARIOS = 5          # fewer scored real faults than this: no accuracy claim at all
 TARGET_TOP3 = 0.75         # target stated in docs/EVALUATION.md (a target, not a result)
 CATALOGUED_FAULTS = 12
-COMPLETION = {"percent": 58, "asOf": "2026-12-11", "source": "docs/REQUIREMENTS_PROGRESS.md",
+COMPLETION = {"percent": 65, "asOf": "2026-12-13", "source": "docs/REQUIREMENTS_PROGRESS.md",
               "rule": "Strict count: only work that is built and verified counts in full; built but never run for real is capped at 50%; planned is 0%."}
 
 LEVELS = {
@@ -22,9 +22,20 @@ LEVELS = {
     "not-established": "No evidence yet",
 }
 
-# Recorded real-fault results, used when this database holds no evaluation. Empty on purpose: the first run
-# (docs/results/eval-live-all.json, 2026-12-11) is withdrawn because the test setup had broken product-catalog.
-RECORDED_EVALUATIONS: list[dict] = []
+# Recorded real-fault results, used when this database holds no evaluation (docs/results/eval-live-round2.json).
+# The 11 December run is withdrawn and not listed: the test setup had broken product-catalog.
+RECORDED_EVALUATIONS: list[dict] = [
+    {'faultId': 'F01', 'truth': 'ad', 'aegis': ['product-catalog', 'shipping', 'flagd'], 'aegisRank': None, 'aegisMode': 'gemini', 'baseline': ['quote', 'shipping', 'checkout'], 'baselineRank': None, 'source': 'docs/results/eval-live-round2.md', 'recordedOn': '2026-12-13'},
+    {'faultId': 'F02', 'truth': 'ad', 'aegis': ['ad', 'payment', 'otel-collector'], 'aegisRank': 1, 'aegisMode': 'gemini', 'baseline': ['ad', 'recommendation', 'checkout'], 'baselineRank': 1, 'source': 'docs/results/eval-live-round2.md', 'recordedOn': '2026-12-13'},
+    {'faultId': 'F04', 'truth': 'payment', 'aegis': ['product-catalog', 'flagd', 'frontend-proxy'], 'aegisRank': None, 'aegisMode': 'gemini', 'baseline': ['otel-collector', 'shipping', 'frontend-web'], 'baselineRank': None, 'source': 'docs/results/eval-live-round2.md', 'recordedOn': '2026-12-13'},
+    {'faultId': 'F05', 'truth': 'product-catalog', 'aegis': ['cart', 'checkout', 'frontend-proxy'], 'aegisRank': None, 'aegisMode': 'gemini', 'baseline': ['otel-collector'], 'baselineRank': None, 'source': 'docs/results/eval-live-round2.md', 'recordedOn': '2026-12-13'},
+    {'faultId': 'F06', 'truth': 'cart', 'aegis': ['shipping', 'checkout', 'frontend-proxy'], 'aegisRank': None, 'aegisMode': 'gemini', 'baseline': ['quote'], 'baselineRank': None, 'source': 'docs/results/eval-live-round2.md', 'recordedOn': '2026-12-13'},
+    {'faultId': 'F07', 'truth': 'ad', 'aegis': ['shipping', 'cart', 'ad'], 'aegisRank': 3, 'aegisMode': 'gemini', 'baseline': ['shipping'], 'baselineRank': None, 'source': 'docs/results/eval-live-round2.md', 'recordedOn': '2026-12-13'},
+    {'faultId': 'F08', 'truth': 'payment', 'aegis': ['shipping', 'cart', 'recommendation'], 'aegisRank': None, 'aegisMode': 'gemini', 'baseline': ['shipping', 'quote'], 'baselineRank': None, 'source': 'docs/results/eval-live-round2.md', 'recordedOn': '2026-12-13'},
+    {'faultId': 'F09', 'truth': 'image-provider', 'aegis': ['shipping', 'checkout', 'frontend-proxy'], 'aegisRank': None, 'aegisMode': 'gemini', 'baseline': ['quote'], 'baselineRank': None, 'source': 'docs/results/eval-live-round2.md', 'recordedOn': '2026-12-13'},
+    {'faultId': 'F11', 'truth': 'frontend', 'aegis': ['shipping', 'quote', 'checkout'], 'aegisRank': None, 'aegisMode': 'gemini', 'baseline': ['quote', 'shipping'], 'baselineRank': None, 'source': 'docs/results/eval-live-round2.md', 'recordedOn': '2026-12-13'},
+    {'faultId': 'F12', 'truth': 'recommendation', 'aegis': ['frontend-proxy', 'shipping', 'recommendation'], 'aegisRank': 3, 'aegisMode': 'offline-heuristic', 'baseline': ['quote', 'shipping', 'checkout'], 'baselineRank': None, 'source': 'docs/results/eval-live-round2.md', 'recordedOn': '2026-12-13'},
+]
 
 ASSESSMENTS = [
     {"area": "Gemini integration", "level": "verified", "evidence": "Real Gemini runs through the deployed API; retries, failures and token counts are recorded per run.", "doc": "docs/EVALUATION.md"},
@@ -45,7 +56,7 @@ def _pct(x):
 def _rows_from_eval(res: dict | None) -> tuple[list[dict], str]:
     if res and res.get("rows"):
         return [{"faultId": r["faultId"], "truth": r["truth"], "aegis": r["aegis"], "aegisRank": r.get("aegisRank"),
-                 "baseline": r.get("baseline"), "baselineRank": r.get("baselineRank")} for r in res["rows"]], "this deployment's database"
+                 "baseline": r.get("baseline"), "baselineRank": r.get("baselineRank"), "aegisMode": r.get("aegisMode")} for r in res["rows"]], "this deployment's database"
     return RECORDED_EVALUATIONS, "recorded results in the repository"
 
 
@@ -68,6 +79,9 @@ def accuracy_confidence(rows: list[dict]) -> dict:
         level, label, detail = "moderate", "Moderate", f"Top-3 accuracy {_pct(t3)}% on {n} faults, below the {_pct(TARGET_TOP3)}% target."
     else:
         level, label, detail = "meets-target", "Meets target (small sample)", f"Top-3 accuracy {_pct(t3)}% on {n} faults, at or above the {_pct(TARGET_TOP3)}% target; still a small sample."
+    fallback = [r["faultId"] for r in rows if str(r.get("aegisMode") or "").startswith("offline")]
+    if fallback:
+        detail += f" Includes {', '.join(fallback)}, answered by the offline rules because the Gemini call failed."
     return {"level": level, "label": label, "detail": detail, "scored": n, "planned": CATALOGUED_FAULTS, "top1": top1, "top3": top3,
             "baselineTop3": b3, "minScenarios": MIN_SCENARIOS, "targetTop3Percent": _pct(TARGET_TOP3),
             "rule": f"Fewer than {MIN_SCENARIOS} scored real faults: not established. Otherwise top-3 below 50%: low; below {_pct(TARGET_TOP3)}%: moderate; at or above: meets target."}

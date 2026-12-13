@@ -6,7 +6,7 @@ Team **404BRAIN** · CODERED'26 · Problem Statement 02, *AI Incident Investigat
 
 AEGIS is an AI assistant for the first minutes of a cloud incident. It reads logs, metrics and traces, asks Gemini for the most likely root causes, **proves every claim by checking the cited evidence with plain code**, and waits for a human to confirm and approve any fix. It proposes dry-run actions only and never changes a system.
 
-> **Honest status.** This is a hackathon prototype, not an autonomous or production-ready tool. **Accuracy is not established yet.** Our first scored run on real faults was **withdrawn**: our own test setup had broken the `product-catalog` service in most runs, so its figures measure the broken setup, not AEGIS. A new batch with no-fault control windows is being measured (see [Results](#results-being-re-measured)).
+> **Honest status.** This is a hackathon prototype, not an autonomous or production-ready tool. **Diagnosis accuracy is low:** on 10 real faults AEGIS had the true service in its top 3 in 3 cases (30%, target 75%), and one of those 3 came from the offline fallback, not Gemini. See [Results](#results-on-real-faults).
 
 ---
 
@@ -38,11 +38,11 @@ Evaluation ███████████░░░░░░░░░  56%
 Docs/demo  ███████████░░░░░░░░░  56%
 ```
 
-As of 13 December 2026, from the 52-row tracker in [`docs/REQUIREMENTS_PROGRESS.md`](docs/REQUIREMENTS_PROGRESS.md) (our own assessment, not the organizers'). Each layer is an unweighted mean of its rows. Several Evaluation rows still rest on the withdrawn first run, so **the Evaluation figure is likely too high** until the new batch is scored.
+As of 13 December 2026, from the 52-row tracker in [`docs/REQUIREMENTS_PROGRESS.md`](docs/REQUIREMENTS_PROGRESS.md) (our own assessment, not the organizers'). Each layer is an unweighted mean of its rows. The tracker has **not yet been re-scored** against the 13 December results, so some Evaluation rows may be out of date.
 
 | Done | Still to do |
 |---|---|
-| Landing page, login, dashboard and workbench | Re-measure accuracy on real faults |
+| Landing page, login, dashboard and workbench | Improve accuracy (3 of 10 top-3 today) |
 | FastAPI + PostgreSQL, Gemini and ADK agent | Practitioner feedback |
 | Citation verifier, redaction, approval gate, audit log | Demo video |
 | Fault harness for the OpenTelemetry Demo, evaluation tooling | Memory-leak and Kafka scenarios (F03, F10) |
@@ -187,20 +187,31 @@ No on-call engineer has reviewed AEGIS ([questions prepared](docs/PRACTITIONER_F
 5. A human approval step before any change is acceptable during an incident.
 6. Sending redacted telemetry to a hosted model is allowed by the organisation's data policy.
 
-## Results: being re-measured
+## Results on real faults
 
-| What | Status |
-|---|---|
-| Real faults from the OpenTelemetry Demo, first run (files `docs/results/eval-live-*`) | **Withdrawn, do not quote.** The test setup had broken `product-catalog` in most runs. The files are kept only as a record, and other documents that repeat those figures are superseded by this note |
-| Real faults, second batch with no-fault control windows | Runs being collected and scored; **no figures yet** |
-| Two synthetic fixtures, real Gemini ([`eval-fixtures-smoke.md`](docs/results/eval-fixtures-smoke.md)) | Both systems ranked the true service first. A smoke test, **not** evidence of accuracy or superiority |
-| Cost vs. input size, synthetic noise ([`scaling-live.md`](docs/results/scaling-live.md)) | Input is capped at 120 items, so tokens stop growing; at 1500 items the top-1 was wrong |
+10 faults injected into the OpenTelemetry Demo, scored on 13 December 2026 with `gemini-2.5-flash`; every system got the same redacted telemetry. Full table: [`docs/results/eval-live-round2.md`](docs/results/eval-live-round2.md).
 
-Targets (top-3 ≥ 75%, citation validity ≥ 95%, median time ≤ 60 s) are stated in [`docs/EVALUATION.md`](docs/EVALUATION.md) as **targets, not results**. The live site's Dashboard may still show the withdrawn figures until it is updated.
+| Metric | Rule-based (no model) | Raw-log Gemini baseline | AEGIS |
+|---|---|---|---|
+| True cause ranked first | 0 of 10 | 1 of 10 | 1 of 10 |
+| True cause in top 3 (target 75%) | 1 of 10 | 1 of 10 | **3 of 10** |
+| Citations that exist and match | n/a | no citations | 94 of 94 |
+| Median time | under 1 ms | 2.2 s | 3.0 s |
+| Average input tokens | none | about 4,100 | about 5,800 |
+
+**How to read this**
+- **Accuracy is low, far below the target.** Do not rely on the top-ranked cause.
+- AEGIS did better than the baseline on top 3 and no better on first place. The sample of 10 is too small to claim it is better.
+- One AEGIS run (F12) got no model answer and used the offline rules, which found it at rank 3. Counting Gemini answers only, AEGIS had 2 of 9.
+- Valid citations mean the evidence exists, **not** that the diagnosis is right.
+- The demo ran on one laptop, and telemetry export timeouts from healthy services (for example `shipping`) are in the data. This may have distracted both systems; we have not tested that.
+- F03 and F10 were not run. The 11 December run (`eval-live-all`) is **withdrawn**: our test setup had broken `product-catalog`.
+
+Smaller checks: [two synthetic fixtures](docs/results/eval-fixtures-smoke.md) (a smoke test, not accuracy evidence) and [cost versus input size](docs/results/scaling-live.md). Targets are in [`docs/EVALUATION.md`](docs/EVALUATION.md).
 
 ## What is not done yet
 
-- Accuracy on real faults is not established (see above). F03 (memory leak) cannot be observed by the current collector, and F10 (Kafka) needs the full demo, which the dev laptop cannot hold.
+- Accuracy on real faults is low (see above). F03 (memory leak) cannot be observed by the current collector, and F10 (Kafka) needs the full demo, which the dev laptop cannot hold.
 - No practitioner feedback collected yet ([plan and questions](docs/PRACTITIONER_FEEDBACK.md)); demo video not recorded.
 - Login is prototype-grade (no password reset, email verification or multi-factor); free-tier instances sleep when idle.
 

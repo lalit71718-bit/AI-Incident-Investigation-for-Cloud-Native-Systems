@@ -1,6 +1,6 @@
 # Judge guide: a 10-minute walk through AEGIS
 
-> **WITHDRAWN (13 December 2026): do not quote the real-fault accuracy figures below.** The test setup had broken the `product-catalog` service in most runs, so they measure that setup, not AEGIS. A new batch with no-fault control windows is being measured.
+> **WITHDRAWN (13 December 2026): do not quote the real-fault accuracy figures below.** The test setup had broken the `product-catalog` service in most runs, so they measure that setup, not AEGIS. **Current result (13 December): AEGIS top-3 3 of 10, top-1 1 of 10; see [eval-live-round2.md](results/eval-live-round2.md).**
 
 Live site: https://aegis-incident-investigation.vercel.app. Source: this repository. The free API sleeps when idle, so open the site a few minutes early.
 
