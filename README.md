@@ -6,7 +6,7 @@ Team **404BRAIN** · CODERED'26 · Problem Statement 02, *AI Incident Investigat
 
 AEGIS is an AI assistant for the first minutes of a cloud incident. It reads logs, metrics and traces, asks Gemini for the most likely root causes, **proves every claim by checking the cited evidence with plain code**, and waits for a human to confirm and approve any fix. It proposes dry-run actions only and never changes a system.
 
-> **Honest status.** This is a hackathon prototype, not an autonomous or production-ready tool. Gemini, FastAPI, PostgreSQL and the deployment are real and tested. The accuracy evidence is still thin: on 10 real faults from the OpenTelemetry Demo, **AEGIS ranked the true cause in its top 3 only 2 times (20%)**, against a 75% target, and the baselines did no better (details in [Results](#results-so-far-read-this-before-trusting-any-number)). We report that instead of hiding it.
+> **Honest status.** This is a hackathon prototype, not an autonomous or production-ready tool. **Accuracy is not established yet.** Our first scored run on real faults was **withdrawn**: our own test setup had broken the `product-catalog` service in most runs, so its figures measure the broken setup, not AEGIS. A new batch with no-fault control windows is being measured (see [Results](#results-being-re-measured)).
 
 ---
 
@@ -21,6 +21,41 @@ AEGIS is an AI assistant for the first minutes of a cloud incident. It reads log
 7. Optional: use **Incident intake** to submit your own alert text. Do not paste real or confidential data (see the data notice on the form).
 
 The mode label always tells you what produced a result: `GEMINI`, `GEMINI + ADK AGENT`, or `OFFLINE RULES · NO MODEL` (a transparent rule-based fallback used when Gemini is unavailable or the daily cap is reached).
+
+---
+
+## Project completion: 58%
+
+```
+Overall    ████████████░░░░░░░░  58%
+Database   ████████████████░░░░  80%
+Infra      █████████████░░░░░░░  65%
+Safety     █████████████░░░░░░░  64%
+Frontend   ████████████░░░░░░░░  62%
+Backend    ████████████░░░░░░░░  61%
+Gemini/AI  ████████████░░░░░░░░  58%
+Evaluation ███████████░░░░░░░░░  56%
+Docs/demo  ████████░░░░░░░░░░░░  41%
+```
+
+As of 11 December 2026, from the 52-row tracker in [`docs/REQUIREMENTS_PROGRESS.md`](docs/REQUIREMENTS_PROGRESS.md) (our own assessment, not the organizers'). Each layer is an unweighted mean of its rows. The tracker was scored before the first evaluation run was withdrawn, so **the Evaluation figure is likely too high**.
+
+| Done | Still to do |
+|---|---|
+| Landing page, login, dashboard and workbench | Re-measure accuracy on real faults |
+| FastAPI + PostgreSQL, Gemini and ADK agent | Practitioner feedback |
+| Citation verifier, redaction, approval gate, audit log | Demo video |
+| Fault harness for the OpenTelemetry Demo, evaluation tooling | Memory-leak and Kafka scenarios (F03, F10) |
+
+## Screenshots
+
+Taken from a local run in local mode (no backend) on a **synthetic fixture**. In the workbench shots Gemini returned HTTP 429 (rate limit), so they show the labelled **offline rule-based fallback**, not a model result.
+
+| Landing page | Capabilities |
+|---|---|
+| ![Landing page](docs/screenshots/01-landing.jpg) | ![Capabilities](docs/screenshots/02-capabilities.jpg) |
+| **Investigation with labelled fallback** | **Cited evidence and approval gate** |
+| ![Workbench investigation](docs/screenshots/03-workbench-investigation.jpg) | ![Evidence and approval](docs/screenshots/04-evidence-approval.jpg) |
 
 ---
 
@@ -53,6 +88,59 @@ flowchart LR
   D -.-> K[Offline rules fallback<br/>labelled, no model]
 ```
 
+### System architecture
+
+```mermaid
+flowchart TB
+  U([On-call engineer]) --> W
+  subgraph Web[Vercel]
+    W[Next.js app<br/>landing, login, dashboard, workbench]
+  end
+  subgraph API[Render]
+    F[FastAPI service]
+    V[Redaction, context control,<br/>citation verifier, approval gate]
+    A[Google ADK agent<br/>4 read-only tools]
+  end
+  DB[(PostgreSQL<br/>Neon / local Docker)]
+  G[[Gemini 2.5 Flash]]
+  W -->|HTTPS| F
+  F --> V
+  F --> A
+  F --> DB
+  V --> G
+  A --> G
+  subgraph Lab[Team laptop]
+    O[OpenTelemetry Demo<br/>microservices] --> H[Fault harness<br/>inject, collect, reset]
+    O --> P[Prometheus / Jaeger / logs] --> H
+  end
+  H -->|incident files| F
+```
+
+### Data model
+
+```mermaid
+erDiagram
+  incidents ||--o{ telemetry_items : has
+  incidents ||--o{ investigations : "investigated by"
+  incidents ||--o{ decisions : receives
+  investigations ||--o{ decisions : "decided on"
+  incidents ||--o{ audit_log : records
+  users ||--o{ sessions : opens
+  eval_runs
+```
+
+### Evaluation flow
+
+```mermaid
+flowchart LR
+  I[Inject one known fault] --> C[Collect bounded telemetry<br/>+ no-fault control window] --> R[Same redacted input]
+  R --> S1[AEGIS]
+  R --> S2[Raw-log Gemini baseline]
+  R --> S3[Rule-based baseline]
+  S1 & S2 & S3 --> M[Top-1 / top-3, time,<br/>tokens, citation validity]
+  GT[(Ground truth<br/>hidden from analyzers)] --> M
+```
+
 **Gemini usage**
 
 | Where | What |
@@ -78,24 +166,24 @@ Default model: `gemini-2.5-flash`. The key lives only in server settings, never 
 
 A step-by-step walk-through for judges (what to click and what each step shows) is in [`docs/JUDGE_GUIDE.md`](docs/JUDGE_GUIDE.md). Provenance and limits: [`docs/PROVENANCE_AND_LIMITATIONS.md`](docs/PROVENANCE_AND_LIMITATIONS.md). Our contribution versus the open-source demo: [`docs/CONTRIBUTION.md`](docs/CONTRIBUTION.md). Integration effort estimate: [`docs/INTEGRATION_EFFORT.md`](docs/INTEGRATION_EFFORT.md).
 
-## Results so far (read this before trusting any number)
+## Results: being re-measured
 
-| What | Evidence | Outcome |
-|---|---|---|
-| Real faults from the OpenTelemetry Demo: 10 of 12 collected and scored (F01, F02, F04–F09, F11, F12), real Gemini | [`docs/results/eval-live-all.md`](docs/results/eval-live-all.md) | **AEGIS top-1 10%, top-3 20%**; raw-log Gemini baseline top-1 10%, top-3 10%; rule-based analyzer top-1 0%, top-3 10%. **Far below the 75% top-3 target.** Citation validity 127/127 (every cited item was real), so the references were sound while the conclusions mostly were not. |
-| Two synthetic fixtures, real Gemini | [`docs/results/eval-fixtures-smoke.md`](docs/results/eval-fixtures-smoke.md) | Both systems ranked the true service first. This is a smoke test, **not** evidence of superiority. |
-| Cost vs. input size (synthetic noise, one run per size) | [`docs/results/scaling-live.md`](docs/results/scaling-live.md) | Input is capped at 120 items so tokens stop growing; at 1500 items the top-1 was wrong. |
+| What | Status |
+|---|---|
+| Real faults from the OpenTelemetry Demo, first run (files `docs/results/eval-live-*`) | **Withdrawn, do not quote.** The test setup had broken `product-catalog` in most runs. The files are kept only as a record, and other documents that repeat those figures are superseded by this note |
+| Real faults, second batch with no-fault control windows | Runs being collected and scored; **no figures yet** |
+| Two synthetic fixtures, real Gemini ([`eval-fixtures-smoke.md`](docs/results/eval-fixtures-smoke.md)) | Both systems ranked the true service first. A smoke test, **not** evidence of accuracy or superiority |
+| Cost vs. input size, synthetic noise ([`scaling-live.md`](docs/results/scaling-live.md)) | Input is capped at 120 items, so tokens stop growing; at 1500 items the top-1 was wrong |
 
-**10 of 12** planned fault scenarios were run and scored live (F03 was set aside because the collector cannot observe a memory leak; F10 needs the full demo). The accuracy measured is **low**, on a small sample in a noisy environment: in 8 of 10 runs both Gemini systems blamed `product-catalog`, a memory-capped service that is slow under load whatever fault is injected, so much of the miss comes from a test environment that cannot tell a fault from its constant background slowness. We did not tune on these results. Targets (top-3 ≥ 75%, citation validity ≥ 95%, median time ≤ 60 s) are stated in [`docs/EVALUATION.md`](docs/EVALUATION.md) as targets, not results, together with the method, the baseline's limits and every failed or aborted run.
+Targets (top-3 ≥ 75%, citation validity ≥ 95%, median time ≤ 60 s) are stated in [`docs/EVALUATION.md`](docs/EVALUATION.md) as **targets, not results**. The live site's Dashboard may still show the withdrawn figures until it is updated.
 
 ## What is not done yet
 
-- F03 (memory leak) not evaluable with the current collector, and F10 (Kafka) needs the full demo, which the dev laptop cannot hold. Accuracy is low; the next method step is a no-fault control window to subtract ambient slowness (not done, and any change must be re-tested on fresh runs, not on these).
+- Accuracy on real faults is not established (see above). F03 (memory leak) cannot be observed by the current collector, and F10 (Kafka) needs the full demo, which the dev laptop cannot hold.
 - No practitioner feedback collected yet ([plan and questions](docs/PRACTITIONER_FEEDBACK.md)); demo video not recorded.
 - Login is prototype-grade (no password reset, email verification or multi-factor); free-tier instances sleep when idle.
-- The evaluation page in the UI is fed from the stored run in PostgreSQL; nothing on it is invented.
 
-The itemised, row-by-row status of all 52 requirements, with rules for the percentages, is in [`docs/REQUIREMENTS_PROGRESS.md`](docs/REQUIREMENTS_PROGRESS.md) (about **58%** overall at the time of writing).
+The itemised status of all 52 requirements, with the percentage rules, is in [`docs/REQUIREMENTS_PROGRESS.md`](docs/REQUIREMENTS_PROGRESS.md).
 
 ---
 
