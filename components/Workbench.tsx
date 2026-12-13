@@ -520,6 +520,8 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
                 <a className="font-semibold underline" href={`/api/audit/export?incidentId=${encodeURIComponent(sel)}`}>JSON</a>
               </p>
             )}
+            {/* The approval panel shows this error only once there is a result, so show it here before then. */}
+            {!hyp && decisionErr && <p role="alert" className="mt-2 text-sm font-semibold">{decisionErr}</p>}
             {entries.length === 0 ? (
               <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">Runs and decisions for the selected incident are stored on the server and listed here.</p>
             ) : (

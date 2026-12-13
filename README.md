@@ -24,14 +24,14 @@ The mode label always tells you what produced a result: `GEMINI`, `GEMINI + ADK 
 
 ---
 
-## Project completion: 65%
+## Project completion: 66%
 
 ```
-Overall    █████████████░░░░░░░  65%
+Overall    █████████████░░░░░░░  66%
 Database   ██████████████████░░  88%
+Frontend   ███████████████░░░░░  76%
 Safety     ███████████████░░░░░  75%
 Infra      ███████████████░░░░░  73%
-Frontend   █████████████░░░░░░░  66%
 Backend    █████████████░░░░░░░  66%
 Gemini/AI  █████████████░░░░░░░  65%
 Evaluation ███████████░░░░░░░░░  56%
