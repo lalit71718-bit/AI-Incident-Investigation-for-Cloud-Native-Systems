@@ -17,12 +17,27 @@ To make the UI use it, put `BACKEND_URL=http://localhost:8000` in `.env.developm
 
 ## Tests
 
-`npm run backend:test` (needs the `db` container running; it creates and drops a throwaway database). Covers redaction, citation verifier, offline analyzer, intake limits, decision gate, recovery check, Gemini retry/backoff with mocked HTTP (429 with Retry-After, 5xx, bounded attempts, no retry on 4xx), an ADK agent tool loop with a scripted model (no network), and the API against real PostgreSQL (migrations, seed, persistence, server-enforced approval gate, append-only audit trigger, collected-incident import).
+`npm run backend:test` (needs the `db` container running; it creates and drops a throwaway database). Covers redaction, citation verifier, offline analyzer, intake limits, decision gate, recovery check, Gemini retry/backoff with mocked HTTP (429 with Retry-After, 5xx, bounded attempts, no retry on 4xx), an ADK agent tool loop with a scripted model (no network), and the API against real PostgreSQL (migrations, seed, persistence, server-enforced approval gate, append-only audit trigger, collected-incident import, alert webhook, audit export and the model field allow-list).
+
+## Alert webhook
+
+Off unless `AEGIS_WEBHOOK_TOKEN` is set. Alertmanager receiver configuration:
+
+```yaml
+receivers:
+  - name: aegis
+    webhook_configs:
+      - url: https://your-api.example/api/webhooks/alertmanager
+        http_config:
+          authorization: { type: Bearer, credentials_file: /etc/alertmanager/aegis-token }
+```
 
 ## Layout
 
 | Path | What |
 |---|---|
+| `migrations/004_indexes.sql` | indexes for the per-incident lookups |
+| `app/webhook.py` | groups Alertmanager alerts into one incident |
 | `migrations/001_init.sql` | incidents, telemetry_items, investigations, decisions, audit_log (append-only trigger), eval_runs |
 | `app/core.py` | redaction, citation verifier, offline analyzer, intake parser, decision gate, recovery check |
 | `app/gemini.py` | one REST call, bounded retries, Retry-After, retry counters |
@@ -32,8 +47,8 @@ To make the UI use it, put `BACKEND_URL=http://localhost:8000` in `.env.developm
 
 ## Honest status
 
-- Gemini (single prompt and ADK agent) has been run with a real key on synthetic fixtures and on one real collected fault (see `../docs/EVALUATION.md`). Retry/back-off and the ADK tool loop are also covered by mock and scripted-model tests. Retries inside the ADK path are not counted yet.
-- One real incident from the OpenTelemetry Demo (F04) has been collected and scored: AEGIS missed it. 11 of 12 catalogued faults have not been run.
+- Gemini (single prompt and ADK agent) has been run with a real key on synthetic fixtures and on collected faults. Retry/back-off and the ADK tool loop are also covered by mock and scripted-model tests. Retries inside the ADK path are not counted yet.
+- Accuracy on real faults is not established: the first scored run was withdrawn and a new one is being measured (see the root README).
 - `/api/evaluate` is served by this backend; running it is disabled when `AEGIS_PUBLIC=1`.
 - Deployed on Render with Neon PostgreSQL (`../docs/DEPLOYMENT.md`), with rate limits and a daily Gemini cap in public mode (`app/guard.py`, 6 tests).
 - Login (`app/auth.py`, `app/auth_routes.py`): email and password, salted scrypt hashes, server-side sessions in HttpOnly cookies, login throttling; the audit log records the signed-in account. No password reset, email verification or multi-factor authentication. Required when `AEGIS_REQUIRE_AUTH=1` or on a public deployment.

@@ -8,7 +8,9 @@ Requirements R1 (bottleneck, own contribution) and R3 (more than pasting raw log
 
 During an incident an on-call engineer has to move from an alert to a probable cause across metrics, traces and logs from many services. The slow part is not seeing the data; it is deciding which few items matter, across services, in a limited time, and then deciding whether to trust a suggestion. The shortlist has to be fast, checkable and honest about uncertainty.
 
-**Evidence status, stated plainly:** this is the team's framing of the problem from the PS 02 brief and our own experience of microservice debugging. We have **not** yet collected a cited SRE source or practitioner statement that confirms it. The questions prepared for that are in `docs/PRACTITIONER_FEEDBACK.md`. Until real answers are recorded there, this section is a hypothesis, not a substantiated finding.
+**What an SRE source supports.** Google's *Site Reliability Engineering* book, chapter [Effective Troubleshooting](https://sre.google/sre-book/effective-troubleshooting/), describes troubleshooting as forming possible causes from telemetry, logs and system knowledge and then testing them: "we iteratively hypothesize potential causes for the failure and try to test those hypotheses". It names metrics, logs and request tracing as places to look and warns about misleading correlations. The chapter [Monitoring Distributed Systems](https://sre.google/sre-book/monitoring-distributed-systems/) separates the symptom (what is broken) from the cause (why). That is the shape AEGIS follows: ranked hypotheses, each tied to evidence a person can test.
+
+**What it does not support.** The book does not say that this narrowing is the slowest part of an incident, or that AI suggestions help with it, and it advises mitigating first in a major outage. The claim about where the time goes is still the team's own framing from the PS 02 brief; no practitioner has confirmed it (questions prepared in `docs/PRACTITIONER_FEEDBACK.md`).
 
 ## What we built on, and what is ours
 

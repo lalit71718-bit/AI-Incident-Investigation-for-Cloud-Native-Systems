@@ -40,6 +40,10 @@ Limits: no password reset, email verification or multi-factor authentication; ra
 - Free-tier Gemini inputs may be used by Google to improve products. Only synthetic or demo-app data should be used in public.
 - Without `BACKEND_URL` the site still runs on the built-in Next.js handlers, but on Vercel the file store is not persistent, so use the Render backend for anything beyond a look.
 
+## Alert webhook (optional)
+
+Leave `AEGIS_WEBHOOK_TOKEN` unset and the endpoint answers 404. To enable it, add the variable under the Render service's **Environment** tab and give the same value to the alerting tool.
+
 ## Login settings (Render)
 
 `AEGIS_REQUIRE_AUTH=1` is in `render.yaml`; a public deployment requires login by default even without it. If the service was created before this setting existed, run **Manual sync** on the blueprint or add the variable under the service's **Environment** tab. Optional: `AEGIS_DEMO_EMAIL` and `AEGIS_DEMO_PASSWORD` for a shared reviewer account. No Vercel change is needed beyond a redeploy, which happens automatically on push.

@@ -28,4 +28,4 @@ Someone who has handled production incidents (SRE, DevOps, platform or backend e
 
 ## If no practitioner can be reached before the finale
 
-State the assumptions openly instead, in the README and the demo: for example "we assume on-call engineers receive alerts as short text lines and can read cited evidence faster than raw logs; this has not been tested with practitioners".
+State the assumptions openly instead (they are now listed in the README) and say so in the demo: for example "we assume on-call engineers receive alerts as short text lines and can read cited evidence faster than raw logs; this has not been tested with practitioners".

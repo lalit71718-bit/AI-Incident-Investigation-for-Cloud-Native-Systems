@@ -24,21 +24,21 @@ The mode label always tells you what produced a result: `GEMINI`, `GEMINI + ADK 
 
 ---
 
-## Project completion: 58%
+## Project completion: 65%
 
 ```
-Overall    ████████████░░░░░░░░  58%
-Database   ████████████████░░░░  80%
-Infra      █████████████░░░░░░░  65%
-Safety     █████████████░░░░░░░  64%
-Frontend   ████████████░░░░░░░░  62%
-Backend    ████████████░░░░░░░░  61%
-Gemini/AI  ████████████░░░░░░░░  58%
+Overall    █████████████░░░░░░░  65%
+Database   ██████████████████░░  88%
+Safety     ███████████████░░░░░  75%
+Infra      ███████████████░░░░░  73%
+Frontend   █████████████░░░░░░░  66%
+Backend    █████████████░░░░░░░  66%
+Gemini/AI  █████████████░░░░░░░  65%
 Evaluation ███████████░░░░░░░░░  56%
-Docs/demo  ████████░░░░░░░░░░░░  41%
+Docs/demo  ███████████░░░░░░░░░  56%
 ```
 
-As of 11 December 2026, from the 52-row tracker in [`docs/REQUIREMENTS_PROGRESS.md`](docs/REQUIREMENTS_PROGRESS.md) (our own assessment, not the organizers'). Each layer is an unweighted mean of its rows. The tracker was scored before the first evaluation run was withdrawn, so **the Evaluation figure is likely too high**.
+As of 13 December 2026, from the 52-row tracker in [`docs/REQUIREMENTS_PROGRESS.md`](docs/REQUIREMENTS_PROGRESS.md) (our own assessment, not the organizers'). Each layer is an unweighted mean of its rows. Several Evaluation rows still rest on the withdrawn first run, so **the Evaluation figure is likely too high** until the new batch is scored.
 
 | Done | Still to do |
 |---|---|
@@ -149,7 +149,11 @@ flowchart LR
 | `backend/app/agent.py` (set `AEGIS_AGENT=adk`) | A Google ADK agent with four **read-only** tools (`query_logs`, `query_metrics`, `query_traces`, `list_changes`), each capped at 25 items. |
 | `backend/app/baseline.py` | A plain "paste the logs, ask for the cause" prompt, used only as the evaluation baseline. |
 
-Default model: `gemini-2.5-flash`. The key lives only in server settings, never in the browser or this repository. Free-tier Gemini inputs may be used by Google to improve its products, so only synthetic or demo-app data should be sent.
+Default model: `gemini-2.5-flash` (`GEMINI_MODEL` changes it) for all three rows above. The key lives only in server settings, never in the browser or this repository.
+
+**Data sent to Google.** Each model call carries the incident's alerts and the selected telemetry, redacted, and only the fields `id`, `kind`, `service`, `ts`, `text` and `value` of each item. We use the free tier, where Google states that content is used to improve its products (the paid tier is not), so only synthetic or demo-app data should be sent.
+
+**Rate limits.** Limits are per Google project, depend on the usage tier and are shown in [Google AI Studio](https://aistudio.google.com/rate-limit); daily request quotas reset at midnight Pacific time ([rate limits page](https://ai.google.dev/gemini-api/docs/rate-limits), read 13 December 2026, which printed no figures for `gemini-2.5-flash`). We hit HTTP 429 in our own runs: AEGIS retries a bounded number of times and then falls back to the labelled offline analyzer.
 
 **Stack:** Next.js 16 (App Router, React 19, TypeScript, Tailwind 4) · FastAPI + PostgreSQL 16 (psycopg) · Google ADK · Docker Compose · OpenTelemetry Demo with flagd fault injection · deployed on Vercel (web), Render (API) and Neon (database).
 
@@ -157,7 +161,8 @@ Default model: `gemini-2.5-flash`. The key lives only in server settings, never 
 
 - **Read-only by default.** No cluster or Kubernetes credentials exist anywhere; actions are text proposals marked dry-run.
 - **Approval is server-enforced** and recorded in an append-only audit table (a PostgreSQL trigger blocks updates and deletes).
-- **Redaction** of secrets and emails before analysis and before display; ground-truth labels never leave the server.
+- **Redaction** before analysis and before display: emails, bearer tokens, JWTs, private key blocks, Google, AWS and GitHub key formats, passwords in connection strings and `password=`/`token=` style values. It is pattern matching, not a guarantee. Ground-truth labels never leave the server.
+- **No cluster access** at all today; the read-only role a collector would need is written down in [`docs/LEAST_PRIVILEGE.md`](docs/LEAST_PRIVILEGE.md) (not applied).
 - **Public-site limits** (`AEGIS_PUBLIC=1`): per-visitor and global rate limits, a daily Gemini cap that falls back to the offline analyzer, the evaluation run disabled, a request size limit. Covered by tests in `backend/tests/test_public.py`.
 - **Login:** email and password accounts in PostgreSQL (salted scrypt hashes, server-side sessions in HttpOnly cookies, login throttling). Every run, decision and recovery check in the audit log carries the signed-in account. Prototype-grade: no password reset, email verification or multi-factor authentication.
 - **Not provided:** protection against a determined abuser of the free public instance.
@@ -165,6 +170,22 @@ Default model: `gemini-2.5-flash`. The key lives only in server settings, never 
 ---
 
 A step-by-step walk-through for judges (what to click and what each step shows) is in [`docs/JUDGE_GUIDE.md`](docs/JUDGE_GUIDE.md). Provenance and limits: [`docs/PROVENANCE_AND_LIMITATIONS.md`](docs/PROVENANCE_AND_LIMITATIONS.md). Our contribution versus the open-source demo: [`docs/CONTRIBUTION.md`](docs/CONTRIBUTION.md). Integration effort estimate: [`docs/INTEGRATION_EFFORT.md`](docs/INTEGRATION_EFFORT.md).
+
+## Alerts in, audit out
+
+- **Alert webhook** (FastAPI backend): `POST /api/webhooks/alertmanager` accepts a Prometheus Alertmanager notification, groups the firing alerts by service and alert name into one incident, and ignores resends. It is **off unless `AEGIS_WEBHOOK_TOKEN` is set**, and the caller sends that value as a bearer token. Alertmanager sends no telemetry, so such an incident reports "no data" until a relay adds `telemetryText` lines. Tested with automated requests, not with a running Alertmanager.
+- **Audit export:** the audit trail of one incident downloads as CSV or JSON (`/api/audit/export?incidentId=...&format=csv`, links under the audit log).
+
+## Assumptions we have not tested with practitioners
+
+No on-call engineer has reviewed AEGIS ([questions prepared](docs/PRACTITIONER_FEEDBACK.md)). Until one has, the design rests on these assumptions:
+
+1. An alert, or a small group of alerts, with a known time window is the starting point of an investigation.
+2. Logs, metrics and traces for that window can be read through query APIs and carry a consistent service name.
+3. Narrowing to a few candidate services with cited evidence is worth more to the engineer than a single confident answer.
+4. Engineers will open the cited records and check them before confirming, and will not treat a "citations verified" badge as proof.
+5. A human approval step before any change is acceptable during an incident.
+6. Sending redacted telemetry to a hosted model is allowed by the organisation's data policy.
 
 ## Results: being re-measured
 
@@ -212,8 +233,9 @@ Copy `.env.example` to `.env` and set `GEMINI_API_KEY` (git-ignored) to use Gemi
 |---|---|
 | `npm run typecheck`, `npm run build` | type check and production build |
 | `npm run workbench:test` | intake, approval gate, recovery, audit (Next.js side) |
-| `npm run backend:test` | 56 backend tests against a real throwaway PostgreSQL (needs the `db` container) |
+| `npm run backend:test` | 70 backend tests against a real throwaway PostgreSQL (needs the `db` container) |
 | `npm run harness:test` | fault-harness self-tests (no Docker needed) |
+| `npm run secret:scan` | fails if a file (with `-- --history`, any commit) holds something shaped like a secret |
 | `npm run backend:eval` | evaluation CLI: AEGIS vs. baseline on collected incidents |
 
 ## Reproduce the evaluation
@@ -227,7 +249,7 @@ Copy `.env.example` to `.env` and set `GEMINI_API_KEY` (git-ignored) to use Gemi
 | Path | What |
 |---|---|
 | `app/`, `components/`, `lib/` | Next.js app: landing page, `/login`, `/dashboard` (platform confidence), `/workbench`, built-in fallback handlers |
-| `backend/` | FastAPI service, Gemini and ADK integration, citation verifier, migrations, evaluation, 56 tests |
+| `backend/` | FastAPI service, Gemini and ADK integration, citation verifier, migrations, evaluation, 70 tests |
 | `harness/` | fault-injection and telemetry-collection scripts for the OpenTelemetry Demo, 12-fault catalogue |
 | `docs/` | [evaluation method](docs/EVALUATION.md), [scenarios](docs/SCENARIOS.md), [deployment](docs/DEPLOYMENT.md), [requirements status](docs/REQUIREMENTS_PROGRESS.md), [practitioner feedback plan](docs/PRACTITIONER_FEEDBACK.md), saved result files |
 | `render.yaml`, `docker-compose.yml` | Render blueprint for the API; local PostgreSQL |
@@ -238,4 +260,6 @@ Fixtures are **synthetic** and labelled so in the UI. Collected incidents come f
 
 ## Configuration
 
-See `.env.example`. Server-side only: `GEMINI_API_KEY`, `GEMINI_MODEL`, `AEGIS_*` settings (the backend also reads `DATABASE_URL`). Browser-visible: `NEXT_PUBLIC_REPO_URL`, optional `NEXT_PUBLIC_FEEDBACK_URL`.
+See `.env.example`. CI (`.github/workflows/ci.yml`) runs the secret scan, type check, tests and build on every push.
+
+Server-side only: `GEMINI_API_KEY`, `GEMINI_MODEL`, `AEGIS_*` settings (the backend also reads `DATABASE_URL`). Browser-visible: `NEXT_PUBLIC_REPO_URL`, optional `NEXT_PUBLIC_FEEDBACK_URL`.

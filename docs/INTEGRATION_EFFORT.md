@@ -14,7 +14,7 @@ Read-only access to three things, for one bounded time window around an alert: m
 | 2. Gemini access | Provision a key or Vertex AI access under the organisation's data policy; set model and daily cap | 0.5 day plus approval time |
 | 3. Telemetry connectors | Replace the harness collector with connectors for the customer's metric, trace and log stores. The incident format (`harness/collect.mjs`, `backend/app/investigate.py`) is a flat list of items with id, kind, service, time and text, so each connector only maps to that. | 2 to 4 days for the first stack, 1 to 2 days for each further one |
 | 4. Service names | Map the customer's service and label names to what the connectors emit | 0.5 to 1 day |
-| 5. Alert trigger | Receive a webhook from the alerting tool and start an investigation for its window | 1 day |
+| 5. Alert trigger | An Alertmanager webhook already creates a grouped incident (`backend/app/webhook.py`, tested with automated requests only). Remaining: connect it to the real alerting tool and fetch telemetry for the alert window | 0.5 to 1 day |
 | 6. Redaction rules | Review and extend the redaction patterns for the organisation's identifiers and secret formats; test against a sample of real log lines | 1 to 2 days |
 | 7. Access control | Replace the prototype login with the organisation's single sign-on | 1 to 2 days |
 | 8. Validation | Replay 10 to 20 past incidents with known causes, review the ranked output with the on-call team, tune context limits | 3 to 5 days |
