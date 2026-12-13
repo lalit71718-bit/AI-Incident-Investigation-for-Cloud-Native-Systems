@@ -24,18 +24,18 @@ The mode label always tells you what produced a result: `GEMINI`, `GEMINI + ADK 
 
 ---
 
-## Project completion: 66%
+## Project completion: 67%
 
 ```
-Overall    █████████████░░░░░░░  66%
+Overall    █████████████░░░░░░░  67%
 Database   ██████████████████░░  88%
+Safety     ███████████████░░░░░  76%
 Frontend   ███████████████░░░░░  76%
-Safety     ███████████████░░░░░  75%
 Infra      ███████████████░░░░░  73%
 Backend    █████████████░░░░░░░  66%
 Gemini/AI  █████████████░░░░░░░  65%
+Docs/demo  ███████████░░░░░░░░░  57%
 Evaluation ███████████░░░░░░░░░  56%
-Docs/demo  ███████████░░░░░░░░░  56%
 ```
 
 As of 13 December 2026, from the 52-row tracker in [`docs/REQUIREMENTS_PROGRESS.md`](docs/REQUIREMENTS_PROGRESS.md) (our own assessment, not the organizers'). Each layer is an unweighted mean of its rows. The tracker has **not yet been re-scored** against the 13 December results, so some Evaluation rows may be out of date.

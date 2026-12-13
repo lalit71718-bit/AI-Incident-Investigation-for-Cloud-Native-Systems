@@ -25,7 +25,7 @@ Brief: "AI Incident Investigation for Cloud-Native Systems" (Niveus Solutions / 
 | 17 | R5 Named baseline, same faults, telemetry and conditions | Evaluation | Two named baselines on identical telemetry: raw-log Gemini prompt and rule-based analyzer | One model, one run per fault | 65% |
 | 18 | R5 Specific limitation of the chosen baseline identified | Evaluation | `docs/EVALUATION.md` states the baseline's limitation as a testable claim (service names only, nothing checkable; no context control) and the report has citation columns that show it | Not evidenced by real results yet | 45% |
 | 19 | R5 Report every scenario incl. misses; handle missing data and API failures | Evaluation | All 10 scored faults reported including 8 misses; failures counted; set-aside runs listed with reasons | No repeated runs | 75% |
-| 20 | D1 GitHub repository accessible for review | Docs-Demo | Public GitHub repository https://github.com/lalit71718-bit/AI-Incident-Investigation-for-Cloud-Native-Systems with 6 commits (code, harness, backend, docs); single contributor, no secrets in history (scanned) | Results, scenario write-ups and demo link not in the repo yet | 80% |
+| 20 | D1 GitHub repository accessible for review | Docs-Demo | Public GitHub repository with code, harness, backend, docs, scenarios and results; CI passes on GitHub (run on a5b313b) | Demo video link not in the repo yet | 90% |
 | 21 | D1 README: setup, where Gemini is used, model per feature | Docs-Demo | README covers setup (web, database, backend), Gemini use, model per feature, data sent, commands and configuration; type check, tests and build commands run as written | Setup steps not repeated on a clean machine | 80% |
 | 22 | D2 Target application and fault-injection scripts | Infra-Harness | Fault runner with no-fault control window, collector with retries, local-only guard, provenance, run-quality check, batch runner; 10 faults run end to end in a second batch | Needs a large machine; F10 untested | 75% |
 | 23 | D2 Documented scenario set with known causes | Infra-Harness | 12 scenarios with true causes; 10 collected; selection rule for set-aside runs written | F03, F10 not evaluated | 70% |
@@ -38,7 +38,7 @@ Brief: "AI Incident Investigation for Cloud-Native Systems" (Niveus Solutions / 
 | 30 | S2 Evidence and source-supported claims measured | Evaluation | Citation validity (refs existing and matching, hypotheses fully verified) aggregated in eval output, Markdown and UI; 13/13 on fixtures with real Gemini | Existence-level check only; no real faults | 60% |
 | 31 | S2 Redaction of secrets | Safety | Patterns for emails, bearer tokens, JWTs, private keys, Google/AWS/GitHub keys, connection-string passwords and password/token values, before model and browser; tested in Python and TypeScript; redacted-item count in run stats | Pattern matching only; count not in the evaluation report | 75% |
 | 32 | S2 Least privilege, read-only by default | Safety | No cluster or Kubernetes credentials anywhere; actions are dry-run text; read-only collector role written down (docs/LEAST_PRIVILEGE.md) | The role has not been applied or tested | 65% |
-| 33 | S2 Protected credentials | Safety | `GEMINI_API_KEY` read only server-side; `.env*` git-ignored; secret scan over tracked files and full history passes locally and fails on a planted key; CI workflow written | CI has not run on GitHub yet (needs a push) | 85% |
+| 33 | S2 Protected credentials | Safety | `GEMINI_API_KEY` read only server-side; `.env*` git-ignored; secret scan of tracked files and full history, run locally and in CI on GitHub (passed on a5b313b) | No scan of the live site | 95% |
 | 34 | S2 Mandatory approval for changes enforced | Safety | Same server-side gate and append-only audit; audit entries now carry the signed-in account; verified locally | Not yet verified on the live site after the login change | 70% |
 | 35 | S3 Practitioner feedback or disclosed assumptions | Docs-Demo | Six untested assumptions disclosed in the README (the brief allows this in place of feedback); feedback plan and questions; landing feedback form | No real practitioner feedback; team has not reviewed the assumptions | 50% |
 | 36 | S3 Integration effort estimate | Docs-Demo | docs/INTEGRATION_EFFORT.md: step-by-step estimate of 10-16 working days | An estimate, not measured and not reviewed by a practitioner | 50% |
@@ -64,9 +64,9 @@ Brief: "AI Incident Investigation for Cloud-Native Systems" (Niveus Solutions / 
 | S4 | **Layer summary: Gemini-AI** (mean of 4 rows) | Gemini-AI | | | **65%** |
 | S5 | **Layer summary: Evaluation** (mean of 11 rows) | Evaluation | | | **56%** |
 | S6 | **Layer summary: Infra-Harness** (mean of 4 rows) | Infra-Harness | | | **73%** |
-| S7 | **Layer summary: Docs-Demo** (mean of 9 rows) | Docs-Demo | | | **56%** |
-| S8 | **Layer summary: Safety** (mean of 10 rows) | Safety | | | **75%** |
-| S9 | **OVERALL** (mean of 52 rows) | All | | | **66%** |
+| S7 | **Layer summary: Docs-Demo** (mean of 9 rows) | Docs-Demo | | | **57%** |
+| S8 | **Layer summary: Safety** (mean of 10 rows) | Safety | | | **76%** |
+| S9 | **OVERALL** (mean of 52 rows) | All | | | **67%** |
 
 **Percentage rules:** only what is built AND verified (tests or browser check) counts as complete; built but never run against real services (Gemini with a real key, live OpenTelemetry Demo, Docker) is at most 50%; planned but not written is 0%. Each row is scored conservatively; layer and overall figures are unweighted means of their rows.
 
@@ -91,4 +91,4 @@ Progress log: 2026-12-12 (a) honesty copy and README fixed; (b) workbench gaps b
 
 2026-12-13 (no Gemini calls) built: Alertmanager webhook with alert grouping, audit export, evidence filters and drill-down, human review shown apart from the citation check, wider redaction, lookup indexes, secret scan, CI workflow, assumptions, SRE source, landing copy fixes. Rows raised: 2, 3, 4, 7, 9, 11, 13, 21, 22, 31, 32, 33, 35, 40, 42, 44, 46, 47, 48, 49, 50 (several were out of date rather than newly built). The new screens had not been browser-verified at that point. Overall 65%.
 
-2026-12-13 browser check of the new screens (local, Gemini key blank, so offline rules only): evidence filters and drill-down, human review labels, block and approve paths, correction, recovery check, audit download, redaction of a submitted alert, error messages, phone width. Found and fixed one bug (a decision-log error was hidden before the first run). One audit download failed once with a proxy socket hang-up and did not recur in four retries. Rows raised: 7, 11, 14, 52. Overall 66%.
+2026-12-13 browser check of the new screens (local, Gemini key blank, so offline rules only): evidence filters and drill-down, human review labels, block and approve paths, correction, recovery check, audit download, redaction of a submitted alert, error messages, phone width. Found and fixed one bug (a decision-log error was hidden before the first run). One audit download failed once with a proxy socket hang-up and did not recur in four retries. Rows raised: 7, 11, 14, 52. Overall 66%. CI then passed on GitHub: rows 20 and 33 raised, overall 67%.
