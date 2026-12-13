@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Logo } from "./Logo";
 
-const repoUrl = process.env.NEXT_PUBLIC_REPO_URL || "";
+const repoUrl = process.env.NEXT_PUBLIC_REPO_URL || "https://github.com/lalit71718-bit/AI-Incident-Investigation-for-Cloud-Native-Systems";
 const feedbackUrl = process.env.NEXT_PUBLIC_FEEDBACK_URL || "";
 
 const boundaries = [
@@ -65,20 +65,9 @@ export function GovernanceFooter() {
               ))}
             </ul>
             <div className="mt-9 flex flex-wrap gap-4">
-              {repoUrl ? (
-                <a
-                  href={repoUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-secondary text-sm"
-                >
-                  GitHub Repository ↗
-                </a>
-              ) : (
-                <span className="rounded-full border border-dashed border-black/30 px-7 py-3 text-sm font-semibold text-black/45" title="Set NEXT_PUBLIC_REPO_URL">
-                  GitHub Repository (link coming)
-                </span>
-              )}
+              <a href={repoUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary text-sm">
+                GitHub Repository ↗
+              </a>
               <Link href="/dashboard" className="btn-primary text-sm">
                 Launch Live Workbench ↗
               </Link>
