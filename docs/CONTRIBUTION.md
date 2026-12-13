@@ -1,5 +1,7 @@
 # Our contribution and the problem it addresses
 
+> **WITHDRAWN (13 December 2026): do not quote the real-fault accuracy figures below.** The test setup had broken the `product-catalog` service in most runs, so they measure that setup, not AEGIS. A new batch with no-fault control windows is being measured.
+
 Requirements R1 (bottleneck, own contribution) and R3 (more than pasting raw logs).
 
 ## The bottleneck

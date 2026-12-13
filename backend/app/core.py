@@ -80,7 +80,12 @@ def offline_hypotheses(items: list[Item]) -> list[dict]:
             if i["kind"] == "metric" and re.search(r"memory_percent|restart_count|cpu_percent", i["text"]) and v > 80:
                 s += 3
             if i["kind"] == "metric" and "latency" in i["text"]:
-                s += min(v / 1500, 2)
+                # With a no-fault control value, only the excess over what the service normally shows counts.
+                excess = max(0, v - i["baseline"]) if isinstance(i.get("baseline"), (int, float)) else v
+                s += min(excess / 1500, 2)
+            if i["kind"] == "metric" and "error_rate" in i["text"] and isinstance(i.get("baseline"), (int, float)):
+                if v > 2 * i["baseline"] + 0.01:
+                    s += 1.5
             if i["kind"] == "event":
                 s += 2
         return s

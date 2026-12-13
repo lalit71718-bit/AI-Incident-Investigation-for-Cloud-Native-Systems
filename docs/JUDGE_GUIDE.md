@@ -1,5 +1,7 @@
 # Judge guide: a 10-minute walk through AEGIS
 
+> **WITHDRAWN (13 December 2026): do not quote the real-fault accuracy figures below.** The test setup had broken the `product-catalog` service in most runs, so they measure that setup, not AEGIS. A new batch with no-fault control windows is being measured.
+
 Live site: https://aegis-incident-investigation.vercel.app. Source: this repository. The free API sleeps when idle, so open the site a few minutes early.
 
 AEGIS is a decision-support prototype. It does not run actions and is not production-ready. Where something is unproven, the platform says so. This guide points at exactly that.

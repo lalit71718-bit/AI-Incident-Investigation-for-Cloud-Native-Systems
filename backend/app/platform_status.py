@@ -22,39 +22,9 @@ LEVELS = {
     "not-established": "No evidence yet",
 }
 
-# Real collected faults scored so far (docs/results/eval-live-all.json, 10 faults, 2026-12-11). Used when this database holds no evaluation.
-RECORDED_EVALUATIONS = [
-    {"faultId": "F01", "truth": "ad", "aegis": ["product-catalog", "frontend", "frontend-proxy"], "aegisRank": None,
-     "baseline": ["product-catalog"], "baselineRank": None,
-     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
-    {"faultId": "F02", "truth": "ad", "aegis": ["product-catalog", "ad", "frontend-proxy"], "aegisRank": 2,
-     "baseline": ["product-catalog"], "baselineRank": None,
-     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
-    {"faultId": "F04", "truth": "payment", "aegis": ["shipping", "quote", "checkout"], "aegisRank": None,
-     "baseline": ["quote", "shipping"], "baselineRank": None,
-     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
-    {"faultId": "F05", "truth": "product-catalog", "aegis": ["product-catalog", "recommendation", "frontend"], "aegisRank": 1,
-     "baseline": ["product-catalog"], "baselineRank": 1,
-     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
-    {"faultId": "F06", "truth": "cart", "aegis": ["product-catalog", "frontend", "recommendation"], "aegisRank": None,
-     "baseline": ["product-catalog"], "baselineRank": None,
-     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
-    {"faultId": "F07", "truth": "ad", "aegis": ["cart", "checkout", "product-catalog"], "aegisRank": None,
-     "baseline": ["cart"], "baselineRank": None,
-     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
-    {"faultId": "F08", "truth": "payment", "aegis": ["product-catalog", "frontend", "checkout"], "aegisRank": None,
-     "baseline": [], "baselineRank": None,
-     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
-    {"faultId": "F09", "truth": "image-provider", "aegis": ["product-catalog", "recommendation", "ad"], "aegisRank": None,
-     "baseline": ["product-catalog"], "baselineRank": None,
-     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
-    {"faultId": "F11", "truth": "frontend", "aegis": ["product-catalog", "payment", "recommendation"], "aegisRank": None,
-     "baseline": ["product-catalog"], "baselineRank": None,
-     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
-    {"faultId": "F12", "truth": "recommendation", "aegis": ["product-catalog", "frontend", "checkout"], "aegisRank": None,
-     "baseline": ["product-catalog"], "baselineRank": None,
-     "source": "docs/results/eval-live-all.md", "recordedOn": "2026-12-11"},
-]
+# Recorded real-fault results, used when this database holds no evaluation. Empty on purpose: the first run
+# (docs/results/eval-live-all.json, 2026-12-11) is withdrawn because the test setup had broken product-catalog.
+RECORDED_EVALUATIONS: list[dict] = []
 
 ASSESSMENTS = [
     {"area": "Gemini integration", "level": "verified", "evidence": "Real Gemini runs through the deployed API; retries, failures and token counts are recorded per run.", "doc": "docs/EVALUATION.md"},
@@ -85,7 +55,10 @@ def accuracy_confidence(rows: list[dict]) -> dict:
     top3 = sum(1 for r in rows if r["aegisRank"] and r["aegisRank"] <= 3)
     b3 = sum(1 for r in rows if r.get("baselineRank") and r["baselineRank"] <= 3)
     t3 = top3 / n if n else None
-    if n < MIN_SCENARIOS:
+    if n == 0:
+        level, label = "not-established", "Not established"
+        detail = "No valid scored run yet. The first run was withdrawn because our test setup had broken one service; it is being measured again."
+    elif n < MIN_SCENARIOS:
         level, label = "not-established", "Not established"
         detail = (f"{n} real fault(s) scored out of {CATALOGUED_FAULTS} planned. At least {MIN_SCENARIOS} are needed before any accuracy claim. "
                   f"On the {n} scored, AEGIS had the true cause in its top 3 in {top3} of {n}.")

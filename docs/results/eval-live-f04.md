@@ -1,5 +1,7 @@
 # AEGIS evaluation (2026-12-11T04:40:55.558258+00:00)
 
+> **WITHDRAWN (13 December 2026): do not quote the real-fault accuracy figures below.** The test setup had broken the `product-catalog` service in most runs, so they measure that setup, not AEGIS. A new batch with no-fault control windows is being measured.
+
 Scope: collected. Scenarios scored: 1. Model: gemini-2.5-flash.
 
 | Metric | Raw-log baseline | AEGIS |

@@ -1,5 +1,7 @@
 # AEGIS: CODERED'26 PS 02 requirements vs. completion
 
+> **WITHDRAWN (13 December 2026): do not quote the real-fault accuracy figures below.** The test setup had broken the `product-catalog` service in most runs, so they measure that setup, not AEGIS. A new batch with no-fault control windows is being measured.
+
 Brief: "AI Incident Investigation for Cloud-Native Systems" (Niveus Solutions / NTT DATA), read live from codered26.xyz on 2026-12-12. Team 404BRAIN. Project state as read from `aegis/` code.
 
 | # | Requirement (organizer wording, short) | Layer | What exists now | What is missing | % complete |

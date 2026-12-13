@@ -127,8 +127,12 @@ def save_eval(conn, results: dict) -> str:
     return rid
 
 
+# Runs stored before this moment were made while the test setup had broken product-catalog, so they are withdrawn.
+WITHDRAWN_BEFORE = "2026-12-12T00:00:00+05:30"
+
+
 def latest_eval(conn) -> dict | None:
-    r = conn.execute("SELECT results FROM eval_runs ORDER BY at DESC LIMIT 1").fetchone()
+    r = conn.execute("SELECT results FROM eval_runs WHERE at >= %s ORDER BY at DESC LIMIT 1", (WITHDRAWN_BEFORE,)).fetchone()
     return r["results"] if r else None
 
 

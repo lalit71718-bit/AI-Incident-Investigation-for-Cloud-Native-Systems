@@ -31,7 +31,7 @@ function LevelBadge({ level, label }: { level: string; label: string }) {
     "not-established": "bg-transparent text-[#050505] border-dashed border-[rgba(5,5,5,0.5)]",
   };
   const mark: Record<string, string> = { verified: "✓ ", tested: "● ", partial: "◐ ", "not-established": "○ " };
-  return <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-3 py-1 text-[11px] font-bold tracking-[0.1em] ${style[level] ?? style.partial}`}>{(mark[level] ?? "◐ ") + label.toUpperCase()}</span>;
+  return <span className={`inline-flex max-w-full items-center rounded-full border px-3 py-1 text-[11px] font-bold tracking-[0.1em] ${style[level] ?? style.partial}`}>{(mark[level] ?? "◐ ") + label.toUpperCase()}</span>;
 }
 
 const SCALE = [
@@ -177,7 +177,8 @@ export function PlatformDashboard({ user, platform, notice }: { user: { name: st
             <section aria-labelledby="results" className="panel p-6 md:p-8">
               <h2 id="results" className="font-display text-2xl">Real faults on record</h2>
               <p className="mt-1 text-sm text-[rgba(5,5,5,0.68)]">Faults injected into the OpenTelemetry Demo, with the true cause known in advance. Misses are listed too.</p>
-              <div className="mt-4 overflow-x-auto">
+              {platform.accuracy.rows.length === 0 && <p className="mt-4 text-sm">{platform.accuracy.detail}</p>}
+              <div className={platform.accuracy.rows.length === 0 ? "hidden" : "mt-4 overflow-x-auto"}>
                 <table className="w-full min-w-[560px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-[rgba(5,5,5,0.15)] text-[11px] tracking-[0.12em] text-[rgba(5,5,5,0.68)]">
@@ -199,7 +200,7 @@ export function PlatformDashboard({ user, platform, notice }: { user: { name: st
                   </tbody>
                 </table>
               </div>
-              <p className="mt-3 text-xs text-[rgba(5,5,5,0.68)]">{platform.accuracy.planned - platform.accuracy.scored} of {platform.accuracy.planned} planned faults are not scored and not counted anywhere on this page (one could not be observed by our collector, one was not run; see docs/SCENARIOS.md).</p>
+              <p className="mt-3 text-xs text-[rgba(5,5,5,0.68)]">{platform.accuracy.planned - platform.accuracy.scored} of {platform.accuracy.planned} planned faults have no valid score yet and are not counted anywhere on this page (see docs/SCENARIOS.md).</p>
             </section>
           </>
         )}

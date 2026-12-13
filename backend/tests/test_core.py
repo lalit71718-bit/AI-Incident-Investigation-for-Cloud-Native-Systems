@@ -70,3 +70,18 @@ def test_recovery():
     assert core.compare_recovery(before, [it("log", "pay", "ERROR"), it("span", "pay", "Charge", 2700)], "pay")["verdict"] == "not-recovered"
     assert core.compare_recovery(before, [], "pay")["verdict"] == "inconclusive"
     assert core.compare_recovery([], [it("span", "pay", "Charge", 90)], "pay")["verdict"] == "inconclusive"
+
+
+def test_offline_analyzer_discounts_what_a_service_normally_shows():
+    def item(i, svc, v, base=None):
+        d = {"id": i, "kind": "metric", "service": svc, "ts": "10:00:00", "text": "p95_latency_ms", "value": v}
+        if base is not None:
+            d["baseline"] = base
+        return d
+
+    # product-catalog is always slow (control 9000); ad is slow only now (control 100).
+    items = [item("m1", "product-catalog", 9500, 9000), item("m2", "ad", 3000, 100), item("m3", "cart", 40, 40)]
+    assert core.offline_hypotheses(items)[0]["service"] == "ad"
+    # Without control values the always-slow service looks guilty, as before.
+    plain = [{k: v for k, v in i.items() if k != "baseline"} for i in items]
+    assert core.offline_hypotheses(plain)[0]["service"] == "product-catalog"

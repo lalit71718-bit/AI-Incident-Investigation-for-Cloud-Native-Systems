@@ -15,13 +15,26 @@ const PER_SERVICE_LOGS = 8;
 const hhmmss = (d) => d.toISOString().slice(11, 19);
 
 // ---- Pure transform: raw collector output -> incident. Tested without Docker (see harness/selftest.mjs). ----
-export function buildIncident({ fault, start, end, p95, errRate, spans, logs, flagChangeAt }) {
+export function buildIncident({ fault, start, end, p95, errRate, spans, logs, flagChangeAt, control }) {
   const items = [];
   let m = 0, l = 0, s = 0;
   const ts0 = hhmmss(end);
 
-  for (const r of p95) items.push({ id: `m${++m}`, kind: "metric", service: r.service, ts: ts0, text: "p95_latency_ms", value: Math.round(r.value) });
-  for (const r of errRate) items.push({ id: `m${++m}`, kind: "metric", service: r.service, ts: ts0, text: "error_rate_per_s", value: Number(r.value.toFixed(3)) });
+  // Optional no-fault control window: what each service normally shows. It is added to the item (numeric `baseline`) and to its
+  // text, so every analyzer, including the raw-log baseline, sees the same information.
+  const norm = (map, svc) => (map && map.has(svc) ? map.get(svc) : null);
+  for (const r of p95) {
+    const b = norm(control?.p95, r.service);
+    const it = { id: `m${++m}`, kind: "metric", service: r.service, ts: ts0, text: "p95_latency_ms", value: Math.round(r.value) };
+    if (b !== null) { it.baseline = Math.round(b); it.text += ` (normal: ${it.baseline})`; }
+    items.push(it);
+  }
+  for (const r of errRate) {
+    const b = norm(control?.errRate, r.service);
+    const it = { id: `m${++m}`, kind: "metric", service: r.service, ts: ts0, text: "error_rate_per_s", value: Number(r.value.toFixed(3)) };
+    if (b !== null) { it.baseline = Number(b.toFixed(3)); it.text += ` (normal: ${it.baseline})`; }
+    items.push(it);
+  }
 
   const bySvc = new Map();
   for (const sp of spans) {
@@ -81,8 +94,8 @@ async function getJson(url) {
   return res.json();
 }
 
-async function promVector(query) {
-  const d = await getJson(`${PROM}/api/v1/query?query=${encodeURIComponent(query)}`);
+async function promVector(query, atIso) {
+  const d = await getJson(`${PROM}/api/v1/query?query=${encodeURIComponent(query)}${atIso ? `&time=${encodeURIComponent(atIso)}` : ""}`);
   return (d.data?.result ?? [])
     .map((r) => ({ service: r.metric.service_name || r.metric.service || "unknown", value: Number(r.value[1]) }))
     .filter((r) => Number.isFinite(r.value));
@@ -200,7 +213,20 @@ async function main() {
   const spans = await jaegerSpans(minutes);
   const logs = dockerLogs(minutes);
 
-  const incident = buildIncident({ fault, start, end, p95, errRate, spans, logs, flagChangeAt: changeAt });
+  // No-fault control: the same two metrics, evaluated at the end of the quiet period before injection.
+  let control = null;
+  const controlAt = arg("control-at", null);
+  if (controlAt) {
+    const cm = Number(arg("control-minutes", "2"));
+    const toMap = (v) => new Map(v.filter((r) => r.service !== "unknown").map((r) => [r.service, r.value]));
+    control = {
+      p95: toMap(await promVector(`histogram_quantile(0.95, sum by (le, service_name) (rate(traces_span_metrics_duration_milliseconds_bucket[${cm}m])))`, controlAt)),
+      errRate: toMap(await promVector(`sum by (service_name) (rate(traces_span_metrics_calls_total{status_code="STATUS_CODE_ERROR"}[${cm}m]))`, controlAt)),
+    };
+  }
+
+  const incident = buildIncident({ fault, start, end, p95, errRate, spans, logs, flagChangeAt: changeAt, control });
+  if (control) incident.note = `${incident.note ?? ""} Metrics carry a no-fault control value ("normal") measured ${controlAt}.`.trim();
   incident.provenance = provenance();
   if (gaps.length) {
     console.warn(`WARNING: incomplete data: ${gaps.join("; ")}`);

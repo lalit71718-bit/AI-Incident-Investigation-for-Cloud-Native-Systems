@@ -37,4 +37,18 @@ assert.match(assess(mk([{ kind: "span", service: "payment", text: "charge [error
 assert.match(assess(mk([{ kind: "metric", service: "cart", text: "p95_latency_ms", value: 9000 }])).verdict, /absent/);
 assert.match(assess(mk([{ kind: "metric", service: "payment", text: "p95_latency_ms", value: 12 }])).verdict, /WEAK: service present/);
 
+// No-fault control: normal values attach to metric items and to their text.
+{
+  const incC = buildIncident({
+    fault: catalog[0], start: new Date("2026-12-12T10:00:00Z"), end: new Date("2026-12-12T10:07:00Z"),
+    p95: [{ service: "ad", value: 3400 }, { service: "cart", value: 20 }], errRate: [{ service: "ad", value: 0.5 }],
+    spans: [], logs: [], flagChangeAt: null,
+    control: { p95: new Map([["ad", 150]]), errRate: new Map([["ad", 0]]) },
+  });
+  const ad = incC.telemetry.find((t) => t.service === "ad" && t.text.startsWith("p95"));
+  assert.equal(ad.baseline, 150); assert.match(ad.text, /normal: 150/);
+  const cart = incC.telemetry.find((t) => t.service === "cart");
+  assert.equal(cart.baseline, undefined); assert.equal(cart.text, "p95_latency_ms"); // no control value: left untouched
+}
+
 console.log("selftest ok");

@@ -138,13 +138,20 @@ def test_platform_confidence_follows_the_recorded_results(client):
     expected = accuracy_confidence(RECORDED_EVALUATIONS)
     assert acc["level"] == expected["level"] and acc["scored"] == len(RECORDED_EVALUATIONS)
     # never claims more than the recorded numbers support
-    top3 = sum(1 for r in RECORDED_EVALUATIONS if r["aegisRank"] and r["aegisRank"] <= 3) / len(RECORDED_EVALUATIONS)
+    top3 = sum(1 for r in RECORDED_EVALUATIONS if r["aegisRank"] and r["aegisRank"] <= 3) / max(len(RECORDED_EVALUATIONS), 1)
     assert (acc["level"] == "meets-target") == (acc["scored"] >= acc["minScenarios"] and top3 >= 0.75)
     assert p["headline"].startswith("Prototype:")
     areas = {a["area"]: a for a in p["assessments"]}
     assert areas["Diagnosis accuracy"]["level"] == acc["level"]
     assert areas["Practitioner validation"]["level"] == "not-established"
     assert p["completion"]["percent"] <= 100 and set(p["levels"]) == {"verified", "tested", "partial", "not-established"}
+
+
+def test_no_results_means_no_accuracy_claim():
+    from app.platform_status import accuracy_confidence
+
+    acc = accuracy_confidence([])
+    assert acc["level"] == "not-established" and acc["scored"] == 0 and "withdrawn" in acc["detail"]
 
 
 def test_accuracy_rule_thresholds():
