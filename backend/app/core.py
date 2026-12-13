@@ -9,7 +9,15 @@ Item = dict[str, Any]  # {id, kind, service, ts, text, value?}
 
 # ---------- redaction ----------
 _RULES = [
+    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----)?"), "[REDACTED_PRIVATE_KEY]"),
+    (re.compile(r"\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}"), "[REDACTED_JWT]"),
     (re.compile(r"Bearer\s+[A-Za-z0-9._\-]+"), "Bearer [REDACTED]"),
+    # credentials inside a connection string; must run before the email rule, which would otherwise eat "password@host"
+    (re.compile(r"\b([a-z][a-z0-9+.\-]*://)[^\s/:@]+:[^\s/@]+@", re.I), r"\1[REDACTED]@"),
+    (re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), "[REDACTED_KEY]"),
+    (re.compile(r"\bAIza[0-9A-Za-z_\-]{30,}"), "[REDACTED_KEY]"),
+    (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}"), "[REDACTED_KEY]"),
+    (re.compile(r"""(?<![A-Za-z])((?:password|passwd|pwd|secret|token|api[_-]?key)["']?\s*[=:]\s*["']?)(?!\[REDACTED)[^\s"',;&]{4,}""", re.I), r"\1[REDACTED]"),
     (re.compile(r"\b(?:sk|pk|api|key)_[A-Za-z0-9_]{8,}", re.I), "[REDACTED_KEY]"),
     (re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), "[REDACTED_EMAIL]"),
 ]

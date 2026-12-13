@@ -16,6 +16,7 @@
     "backend:scaling": "cd backend && .venv\\Scripts\\python.exe -W ignore -m app.scaling",
     "docs:scenarios": "node harness/gen-scenarios.mjs",
     "workbench:test": "node harness/workbench-test.mjs",
+    "secret:scan": "node harness/secret-scan.mjs",
     "fault:run": "node harness/run-fault.mjs",
     "fault:reset": "node harness/reset.mjs"
   },

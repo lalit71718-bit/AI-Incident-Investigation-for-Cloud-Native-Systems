@@ -118,7 +118,8 @@ def run_stats(conn) -> dict:
                   coalesce(round(avg(tokens_approx)),0) AS avg_tokens_sent,
                   coalesce(round(avg((context->>'itemsIn')::numeric)),0) AS avg_items_in,
                   coalesce(round(avg((context->>'itemsSent')::numeric)),0) AS avg_items_sent,
-                  coalesce(max((context->>'itemsIn')::int),0) AS max_items_in
+                  coalesce(max((context->>'itemsIn')::int),0) AS max_items_in,
+                  coalesce(sum(redactions),0) AS redacted_items
            FROM investigations"""
     ).fetchone()
     return {k: int(v) for k, v in r.items()}

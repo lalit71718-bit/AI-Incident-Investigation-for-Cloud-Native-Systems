@@ -66,8 +66,17 @@ export const incidents: Incident[] = [
 ];
 
 // ---- Redaction: runs before any model call ----
+// Same patterns as backend/app/core.py.
 const rules: [RegExp, string][] = [
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----)?/g, "[REDACTED_PRIVATE_KEY]"],
+  [/\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/g, "[REDACTED_JWT]"],
   [/Bearer\s+[A-Za-z0-9._\-]+/g, "Bearer [REDACTED]"],
+  // credentials inside a connection string; must run before the email rule, which would otherwise eat "password@host"
+  [/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/:@]+:[^\s/@]+@/gi, "$1[REDACTED]@"],
+  [/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, "[REDACTED_KEY]"],
+  [/\bAIza[0-9A-Za-z_-]{30,}/g, "[REDACTED_KEY]"],
+  [/\bgh[pousr]_[A-Za-z0-9]{20,}/g, "[REDACTED_KEY]"],
+  [/(?<![A-Za-z])((?:password|passwd|pwd|secret|token|api[_-]?key)["']?\s*[=:]\s*["']?)(?!\[REDACTED)[^\s"',;&]{4,}/gi, "$1[REDACTED]"],
   [/\b(sk|pk|api|key)_[A-Za-z0-9_]{8,}/gi, "[REDACTED_KEY]"],
   [/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[REDACTED_EMAIL]"],
 ];

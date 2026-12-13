@@ -28,9 +28,9 @@ export function EvalTable({ results, className = "" }: { results: EvalResults | 
         <table className="font-mono-ui w-full text-left text-sm">
           <thead className="bg-black/5 text-xs uppercase tracking-wider">
             <tr>
-              <th className="p-3">Metric</th>
-              <th className="p-3">Raw-log prompt</th>
-              <th className="p-3">AEGIS{a ? ` (${a.mode === "gemini" ? "Gemini" : "offline rules"})` : ""}</th>
+              <th scope="col" className="p-3">Metric</th>
+              <th scope="col" className="p-3">Raw-log prompt</th>
+              <th scope="col" className="p-3">AEGIS{a ? ` (${a.mode === "gemini" ? "Gemini" : "offline rules"})` : ""}</th>
             </tr>
           </thead>
           <tbody className="[&_td]:p-3 [&_tr]:border-t [&_tr]:border-[rgba(5,5,5,0.09)]">

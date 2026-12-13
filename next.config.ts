@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   async rewrites() {
     if (!backend) return [];
-    const paths = ["investigate", "incidents", "decisions", "recovery", "stats", "evaluate", "platform"];
+    const paths = ["investigate", "incidents", "decisions", "recovery", "stats", "evaluate", "platform", "audit/export"];
     const rules = [
       ...paths.map((p) => ({ source: `/api/${p}`, destination: `${backend}/api/${p}` })),
       { source: "/api/auth/:action", destination: `${backend}/api/auth/:action` }, // signup, login, logout, me

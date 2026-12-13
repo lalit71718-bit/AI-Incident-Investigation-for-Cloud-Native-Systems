@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import csv
+import io
 import json
 import os
 import queue
@@ -9,11 +11,11 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from . import auth, auth_routes, config, db, guard, platform_status, repo
+from . import auth, auth_routes, config, db, guard, platform_status, repo, webhook
 from .core import (
-    LIMITS, check_transition, compare_recovery, gate_state, parse_telemetry_text, redact_items, validate_intake,
+    LIMITS, check_transition, compare_recovery, gate_state, parse_telemetry_text, redact, redact_items, validate_intake,
 )
 from .investigate import investigate
 from . import evaluate as ev
@@ -32,6 +34,8 @@ async def lifespan(app: FastAPI):
     yield
 
 
+WEBHOOK_PATH = "/api/webhooks/alertmanager"
+
 app = FastAPI(title="AEGIS backend", lifespan=lifespan)
 app.include_router(auth_routes.router)
 
@@ -49,7 +53,8 @@ async def session_gate(request: Request, call_next):
     if path.startswith("/api/") and (token := auth.request_token(request)):
         user = await _in_thread(lambda: _lookup_user(token))
     request.state.user = user
-    if auth.required() and path.startswith("/api/") and path not in auth.OPEN_PATHS and request.method != "OPTIONS" and not user:
+    # The webhook is called by a machine: it has no session and checks its own bearer token.
+    if auth.required() and path.startswith("/api/") and path not in auth.OPEN_PATHS and path != WEBHOOK_PATH and request.method != "OPTIONS" and not user:
         return JSONResponse({"error": "Sign in required"}, status_code=401)
     return await call_next(request)
 
@@ -173,7 +178,7 @@ async def submit_incident(request: Request):
     v = validate_intake(body.get("title"), body.get("alerts"), body.get("telemetryText"), body.get("window"))
     if not v["ok"]:
         return err(400, v["error"])
-    inc = {"id": f"sub-{uuid.uuid4().hex[:8]}", "title": v["title"], "window": v["window"], "alerts": v["alerts"], "telemetry": v["telemetry"], "note": "Submitted by a user through the intake form; no ground truth."}
+    inc = {"id": f"sub-{uuid.uuid4().hex[:8]}", "title": redact(v["title"]), "window": v["window"], "alerts": [redact(a) for a in v["alerts"]], "telemetry": v["telemetry"], "note": "Submitted by a user through the intake form; no ground truth."}
     with db.connect() as conn:
         repo.save_incident(conn, inc, "submitted", provenance={"origin": "user-submitted through the intake form"})
         repo.add_audit(conn, inc["id"], "incident_submitted", f"Alert submitted: {inc['title']} ({len(inc['telemetry'])} telemetry items)", actor=actor_of(request))
@@ -184,6 +189,65 @@ async def submit_incident(request: Request):
         "skippedLines": v["skipped"],
         "warning": "No telemetry parsed: the investigation will have nothing to cite." if not inc["telemetry"] else None,
     }
+
+
+@app.post(WEBHOOK_PATH)
+async def alertmanager_webhook(request: Request):
+    """Turns one Alertmanager notification (a group of alerts) into one incident. Nothing is investigated or changed automatically."""
+    if not webhook.token():
+        return err(404, "The alert webhook is not enabled (set AEGIS_WEBHOOK_TOKEN).")
+    if wait := guard.check_rate(request, "webhook", *guard.submit_limits(), always=True):
+        return too_many(wait)
+    if not webhook.authorised(request.headers.get("authorization", "")):
+        return err(401, "bad webhook token")
+    try:
+        body = await request.json()
+    except ValueError:
+        return err(400, "invalid JSON")
+    built = webhook.build_incident(body)
+    if not built["ok"]:
+        return err(400, built["error"])
+    inc = built["incident"]
+    if not inc:
+        return {"created": False, "incidentId": None, "reason": "no firing alerts in this notification"}
+    with db.connect() as conn:
+        conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (inc["id"],))  # two resends must not both insert
+        created = not repo.get_incident(conn, inc["id"])
+        if created:
+            repo.save_incident(conn, inc, "submitted", provenance={"origin": "Alertmanager webhook"})
+            repo.add_audit(conn, inc["id"], "incident_submitted", f"Alert webhook: {built['received']} firing alert(s) grouped into {len(inc['alerts'])} line(s); {len(inc['telemetry'])} telemetry items", actor="alertmanager webhook")
+            conn.commit()
+    return JSONResponse({"created": created, "incidentId": inc["id"], "received": built["received"], "alerts": inc["alerts"], "telemetryItems": len(inc["telemetry"]), "skippedLines": built["skipped"]}, status_code=201 if created else 200)
+
+
+CSV_COLUMNS = ["at", "incidentId", "action", "actor", "detail", "hypothesisIndex", "correction"]
+
+
+def _csv_cell(v) -> str:
+    s = "" if v is None else (json.dumps(v) if isinstance(v, dict) else str(v))
+    return "'" + s if s[:1] in ("=", "+", "-", "@") else s  # spreadsheet programs would run these as formulas
+
+
+@app.get("/api/audit/export")
+def export_audit(incidentId: str | None = None, format: str = "json"):
+    """Downloads the audit trail of ONE incident (never the whole table: entries carry account emails)."""
+    if not incidentId:
+        return err(400, "incidentId is required")
+    if format not in ("json", "csv"):
+        return err(400, "format must be json or csv")
+    with db.connect() as conn:
+        if not repo.get_incident(conn, incidentId):
+            return err(404, "unknown incident")
+        entries = repo.audit_for(conn, incidentId)
+    name = "aegis-audit-" + "".join(c for c in incidentId if c.isalnum() or c in "-_")[:60]
+    headers = {"Content-Disposition": f'attachment; filename="{name}.{format}"', "Cache-Control": "no-store"}
+    if format == "json":
+        return JSONResponse({"incidentId": incidentId, "entries": entries}, headers=headers)
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(CSV_COLUMNS)
+    w.writerows([[_csv_cell(e.get(k)) for k in CSV_COLUMNS] for e in entries])
+    return Response(out.getvalue(), media_type="text/csv; charset=utf-8", headers=headers)
 
 
 def _state(conn, incident_id: str) -> tuple[list[dict], str]:

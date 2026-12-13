@@ -51,7 +51,7 @@ const items = [
   {
     n: "01",
     title: "Bounded Gemini Investigation",
-    body: "Gemini receives a bounded, redacted window of logs, metrics, traces and change events around the incident, each item with an id it must cite, instead of a raw log dump. Tool-connected agents (Google ADK) are planned, not built.",
+    body: "Gemini receives a bounded, redacted window of logs, metrics, traces and change events around the incident, each item with an id it must cite, instead of a raw log dump. An optional Google ADK agent with read-only log, metric, trace and change tools is also available.",
     art: <ArtBounded />,
   },
   {
@@ -69,7 +69,7 @@ const items = [
   {
     n: "04",
     title: "Repeatable Fault Evaluation",
-    body: "Planned: 10+ reproducible injected faults across several fault types, scored against a single raw-log AI prompt baseline. Misses are reported too.",
+    body: "Reproducible faults are injected into the OpenTelemetry Demo and scored against a raw-log AI prompt and a rule-based baseline, misses included. Accuracy is not yet established.",
     art: <ArtEval />,
   },
 ];

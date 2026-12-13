@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { parseTelemetryText, validateIntake, LIMITS } from "../lib/intake.ts";
 import { gateState, checkTransition } from "../lib/decisions.ts";
 import { compareRecovery } from "../lib/recovery.ts";
+import { filterItems, NO_FILTER } from "../lib/evidence.ts";
+import { redact } from "../lib/telemetry.ts";
 
 // intake
 const p = parseTelemetryText("10:02:14 [log] Payment: ERROR timeout\n10:03 [metric] payment: p95_latency_ms = 2890\nnot a line\n[span] cart: GetCart = 38");
@@ -38,4 +40,23 @@ assert.equal(compareRecovery(before, [it("span", "pay", "Charge", 90)], "pay").v
 assert.equal(compareRecovery(before, [it("log", "pay", "ERROR slow"), it("span", "pay", "Charge", 2700)], "pay").verdict, "not-recovered");
 assert.equal(compareRecovery(before, [], "pay").verdict, "inconclusive");
 assert.equal(compareRecovery([], [it("span", "pay", "Charge", 90)], "pay").verdict, "inconclusive");
+// evidence filters
+const view = [
+  { id: "l1", kind: "log", service: "pay", ts: "0", text: "ERROR Timeout" },
+  { id: "m1", kind: "metric", service: "cart", ts: "0", text: "cpu_percent", value: 10 },
+];
+const ids = (f, cited = new Set()) => filterItems(view, { ...NO_FILTER, ...f }, cited).map((i) => i.id);
+assert.deepEqual(ids({}), ["l1", "m1"]);
+assert.deepEqual(ids({ kind: "log" }), ["l1"]);
+assert.deepEqual(ids({ service: "cart" }), ["m1"]);
+assert.deepEqual(ids({ query: " timeout " }), ["l1"]);
+assert.deepEqual(ids({ citedOnly: true }, new Set(["m1"])), ["m1"]);
+assert.deepEqual(ids({ kind: "log", service: "cart" }), []);
+
+// redaction (same rules as the backend). Secret-shaped values are built here so none is written in the file.
+for (const s of ["AKIA" + "ABCDEFGH12345678", "AIza" + "x".repeat(35), "ghp_" + "a1".repeat(18), ["eyJ" + "a".repeat(12), "b".repeat(12), "c".repeat(12)].join(".")])
+  assert.ok(!redact(`x ${s} y`).includes(s));
+const dsn = redact("postgres://admin:s3cretpw@db:5432/app password=hunter22");
+assert.ok(!dsn.includes("s3cretpw") && !dsn.includes("hunter22") && dsn.includes("postgres://[REDACTED]@db:5432/app"));
+assert.equal(redact("tokens: 907 in"), "tokens: 907 in");
 console.log("workbench tests passed");

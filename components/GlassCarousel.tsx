@@ -19,12 +19,12 @@ const makeCards = (results: EvalResults | null): Card[] => [
     id: "scenarios",
     tag: "01 / SCENARIO SET",
     title: "12 Faults, 4 Types",
-    teaser: "Planned Online Boutique fault-injection matrix with a known cause for every run.",
+    teaser: "OpenTelemetry Demo fault-injection matrix with a known cause for every run.",
     detail: (
       <div className="space-y-4">
         <p>
           Each scenario injects one known fault into a team-owned test deployment, so the correct answer is known before
-          the investigation starts. Three scenarios per type are planned.
+          the investigation starts. The catalogue has 12 faults across the four types.
         </p>
         <div className="overflow-hidden rounded-2xl border border-black/10">
           <table className="w-full text-left text-sm">
@@ -43,7 +43,7 @@ const makeCards = (results: EvalResults | null): Card[] => [
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-black/55">Status: planned scenario set. Results will be reported for every run, including misses.</p>
+        <p className="text-xs text-black/55">Not every catalogued fault can be run or observed on a laptop. Every scored run is reported, including misses.</p>
       </div>
     ),
   },
@@ -72,7 +72,7 @@ const makeCards = (results: EvalResults | null): Card[] => [
       <div className="space-y-4">
         <p>
           Illustrative output shape. A separate verifier (plain code, not the model) checks that each cited item exists in
-          the collected telemetry and matches the claimed service and time.
+          the collected telemetry and belongs to the claimed service.
         </p>
         <pre className={`${mono} overflow-x-auto rounded-2xl bg-[#0a0a0c] p-4 text-[12px] leading-relaxed text-[#ece8dc]`}>{`{
   "hypothesis": "checkoutservice latency from a slow downstream call",

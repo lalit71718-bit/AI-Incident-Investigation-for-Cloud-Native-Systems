@@ -1,13 +1,30 @@
 "use client";
 
 import { LogoutButton } from "./LogoutButton";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Logo } from "./Logo";
 import { EvalTable } from "./EvalTable";
+import { EvidencePanel } from "./EvidencePanel";
 import type { EvalResults } from "@/lib/results";
 import type { AuditEntry, GateState } from "@/lib/decisions";
 import type { RecoveryReport } from "@/lib/recovery";
+
+// Reads a JSON reply and turns every failure (expired session, sleeping server, HTML error page) into a readable message.
+async function getJson(url: string, init?: RequestInit) {
+  let res: Response;
+  try {
+    res = await fetch(url, init);
+  } catch {
+    throw new Error("The server could not be reached. The free API may be waking up: wait a minute and try again.");
+  }
+  if (res.status === 401) throw new Error("Your session has ended. Reload the page and sign in again.");
+  const d = await res.json().catch(() => null);
+  if (!res.ok || d === null) throw new Error(d?.error || `The server answered ${res.status}.`);
+  return d;
+}
+
+const post_ = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 type Item = { id: string; kind: string; service: string; ts: string; text: string; value?: number };
 type Ev = { id: string; service?: string; verified: boolean; reason?: string; item?: Item };
@@ -59,20 +76,20 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
   const [form, setForm] = useState({ title: "", alerts: "", telemetryText: "" });
   const [formMsg, setFormMsg] = useState("");
   const [formOpen, setFormOpen] = useState(false);
-  const [highlight, setHighlight] = useState<string | null>(null);
   const [evalRes, setEvalRes] = useState<EvalResults | null>(null);
   const [evalBusy, setEvalBusy] = useState(false);
   const [evalErr, setEvalErr] = useState("");
-  const [stats, setStats] = useState<{ runs: number; model_runs: number; failed_runs: number; retries: number; avg_tokens_sent: number; avg_items_in: number; avg_items_sent: number; max_items_in: number } | null>(null);
+  const [stats, setStats] = useState<{ runs: number; model_runs: number; failed_runs: number; retries: number; avg_tokens_sent: number; avg_items_in: number; avg_items_sent: number; max_items_in: number; redacted_items?: number } | null>(null);
 
   const loadIncidentList = useCallback(async (select?: string) => {
     try {
-      const d = await (await fetch("/api/investigate")).json();
+      const d = await getJson("/api/investigate");
       setIncidents(d.incidents);
       setGemini(d.geminiConfigured);
       setSel((cur) => select ?? (cur || d.incidents[0]?.id) ?? "");
-    } catch {
-      setError("Could not load incidents.");
+      setError("");
+    } catch (e) {
+      setError(`Could not load incidents. ${(e as Error).message}`);
     }
   }, []);
 
@@ -83,11 +100,14 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
   const refreshAudit = useCallback(async (id: string) => {
     if (!id) return;
     try {
-      const d = await (await fetch(`/api/decisions?incidentId=${encodeURIComponent(id)}`)).json();
+      const d = await getJson(`/api/decisions?incidentId=${encodeURIComponent(id)}`);
       setEntries(d.entries ?? []);
       setGate(d.state ?? "no-diagnosis");
-    } catch {
-      setDecisionErr("Could not load the decision log.");
+    } catch (e) {
+      // never keep another incident's decisions on screen
+      setEntries([]);
+      setGate("no-diagnosis");
+      setDecisionErr(`Could not load the decision log. ${(e as Error).message}`);
     }
   }, []);
 
@@ -128,13 +148,7 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
     e.preventDefault();
     setFormMsg("");
     try {
-      const res = await fetch("/api/incidents", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: form.title, alerts: form.alerts, telemetryText: form.telemetryText }),
-      });
-      const d = await res.json();
-      if (!res.ok) throw new Error(d.error || String(res.status));
+      const d = await getJson("/api/incidents", post_({ title: form.title, alerts: form.alerts, telemetryText: form.telemetryText }));
       await loadIncidentList(d.incident.id);
       setResult(null);
       setFormMsg(`Saved. ${d.parsedItems} telemetry line(s) parsed, ${d.skippedLines} skipped.${d.warning ? " " + d.warning : ""}`);
@@ -154,14 +168,17 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
     setRecovery(null);
     setCorrecting(false);
     setDecisionErr("");
-    setHighlight(null);
     try {
       const res = await fetch("/api/investigate?stream=1", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ incidentId: sel }),
       });
-      if (!res.ok || !res.body) throw new Error(String(res.status));
+      if (res.status === 401) throw new Error("your session has ended: reload the page and sign in again");
+      if (!res.ok || !res.body) {
+        const d = await res.json().catch(() => null);
+        throw new Error(d?.error || `the server answered ${res.status}`);
+      }
       const reader = res.body.getReader();
       const dec = new TextDecoder();
       let buf = "";
@@ -192,49 +209,51 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
   }
 
   const hyp = result?.hypotheses[picked];
-  const cited = useMemo(() => new Set(hyp?.evidence.filter((e) => e.verified).map((e) => e.id)), [hyp]);
   const incident = incidents.find((i) => i.id === sel);
 
   async function post(action: string, extra: Record<string, unknown> = {}) {
     setDecisionErr("");
-    const res = await fetch("/api/decisions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ incidentId: sel, action, hypothesisIndex: picked, title: hyp?.title, ...extra }),
-    });
-    const d = await res.json();
-    if (!res.ok) setDecisionErr(d.error || String(res.status));
+    let failure = "";
+    try {
+      await getJson("/api/decisions", post_({ incidentId: sel, action, hypothesisIndex: picked, title: hyp?.title, ...extra }));
+    } catch (e) {
+      failure = (e as Error).message;
+    }
     await refreshAudit(sel);
-    return res.ok;
+    if (failure) setDecisionErr(failure);
+    return !failure;
   }
   const sinceRun = entries.slice(entries.map((e) => e.action).lastIndexOf("investigation_run") + 1);
   const correction = [...sinceRun].reverse().find((e) => e.action === "correct")?.correction;
+  // What a person decided, kept apart from what the verifier checked.
+  const review = [...sinceRun].reverse().find((e) => e.action === "confirm" || e.action === "correct" || e.action === "reject");
+  const reviewLabel = (i: number) =>
+    review?.hypothesisIndex !== i ? "NOT REVIEWED BY A PERSON" : review.action === "confirm" ? "CONFIRMED BY A PERSON" : review.action === "correct" ? "CORRECTED BY A PERSON" : "REJECTED BY A PERSON";
   const locked = gate === "confirmed" || gate === "corrected" || gate === "approved" || gate === "blocked";
   const finalService = gate === "no-diagnosis" || gate === "rejected" ? hyp?.service : (correction?.service ?? hyp?.service);
 
   async function checkRecovery() {
     setRecErr("");
     setRecovery(null);
-    const res = await fetch("/api/recovery", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ incidentId: sel, service: finalService, afterText }),
-    });
-    const d = await res.json();
-    if (!res.ok) setRecErr(d.error || String(res.status));
-    else setRecovery(d.report);
+    try {
+      setRecovery((await getJson("/api/recovery", post_({ incidentId: sel, service: finalService, afterText }))).report);
+    } catch (e) {
+      setRecErr((e as Error).message);
+    }
     await refreshAudit(sel);
   }
 
-  const dryRunText =
-    finalService === "paymentservice"
-      ? "kubectl set env deploy/paymentservice PAYMENT_GATEWAY_TIMEOUT_MS=500 --dry-run=server"
-      : finalService
-        ? `kubectl rollout restart deploy/${finalService} --dry-run=server`
-        : "";
+  // A fixed template, not advice derived from the evidence. The service name can come from a correction typed by a person,
+  // so only plain service names are put into the command.
+  const dryRunText = !finalService
+    ? ""
+    : /^[a-z0-9][a-z0-9._-]*$/i.test(finalService)
+      ? `kubectl rollout restart deploy/${finalService} --dry-run=server`
+      : "No command template: the service name is not a plain deployment name.";
 
   return (
     <div className="surface-cream flex min-h-screen text-[#050505]">
+      <a href="#main" className="sr-only z-50 rounded-full bg-[#050505] px-4 py-2 text-xs font-bold text-[#ece8dc] focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to the workbench</a>
       <aside className="hidden w-60 shrink-0 flex-col border-r border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] p-5 md:flex">
         <Link href="/" aria-label="Back to landing page"><Logo /></Link>
         <nav aria-label="Workbench" className="mt-10 space-y-1.5">
@@ -249,7 +268,7 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
           ))}
         </nav>
         <div className="mt-auto space-y-2 text-xs text-[rgba(5,5,5,0.68)]">
-          <p><span className={`badge ${geminiConfigured ? "" : "badge-ink"}`}>{geminiConfigured ? "GEMINI CONNECTED" : "OFFLINE RULES"}</span></p>
+          <p><span className={`badge ${geminiConfigured ? "" : "badge-ink"}`}>{geminiConfigured ? "GEMINI KEY SET" : "OFFLINE RULES"}</span></p>
           <p>Telemetry: {incident?.source === "collected" ? "collected run" : incident?.source === "submitted" ? "user-submitted" : "synthetic fixture"}</p>
         </div>
       </aside>
@@ -268,14 +287,14 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
           </div>
         </header>
 
-        <main className="grid flex-1 content-start gap-5 p-5 md:p-8 xl:grid-cols-3">
+        <main id="main" tabIndex={-1} className="grid flex-1 content-start gap-5 p-5 md:p-8 xl:grid-cols-3">
           <section id="incidents" className="panel p-6">
             <h2 className="panel-header font-display text-xl">Incident intake</h2>
             <label className="mt-4 block text-sm font-medium">
               Incident
               <select
                 value={sel}
-                onChange={(e) => { setSel(e.target.value); setResult(null); setLiveSteps([]); setRecovery(null); setDecisionErr(""); }}
+                onChange={(e) => { setSel(e.target.value); setResult(null); setLiveSteps([]); setRecovery(null); setDecisionErr(""); setError(""); }}
                 className="mt-1.5 w-full rounded-2xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-4 py-3 text-sm outline-none focus:border-[#050505] focus:ring-2 focus:ring-[#e048c4]"
               >
                 {incidents.map((i) => <option key={i.id} value={i.id}>{i.source === "collected" ? "[collected] " : i.source === "submitted" ? "[submitted] " : "[fixture] "}{i.title}</option>)}
@@ -292,6 +311,9 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
             <button type="button" onClick={run} disabled={loading || !sel} className="btn-primary mt-5 text-sm disabled:opacity-60">
               {loading ? "Investigating…" : "Run Investigation"}
             </button>
+            {geminiConfigured && (
+              <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Running sends this incident&apos;s redacted alerts and telemetry to Google Gemini on a free tier, where inputs may be used by Google to improve its products.</p>
+            )}
             {error && <p role="alert" className="mt-3 text-sm font-semibold">{error}</p>}
             <button type="button" onClick={() => setFormOpen((o) => !o)} aria-expanded={formOpen} className="btn-secondary !px-4 !py-2 mt-4 text-xs">
               {formOpen ? "Hide alert form" : "Submit your own alert"}
@@ -360,50 +382,30 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
                       aria-pressed={picked === i}
                       className={`rounded-2xl border p-4 text-left transition disabled:opacity-50 ${picked === i ? "border-[#050505] bg-[#050505] text-[#ece8dc] active-glow" : "border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] hover:border-[#e048c4]"}`}
                     >
-                      <span className="font-mono-ui text-[10px] tracking-[0.2em] opacity-70">#{i + 1} · {h.confidence.toUpperCase()}</span>
+                      <span className="font-mono-ui text-[10px] tracking-[0.2em] opacity-70">#{i + 1} · SELF-RATED {h.confidence.toUpperCase()}</span>
                       <p className="mt-1.5 text-sm font-bold leading-snug">{h.title}</p>
                       <span className={`badge mt-2 ${picked === i ? "!bg-[#e048c4] !text-[#050505]" : ""}`}>
                         {h.status === "confirmed-by-verifier" ? "CITATIONS VERIFIED" : h.status === "hypothesis" ? "PARTLY CITED" : "UNSUPPORTED"}
                       </span>
+                      <span className="mt-2 block text-[10px] font-bold tracking-[0.12em] opacity-80">{reviewLabel(i)}</span>
                     </button>
                   ))}
                 </div>
                 {hyp && <p className="mt-4 text-sm leading-relaxed">{hyp.rationale}</p>}
+                {result.hypotheses.length > 0 && (
+                  <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">&ldquo;Citations verified&rdquo; means each cited item exists and belongs to that service, not that the diagnosis is right. Confidence is the {result.mode.startsWith("gemini") ? "model" : "rule set"}&apos;s own rating and is not calibrated.</p>
+                )}
               </div>
             )}
           </section>
 
-          <section id="evidence" className="xl:col-span-2">
-            <div className="telemetry-viewer p-5 text-[13px] leading-relaxed">
-              <p className="text-[11px] tracking-[0.2em] opacity-60">
-                TELEMETRY · {incident?.source === "collected" ? "COLLECTED RUN" : incident?.source === "submitted" ? "USER-SUBMITTED" : "SYNTHETIC FIXTURE"} · SECRETS REDACTED {result ? "" : "· run an investigation to load"}
-              </p>
-              <ul className="mt-3 space-y-1">
-                {(result?.telemetry ?? []).map((t) => (
-                  <li
-                    key={t.id}
-                    onMouseEnter={() => setHighlight(t.id)}
-                    onMouseLeave={() => setHighlight(null)}
-                    className={`rounded px-2 py-0.5 ${cited.has(t.id) ? "hl bg-[rgba(224,72,196,0.14)]" : ""} ${highlight === t.id ? "outline outline-1 outline-[#e048c4]" : ""}`}
-                  >
-                    <span className="opacity-60">{t.ts}</span> <span className="opacity-80">[{t.kind}:{t.id}]</span> {t.service} · {t.text}
-                    {t.value !== undefined && <> = {t.value}</>}
-                    {cited.has(t.id) && <span className="ml-2 text-[10px] tracking-widest">◀ CITED</span>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            {hyp && (
-              <ul className="mt-3 space-y-1.5 text-xs">
-                {hyp.evidence.map((e, i) => (
-                  <li key={i} className="panel flex items-center gap-2 px-3 py-2">
-                    <span className={`badge ${e.verified ? "" : "badge-ink"}`}>{e.verified ? "VERIFIED" : "FLAGGED"}</span>
-                    <span className="font-mono-ui">{e.id}</span>
-                    <span className="text-[rgba(5,5,5,0.68)]">{e.verified ? `${e.item?.kind} on ${e.service}` : e.reason}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+          <section id="evidence" aria-label="Evidence" className="min-w-0 xl:col-span-2">
+            <EvidencePanel
+              key={result ? `${sel}-${picked}` : sel}
+              items={result?.telemetry ?? []}
+              citations={hyp?.evidence ?? []}
+              sourceLabel={incident?.source === "collected" ? "COLLECTED RUN" : incident?.source === "submitted" ? "USER-SUBMITTED" : "SYNTHETIC FIXTURE"}
+            />
           </section>
 
           <section id="approvals" className="panel p-6">
@@ -484,7 +486,7 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
             {evalErr && <p role="alert" className="mt-2 text-sm font-semibold">{evalErr}</p>}
             {stats && (
               <p className="font-mono-ui mt-3 text-xs" data-testid="run-stats">
-                RUN STATS (all stored investigations): {stats.runs} runs · {stats.model_runs} with a model · {stats.failed_runs} model failures · {stats.retries} retries · avg {stats.avg_items_sent}/{stats.avg_items_in} items sent · ~{stats.avg_tokens_sent} tokens in
+                RUN STATS (all stored investigations): {stats.runs} runs · {stats.model_runs} with a model · {stats.failed_runs} model failures · {stats.retries} retries · avg {stats.avg_items_sent}/{stats.avg_items_in} items sent · ~{stats.avg_tokens_sent} tokens in{stats.redacted_items !== undefined && <> · {stats.redacted_items} items redacted</>}
               </p>
             )}
             <EvalTable results={evalRes} className="mt-4" />
@@ -492,7 +494,7 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
               <div className="mt-4 overflow-x-auto">
                 <table className="font-mono-ui w-full text-left text-xs">
                   <thead className="uppercase tracking-wider opacity-60">
-                    <tr><th className="p-2">Fault</th><th className="p-2">Truth</th><th className="p-2">AEGIS</th><th className="p-2">Baseline</th></tr>
+                    <tr><th scope="col" className="p-2">Fault</th><th scope="col" className="p-2">Truth</th><th scope="col" className="p-2">AEGIS</th><th scope="col" className="p-2">Baseline</th></tr>
                   </thead>
                   <tbody className="[&_tr]:border-t [&_tr]:border-[rgba(5,5,5,0.09)]">
                     {evalRes.rows.map((r) => (
@@ -511,6 +513,13 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
 
           <section className="panel p-6 xl:col-span-3">
             <h2 className="panel-header font-display text-xl">Audit log <span className="text-sm font-normal">(server-recorded)</span></h2>
+            {entries.length > 0 && (
+              <p className="mt-2 text-xs">
+                Download for this incident:{" "}
+                <a className="font-semibold underline" href={`/api/audit/export?incidentId=${encodeURIComponent(sel)}&format=csv`}>CSV</a>{" · "}
+                <a className="font-semibold underline" href={`/api/audit/export?incidentId=${encodeURIComponent(sel)}`}>JSON</a>
+              </p>
+            )}
             {entries.length === 0 ? (
               <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">Runs and decisions for the selected incident are stored on the server and listed here.</p>
             ) : (

@@ -12,7 +12,7 @@ const row2 = [
   "Top-1 / Top-3 Benchmarking",
   "Secret Redaction",
   "429 Backoff Resilience",
-  "Online Boutique Fault Harness",
+  "OpenTelemetry Demo Fault Harness",
 ];
 
 function Row({ items, speed, reverse, accent }: { items: string[]; speed: number; reverse?: boolean; accent: boolean }) {

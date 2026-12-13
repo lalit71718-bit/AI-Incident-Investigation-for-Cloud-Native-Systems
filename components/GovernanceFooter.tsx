@@ -9,7 +9,7 @@ const feedbackUrl = process.env.NEXT_PUBLIC_FEEDBACK_URL || "";
 
 const boundaries = [
   "Team-owned test clusters only. No client or employer production logs.",
-  "Read-only credentials by default; keys stay server-side.",
+  "No cluster credentials: actions are dry-run text. API keys stay server-side.",
   "Secrets are redacted before anything reaches the model.",
   "Diagnoses stay hypotheses until a human confirms them.",
   "A prototype, not autonomous operations and not production-ready.",

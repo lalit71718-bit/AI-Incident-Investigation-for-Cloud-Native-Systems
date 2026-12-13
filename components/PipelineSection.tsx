@@ -12,7 +12,7 @@ const Sentinel3D = dynamic(() => import("./Sentinel3D").then((m) => m.Sentinel3D
 const steps = [
   {
     name: "Alert Intake",
-    detail: "An alert or incident is submitted. Related alerts are grouped so the engineer sees one incident instead of a storm.",
+    detail: "An alert or incident is submitted. A group of alerts from the webhook becomes one incident, with repeats counted per service.",
     out: "incident: checkout latency (3 alerts grouped)",
   },
   {
