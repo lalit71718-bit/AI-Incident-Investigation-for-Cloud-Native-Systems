@@ -1,3 +1,4 @@
+import { WakeApi } from "@/components/WakeApi";
 import { Navbar } from "@/components/Navbar";
 import { Hero } from "@/components/Hero";
 import { Overview } from "@/components/Overview";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 export default function Home() {
   return (
     <main>
+      <WakeApi />
       <Navbar />
       <Hero />
       <Overview />

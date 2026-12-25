@@ -81,6 +81,7 @@ def test_expired_session_is_rejected(client, test_db_url):
     with psycopg.connect(test_db_url) as c:
         c.execute("update sessions set expires_at = now() - interval '1 minute'")
         c.commit()
+    auth._seen.clear()  # the row was changed behind the server's back; the cache keeps the original expiry
     assert client.get("/api/investigate").status_code == 401
 
 

@@ -38,6 +38,11 @@ export async function getSession(): Promise<Session> {
   }
 }
 
+/** True when the browser sent no session cookie, so the visitor cannot be signed in and the backend need not be asked. */
+export async function hasNoSessionCookie(): Promise<boolean> {
+  return !(await cookies()).has("aegis_session");
+}
+
 export async function backendJson<T>(path: string): Promise<T | null> {
   try {
     const res = await backendFetch(path);

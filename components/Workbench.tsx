@@ -215,15 +215,17 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
 
   async function post(action: string, extra: Record<string, unknown> = {}) {
     setDecisionErr("");
-    let failure = "";
     try {
-      await getJson("/api/decisions", post_({ incidentId: sel, action, hypothesisIndex: picked, title: hyp?.title, ...extra }));
+      // The reply carries the new log and state, so nothing has to be loaded again.
+      const d = await getJson("/api/decisions", post_({ incidentId: sel, action, hypothesisIndex: picked, title: hyp?.title, ...extra }));
+      if (!Array.isArray(d.entries) || !d.state) await refreshAudit(sel);
+      else { setEntries(d.entries); setGate(d.state); }
+      return true;
     } catch (e) {
-      failure = (e as Error).message;
+      await refreshAudit(sel);
+      setDecisionErr((e as Error).message);
+      return false;
     }
-    await refreshAudit(sel);
-    if (failure) setDecisionErr(failure);
-    return !failure;
   }
   const sinceRun = entries.slice(entries.map((e) => e.action).lastIndexOf("investigation_run") + 1);
   const correction = [...sinceRun].reverse().find((e) => e.action === "correct")?.correction;

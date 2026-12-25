@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Mode = "login" | "signup";
 
@@ -9,6 +9,20 @@ export function AuthForm() {
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const [server, setServer] = useState<"checking" | "waking" | "ready">("checking");
+
+  // Wakes a sleeping API while the visitor is still typing, and says so if it takes a while.
+  useEffect(() => {
+    let live = true;
+    const slow = setTimeout(() => live && setServer("waking"), 1500);
+    fetch("/api/auth/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (live && d && (d.user || d.authRequired === false)) window.location.replace("/dashboard"); })
+      .catch(() => {})
+      .finally(() => { clearTimeout(slow); if (live) setServer("ready"); });
+    return () => { live = false; clearTimeout(slow); };
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -73,6 +87,9 @@ export function AuthForm() {
         {mode === "signup" && <span className="mt-1 block text-xs text-[rgba(5,5,5,0.68)]">At least 10 characters.</span>}
       </label>
 
+      {server === "waking" && (
+        <p role="status" className="rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-xs">The server is waking up. This can take up to a minute; you can fill in the form now.</p>
+      )}
       <p role="alert" aria-live="polite" className="min-h-5 text-xs font-semibold text-[#9b1c7f]">{error}</p>
 
       <button type="submit" disabled={busy} className="btn-primary w-full justify-center disabled:opacity-60">
