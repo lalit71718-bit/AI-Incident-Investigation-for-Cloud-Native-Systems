@@ -13,9 +13,9 @@ ACTOR = "engineer (unauthenticated prototype)"
 
 def save_incident(conn, inc: dict, source: str, ground_truth: dict | None = None, provenance: dict | None = None) -> None:
     conn.execute(
-        """INSERT INTO incidents (id,title,time_window,alerts,note,source,ground_truth,provenance)
-           VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (id) DO NOTHING""",
-        (inc["id"], inc["title"], inc["window"], Jsonb(inc["alerts"]), inc.get("note", ""), source, Jsonb(ground_truth) if ground_truth else None, Jsonb(provenance or {})),
+        """INSERT INTO incidents (id,title,time_window,alerts,note,source,ground_truth,provenance,dependencies)
+           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (id) DO NOTHING""",
+        (inc["id"], inc["title"], inc["window"], Jsonb(inc["alerts"]), inc.get("note", ""), source, Jsonb(ground_truth) if ground_truth else None, Jsonb(provenance or {}), Jsonb(inc.get("dependencies") or [])),
     )
     for n, t in enumerate(inc["telemetry"]):
         conn.execute(
@@ -31,6 +31,8 @@ def seed_fixtures(conn) -> int:
         if not before:
             save_incident(conn, inc, "fixture", provenance={"origin": "synthetic fixture modelled on the Online Boutique checkout path; not real cluster output"})
             n += 1
+        else:  # a database seeded before service calls were recorded
+            conn.execute("UPDATE incidents SET dependencies=%s WHERE id=%s AND source='fixture'", (Jsonb(inc.get("dependencies") or []), inc["id"]))
     return n
 
 
@@ -68,7 +70,7 @@ def get_incident(conn, incident_id: str) -> dict | None:
     for t in tel:
         if t["value"] is None:
             del t["value"]
-    return {"id": r["id"], "title": r["title"], "window": r["time_window"], "alerts": r["alerts"], "note": r["note"], "source": r["source"], "groundTruth": r["ground_truth"], "telemetry": tel}
+    return {"id": r["id"], "title": r["title"], "window": r["time_window"], "alerts": r["alerts"], "note": r["note"], "source": r["source"], "groundTruth": r["ground_truth"], "dependencies": r["dependencies"], "telemetry": tel}
 
 
 def save_investigation(conn, incident_id: str, inv: dict) -> str:

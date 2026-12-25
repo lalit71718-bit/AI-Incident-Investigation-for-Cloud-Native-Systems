@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { catalog, assertLocalTarget } from "./lib.mjs";
 import { assess } from "./check-run.mjs";
-import { buildIncident } from "./collect.mjs";
+import { buildDependencies, buildIncident, callTarget, MAX_ITEMS, pickLogs } from "./collect.mjs";
 
 assert.equal(catalog.length, 12, "12 faults");
 assert.equal(new Set(catalog.map((f) => f.type)).size, 4, "4 fault types");
@@ -49,6 +49,52 @@ assert.match(assess(mk([{ kind: "metric", service: "payment", text: "p95_latency
   assert.equal(ad.baseline, 150); assert.match(ad.text, /normal: 150/);
   const cart = incC.telemetry.find((t) => t.service === "cart");
   assert.equal(cart.baseline, undefined); assert.equal(cart.text, "p95_latency_ms"); // no control value: left untouched
+}
+
+// Size limit: the change event and application errors survive a flood of export noise.
+{
+  const at = new Date("2026-12-12T10:07:00Z");
+  const svcs = Array.from({ length: 20 }, (_, i) => `svc${String.fromCharCode(97 + i)}`);
+  const words = ["alpha", "beta", "gamma", "delta", "eps", "zeta", "eta", "theta"];
+  const flood = buildIncident({
+    fault: catalog[3], start: at, end: at,
+    p95: svcs.map((service) => ({ service, value: 10 })), errRate: svcs.map((service) => ({ service, value: 0 })),
+    spans: svcs.flatMap((service) => words.map((op) => ({ service, op, ms: 5, at, error: false }))),
+    logs: [...svcs.flatMap((service) => words.map((w) => ({ service, text: `${w} traces export: exporter export timeout` }))), { service: "payment", text: "ERROR card declined" }],
+    flagChangeAt: at,
+  });
+  assert.equal(flood.telemetry.length, MAX_ITEMS);
+  assert.ok(flood.telemetry.some((t) => t.kind === "event"), "change event survives the limit");
+  assert.ok(flood.telemetry.some((t) => t.text === "ERROR card declined"), "application error beats export noise");
+}
+
+// One failed span per operation, with its message; a message that names the injected flag is withheld.
+{
+  const at = new Date("2026-12-12T10:07:00Z");
+  const sp = (op, message) => ({ service: "checkout", op, ms: 9, at, error: true, message });
+  const inc2 = buildIncident({ fault: catalog[3], start: at, end: at, p95: [], errRate: [], logs: [{ service: "x", text: "Error: Fail Feature Flag Enabled" }], flagChangeAt: null,
+    spans: [sp("PlaceOrder", "could not charge the card"), sp("PlaceOrder", "again"), sp("Charge", "paymentFailure is on"), sp("List", "Error: Fail Feature Flag Enabled")] });
+  const texts = inc2.telemetry.map((t) => t.text);
+  assert.deepEqual(texts.slice(0, 3), ["PlaceOrder [error] could not charge the card", "Charge [error]", "List [error]"]);
+  assert.ok(!/feature flag|paymentFailure/i.test(texts.join()), "injected fault is never named");
+}
+
+// Service calls: parent links, plus a failed call that never reached the other side.
+{
+  const S = (spanId, parentId, service, extra = {}) => ({ spanId, parentId, service, ms: 10, error: false, client: false, target: null, ...extra });
+  const deps = buildDependencies([
+    S("a", undefined, "frontend", { client: true }), S("b", "a", "checkout"),
+    S("c", "b", "checkout", { client: true, error: true, ms: 3000, target: "payment" }),
+    S("d", "b", "checkout", { client: true, target: "cart" }), S("e", "d", "cart"), S("e", "d", "cart"),
+  ]);
+  assert.deepEqual(deps, [
+    { from: "checkout", to: "payment", calls: 1, errors: 1, maxMs: 3000 },
+    { from: "frontend", to: "checkout", calls: 1, errors: 0, maxMs: 10 },
+    { from: "checkout", to: "cart", calls: 1, errors: 0, maxMs: 10 },
+  ]);
+  assert.equal(callTarget({ "rpc.service": "oteldemo.ProductCatalogService" }), "product-catalog");
+  assert.equal(callTarget({}), null);
+  assert.equal(pickLogs([{ service: "a", text: "error 1" }, { service: "a", text: "error 2" }], 9).length, 1);
 }
 
 console.log("selftest ok");

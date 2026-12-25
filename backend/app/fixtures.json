@@ -123,6 +123,13 @@
     "ts": "09:58:40",
     "text": "Deployment config changed: PAYMENT_GATEWAY_TIMEOUT_MS 500 -> 3000"
    }
+  ],
+  "dependencies": [
+   {"from": "frontend", "to": "checkoutservice", "calls": 42, "errors": 9, "maxMs": 3120},
+   {"from": "frontend", "to": "cartservice", "calls": 118, "errors": 0, "maxMs": 44},
+   {"from": "checkoutservice", "to": "paymentservice", "calls": 42, "errors": 9, "maxMs": 2912},
+   {"from": "checkoutservice", "to": "cartservice", "calls": 42, "errors": 0, "maxMs": 41},
+   {"from": "checkoutservice", "to": "emailservice", "calls": 33, "errors": 0, "maxMs": 120}
   ]
  },
  {
@@ -203,6 +210,11 @@
     "ts": "14:19:55",
     "text": "Deployment resource limit changed: memory 512Mi -> 128Mi"
    }
+  ],
+  "dependencies": [
+   {"from": "frontend", "to": "cartservice", "calls": 96, "errors": 31, "maxMs": 1800},
+   {"from": "frontend", "to": "checkoutservice", "calls": 12, "errors": 0, "maxMs": 210},
+   {"from": "checkoutservice", "to": "cartservice", "calls": 12, "errors": 3, "maxMs": 190}
   ]
  }
 ]

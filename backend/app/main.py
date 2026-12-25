@@ -17,6 +17,7 @@ from . import auth, auth_routes, config, db, guard, platform_status, repo, webho
 from .core import (
     LIMITS, check_transition, compare_recovery, gate_state, parse_telemetry_text, redact, redact_items, validate_intake,
 )
+from .depmap import build_map
 from .investigate import investigate
 from . import evaluate as ev
 
@@ -86,7 +87,8 @@ def err(status: int, message: str, **extra):
 
 def public_result(result: dict, incident: dict, investigation_id: str) -> dict:
     # Only redacted telemetry ever leaves the server; ground truth never does.
-    return {**result, "investigationId": investigation_id, "source": incident["source"], "telemetry": redact_items(incident["telemetry"])}
+    telemetry = redact_items(incident["telemetry"])
+    return {**result, "investigationId": investigation_id, "source": incident["source"], "telemetry": telemetry, "serviceMap": build_map(telemetry, incident.get("dependencies"))}
 
 
 def _run_and_store(incident: dict, on_step=None, actor: str | None = None) -> dict:

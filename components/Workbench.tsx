@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Logo } from "./Logo";
 import { EvalTable } from "./EvalTable";
 import { EvidencePanel } from "./EvidencePanel";
+import { ServiceMap, type ServiceMapData } from "./ServiceMap";
 import type { EvalResults } from "@/lib/results";
 import type { AuditEntry, GateState } from "@/lib/decisions";
 import type { RecoveryReport } from "@/lib/recovery";
@@ -50,11 +51,12 @@ type Result = {
   steps: { name: string; detail: string }[];
   latencyMs: number;
   telemetry: Item[];
+  serviceMap?: ServiceMapData;
 };
 type IncidentMeta = { id: string; title: string; window: string; alerts: string[]; source: "fixture" | "collected" | "submitted" };
 type Step = { name: string; detail: string };
 
-const nav = ["Incidents", "Investigation", "Evidence", "Approvals", "Evaluation"];
+const nav = ["Incidents", "Investigation", "Service map", "Evidence", "Approvals", "Evaluation"];
 
 export function Workbench({ user = null }: { user?: { email: string; name: string } | null }) {
   const [incidents, setIncidents] = useState<IncidentMeta[]>([]);
@@ -260,7 +262,7 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
           {nav.map((n) => (
             <a
               key={n}
-              href={`#${n.toLowerCase()}`}
+              href={`#${n.toLowerCase().replace(" ", "-")}`}
               className="block rounded-xl px-4 py-2.5 text-sm font-semibold text-[rgba(5,5,5,0.68)] transition hover:bg-[rgba(224,72,196,0.14)]"
             >
               {n}
@@ -397,6 +399,10 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
                 )}
               </div>
             )}
+          </section>
+
+          <section id="service-map" aria-label="Service map" className="panel min-w-0 p-6 xl:col-span-3">
+            <ServiceMap key={result ? `${sel}-${result.latencyMs}` : sel} map={result?.serviceMap} diagnosed={hyp?.service} items={result?.telemetry ?? []} hasResult={!!result} />
           </section>
 
           <section id="evidence" aria-label="Evidence" className="min-w-0 xl:col-span-2">
