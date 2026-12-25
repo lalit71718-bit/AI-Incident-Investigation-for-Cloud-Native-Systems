@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-from .depmap import blamed as blamed_by, norm, normal_value, own_signs, trouble, usual_latency
+from .depmap import blamed as blamed_by, names_other, norm, normal_value, own_signs, trouble, usual_latency
 
 MAX_EVIDENCE = 5
 
@@ -21,6 +21,17 @@ def _names(services) -> str:
     return ", ".join(s[:6]) + (f" and {len(s) - 6} more" if len(s) > 6 else "")
 
 
+def _about_others(bad: list[dict], items: list[dict]) -> str:
+    """Says which bad log lines are complaints about a call to another service, so that the caller is not taken for the cause."""
+    known = {norm(i["service"]): i["service"] for i in items}
+    about: dict[tuple, int] = {}
+    for i in bad:
+        if to := names_other(i, known):
+            about[i["service"], to] = about.get((i["service"], to), 0) + 1
+    top = sorted(about.items(), key=lambda a: -a[1])[:3]
+    return "".join(f" {n} of them on {at} {'is' if n == 1 else 'are'} about failed calls to {to}, which points to {to} rather than {at}." for (at, to), n in top)
+
+
 def _signals(sid: str, title: str, kind: str, items: list[dict], what: str) -> dict:
     usual = usual_latency(items)
     mine = [i for i in items if i["kind"] == kind]
@@ -32,7 +43,7 @@ def _signals(sid: str, title: str, kind: str, items: list[dict], what: str) -> d
     # one item per service first, so that a noisy service cannot hide the others
     first = {i["service"]: i for i in reversed(bad)}
     order = [i for i in bad if first[i["service"]] is i] + [i for i in bad if first[i["service"]] is not i]
-    return _step(sid, title, "found", f"{len(bad)} of {len(mine)} {what} look wrong, on {_names(i['service'] for i in bad)}.", [i["id"] for i in order])
+    return _step(sid, title, "found", f"{len(bad)} of {len(mine)} {what} look wrong, on {_names(i['service'] for i in bad)}." + _about_others(bad, items), [i["id"] for i in order])
 
 
 def run_checks(alerts: list[str], items: list[dict], service_map: dict) -> list[dict]:
