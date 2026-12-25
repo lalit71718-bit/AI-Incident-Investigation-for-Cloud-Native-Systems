@@ -1,9 +1,12 @@
 "use client";
 
 import { LogoutButton } from "./LogoutButton";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Logo } from "./Logo";
+import { OrgSwitcher } from "./OrgSwitcher";
+import { makeApi } from "@/lib/api";
+import type { Org, OrgRef } from "@/lib/session";
 import { EvalTable } from "./EvalTable";
 import { EvidencePanel } from "./EvidencePanel";
 import { CHECK_LABEL, SopPanel, type Check, type SopStep } from "./SopPanel";
@@ -11,22 +14,6 @@ import { ServiceMap, type ServiceMapData } from "./ServiceMap";
 import type { EvalResults } from "@/lib/results";
 import type { AuditEntry, GateState } from "@/lib/decisions";
 import type { RecoveryReport } from "@/lib/recovery";
-
-// Reads a JSON reply and turns every failure (expired session, sleeping server, HTML error page) into a readable message.
-async function getJson(url: string, init?: RequestInit) {
-  let res: Response;
-  try {
-    res = await fetch(url, init);
-  } catch {
-    throw new Error("The server could not be reached. The free API may be waking up: wait a minute and try again.");
-  }
-  if (res.status === 401) throw new Error("Your session has ended. Reload the page and sign in again.");
-  const d = await res.json().catch(() => null);
-  if (!res.ok || d === null) throw new Error(d?.error || `The server answered ${res.status}.`);
-  return d;
-}
-
-const post_ = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 type Item = { id: string; kind: string; service: string; ts: string; text: string; value?: number };
 type Ev = { id: string; service?: string; verified: boolean; reason?: string; item?: Item };
@@ -62,7 +49,10 @@ type Step = { name: string; detail: string };
 
 const nav = ["Incidents", "Investigation", "Service map", "Evidence", "Approvals", "Evaluation"];
 
-export function Workbench({ user = null }: { user?: { email: string; name: string } | null }) {
+export function Workbench({ user = null, org = null, orgs = [] }: { user?: { email: string; name: string } | null; org?: Org | null; orgs?: OrgRef[] }) {
+  const api = useMemo(() => makeApi(org?.id), [org?.id]);
+  // Only hides what the server would refuse anyway. Without login there are no roles.
+  const can = (permission: string) => !org || org.permissions.includes(permission);
   const [incidents, setIncidents] = useState<IncidentMeta[]>([]);
   const [geminiConfigured, setGemini] = useState(false);
   const [sel, setSel] = useState<string>("");
@@ -89,7 +79,7 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
 
   const loadIncidentList = useCallback(async (select?: string) => {
     try {
-      const d = await getJson("/api/investigate");
+      const d = await api.get("/api/investigate");
       setIncidents(d.incidents);
       setGemini(d.geminiConfigured);
       setSel((cur) => select ?? (cur || d.incidents[0]?.id) ?? "");
@@ -97,7 +87,7 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
     } catch (e) {
       setError(`Could not load incidents. ${(e as Error).message}`);
     }
-  }, []);
+  }, [api]);
 
   useEffect(() => {
     loadIncidentList();
@@ -106,7 +96,7 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
   const refreshAudit = useCallback(async (id: string) => {
     if (!id) return;
     try {
-      const d = await getJson(`/api/decisions?incidentId=${encodeURIComponent(id)}`);
+      const d = await api.get(`/api/decisions?incidentId=${encodeURIComponent(id)}`);
       setEntries(d.entries ?? []);
       setGate(d.state ?? "no-diagnosis");
     } catch (e) {
@@ -115,34 +105,29 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
       setGate("no-diagnosis");
       setDecisionErr(`Could not load the decision log. ${(e as Error).message}`);
     }
-  }, []);
+  }, [api]);
 
   useEffect(() => {
     refreshAudit(sel);
   }, [sel, refreshAudit]);
 
   useEffect(() => {
-    fetch("/api/stats")
-      .then((r) => (r.ok ? r.json() : null))
+    api.get("/api/stats")
       .then((d) => setStats(d && typeof d.runs === "number" ? d : null))
       .catch(() => {});
-  }, [result]);
+  }, [result, api]);
 
   useEffect(() => {
-    fetch("/api/evaluate")
-      .then((r) => r.json())
+    api.get("/api/evaluate")
       .then((d) => setEvalRes(d.results))
       .catch(() => {});
-  }, []);
+  }, [api]);
 
   async function runEval(fixtures = false) {
     setEvalBusy(true);
     setEvalErr("");
     try {
-      const res = await fetch(`/api/evaluate${fixtures ? "?fixtures=1" : ""}`, { method: "POST" });
-      const d = await res.json();
-      if (!res.ok) throw new Error(d.error || String(res.status));
-      setEvalRes(d.results);
+      setEvalRes((await api.send("POST", `/api/evaluate${fixtures ? "?fixtures=1" : ""}`)).results);
     } catch (e) {
       setEvalErr((e as Error).message);
     } finally {
@@ -154,7 +139,7 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
     e.preventDefault();
     setFormMsg("");
     try {
-      const d = await getJson("/api/incidents", post_({ title: form.title, alerts: form.alerts, telemetryText: form.telemetryText }));
+      const d = await api.send("POST", "/api/incidents", { title: form.title, alerts: form.alerts, telemetryText: form.telemetryText });
       await loadIncidentList(d.incident.id);
       setResult(null);
       setFormMsg(`Saved. ${d.parsedItems} telemetry line(s) parsed, ${d.skippedLines} skipped.${d.warning ? " " + d.warning : ""}`);
@@ -177,7 +162,7 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
     try {
       const res = await fetch("/api/investigate?stream=1", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { ...api.headers, "Content-Type": "application/json" },
         body: JSON.stringify({ incidentId: sel }),
       });
       if (res.status === 401) throw new Error("your session has ended: reload the page and sign in again");
@@ -221,7 +206,7 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
     setDecisionErr("");
     try {
       // The reply carries the new log and state, so nothing has to be loaded again.
-      const d = await getJson("/api/decisions", post_({ incidentId: sel, action, hypothesisIndex: picked, title: hyp?.title, ...extra }));
+      const d = await api.send("POST", "/api/decisions", { incidentId: sel, action, hypothesisIndex: picked, title: hyp?.title, ...extra });
       if (!Array.isArray(d.entries) || !d.state) await refreshAudit(sel);
       else { setEntries(d.entries); setGate(d.state); }
       return true;
@@ -244,7 +229,7 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
     setRecErr("");
     setRecovery(null);
     try {
-      setRecovery((await getJson("/api/recovery", post_({ incidentId: sel, service: finalService, afterText }))).report);
+      setRecovery((await api.send("POST", "/api/recovery", { incidentId: sel, service: finalService, afterText })).report);
     } catch (e) {
       setRecErr((e as Error).message);
     }
@@ -282,15 +267,16 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-4 border-b border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] px-5 py-3.5 md:px-8">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] px-5 py-3.5 md:px-8">
           <div className="flex flex-wrap items-center gap-3">
             <span className="badge badge-ink">WORKBENCH</span>
             <span className="badge">{incident?.source === "collected" ? "COLLECTED FROM OTEL DEMO" : incident?.source === "submitted" ? "USER-SUBMITTED" : "FIXTURE TELEMETRY"}</span>
             {loading && <span className="badge active-glow">INVESTIGATION RUNNING…</span>}
           </div>
-          <div className="flex items-center gap-3">
-            {user && <span className="hidden text-xs text-[rgba(5,5,5,0.68)] sm:inline" title={user.email}>Signed in as <strong>{user.name}</strong></span>}
+          <div className="flex flex-wrap items-center gap-3">
+            {user && <span className="hidden text-xs text-[rgba(5,5,5,0.68)] lg:inline" title={user.email}>Signed in as <strong>{user.name}</strong></span>}
             <Link href="/dashboard" className="btn-secondary !px-4 !py-2 text-xs">← Dashboard</Link>
+            <OrgSwitcher org={org} orgs={orgs} />
             {user && <LogoutButton />}
           </div>
         </header>
@@ -305,7 +291,7 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
                 onChange={(e) => { setSel(e.target.value); setResult(null); setLiveSteps([]); setRecovery(null); setDecisionErr(""); setError(""); }}
                 className="mt-1.5 w-full rounded-2xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-4 py-3 text-sm outline-none focus:border-[#050505] focus:ring-2 focus:ring-[#e048c4]"
               >
-                {incidents.map((i) => <option key={i.id} value={i.id}>{i.source === "collected" ? "[collected] " : i.source === "submitted" ? "[submitted] " : "[fixture] "}{i.title}</option>)}
+                {incidents.map((i) => <option key={i.id} value={i.id}>{i.source === "collected" ? "[collected] " : i.source === "submitted" ? "[submitted] " : org ? "[sample] " : "[fixture] "}{i.title}</option>)}
               </select>
             </label>
             {incident && (
@@ -316,16 +302,17 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
                 </ul>
               </>
             )}
-            <button type="button" onClick={run} disabled={loading || !sel} className="btn-primary mt-5 text-sm disabled:opacity-60">
+            <button type="button" onClick={run} disabled={loading || !sel || !can("investigate")} className="btn-primary mt-5 text-sm disabled:opacity-60">
               {loading ? "Investigating…" : "Run Investigation"}
             </button>
             {geminiConfigured && (
               <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Running sends this incident&apos;s redacted alerts and telemetry to Google Gemini on a free tier, where inputs may be used by Google to improve its products.</p>
             )}
             {error && <p role="alert" className="mt-3 text-sm font-semibold">{error}</p>}
-            <button type="button" onClick={() => setFormOpen((o) => !o)} aria-expanded={formOpen} className="btn-secondary !px-4 !py-2 mt-4 text-xs">
+            {!can("investigate") && <p className="mt-4 text-sm">Your role ({org?.roleLabel}) can read incidents and their history, but not start an investigation.</p>}
+            {can("incidents:submit") && <button type="button" onClick={() => setFormOpen((o) => !o)} aria-expanded={formOpen} className="btn-secondary !px-4 !py-2 mt-4 text-xs">
               {formOpen ? "Hide alert form" : "Submit your own alert"}
-            </button>
+            </button>}
             {formOpen && (
               <form onSubmit={submitAlert} className="mt-3 space-y-3 text-sm">
                 <label className="block font-medium">Title
@@ -434,7 +421,8 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
                   Diagnosis: <b>{correction && (gate === "corrected" || gate === "approved" || gate === "blocked") ? `${correction.service}: ${correction.cause}` : hyp.title}</b>
                   <span className="badge ml-2">{gate.toUpperCase().replace("-", " ")}</span>
                 </p>
-                {(gate === "no-diagnosis" || gate === "rejected") && (
+                {!can("remediation:approve") && <p className="rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm">Your role ({org?.roleLabel}) can read this, but not review the diagnosis or approve a fix.</p>}
+                {can("diagnosis:review") && (gate === "no-diagnosis" || gate === "rejected") && (
                   <div className="flex flex-wrap gap-2">
                     <button type="button" onClick={() => post("confirm")} className="btn-primary !px-5 !py-2.5 text-sm">Confirm Diagnosis</button>
                     <button type="button" onClick={() => setCorrecting((c) => !c)} aria-expanded={correcting} className="btn-secondary !px-5 !py-2.5 text-sm">Correct Diagnosis</button>
@@ -459,7 +447,7 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
                   <div className="rounded-2xl border border-[rgba(5,5,5,0.09)] p-3">
                     <p className="text-xs font-bold tracking-widest">DRY-RUN PREVIEW (changes nothing)</p>
                     <pre className="telemetry-viewer mt-2 overflow-x-auto whitespace-pre-wrap p-3 text-[12px]">{dryRunText}</pre>
-                    {(gate === "confirmed" || gate === "corrected") && (
+                    {can("remediation:approve") && (gate === "confirmed" || gate === "corrected") && (
                       <div className="mt-3 flex flex-wrap gap-2">
                         <button type="button" onClick={() => post("approve")} className="btn-primary !px-5 !py-2.5 text-sm">Approve Dry-Run</button>
                         <button type="button" onClick={() => post("block")} className="btn-ink !px-5 !py-2.5 text-sm">Block Unsafe Action</button>
@@ -469,7 +457,7 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
                     {gate === "blocked" && <p className="mt-3 text-sm font-semibold">Blocked and recorded. No action taken.</p>}
                   </div>
                 )}
-                {gate === "approved" && (
+                {can("remediation:approve") && gate === "approved" && (
                   <div className="rounded-2xl border border-[rgba(5,5,5,0.09)] p-3 text-sm">
                     <p className="text-xs font-bold tracking-widest">RECOVERY CHECK</p>
                     <p className="mt-1 text-xs text-[rgba(5,5,5,0.68)]">After you apply the change yourself, paste telemetry from a later window for <b>{finalService}</b>. AEGIS compares error logs and latency with the earlier window.</p>
@@ -503,7 +491,7 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
             {evalErr && <p role="alert" className="mt-2 text-sm font-semibold">{evalErr}</p>}
             {stats && (
               <p className="font-mono-ui mt-3 text-xs" data-testid="run-stats">
-                RUN STATS (all stored investigations): {stats.runs} runs · {stats.model_runs} with a model · {stats.failed_runs} model failures · {stats.retries} retries · avg {stats.avg_items_sent}/{stats.avg_items_in} items sent · ~{stats.avg_tokens_sent} tokens in{stats.redacted_items !== undefined && <> · {stats.redacted_items} items redacted</>}
+                RUN STATS ({org ? "your company" : "all stored investigations"}): {stats.runs} runs · {stats.model_runs} with a model · {stats.failed_runs} model failures · {stats.retries} retries · avg {stats.avg_items_sent}/{stats.avg_items_in} items sent · ~{stats.avg_tokens_sent} tokens in{stats.redacted_items !== undefined && <> · {stats.redacted_items} items redacted</>}
               </p>
             )}
             <EvalTable results={evalRes} className="mt-4" />
@@ -533,8 +521,8 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
             {entries.length > 0 && (
               <p className="mt-2 text-xs">
                 Download for this incident:{" "}
-                <a className="font-semibold underline" href={`/api/audit/export?incidentId=${encodeURIComponent(sel)}&format=csv`}>CSV</a>{" · "}
-                <a className="font-semibold underline" href={`/api/audit/export?incidentId=${encodeURIComponent(sel)}`}>JSON</a>
+                <a className="font-semibold underline" href={`/api/audit/export?incidentId=${encodeURIComponent(sel)}&format=csv${org ? `&org=${org.id}` : ""}`}>CSV</a>{" · "}
+                <a className="font-semibold underline" href={`/api/audit/export?incidentId=${encodeURIComponent(sel)}${org ? `&org=${org.id}` : ""}`}>JSON</a>
               </p>
             )}
             {/* The approval panel shows this error only once there is a result, so show it here before then. */}
@@ -543,7 +531,7 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
               <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">Runs and decisions for the selected incident are stored on the server and listed here.</p>
             ) : (
               <ul className="font-mono-ui mt-3 space-y-1 text-xs">
-                {[...entries].reverse().map((a) => <li key={a.id}><span className="opacity-60">{new Date(a.at).toLocaleTimeString()}</span> [{a.action}] {a.detail}</li>)}
+                {[...entries].reverse().map((a) => <li key={a.id}><span className="opacity-60">{new Date(a.at).toLocaleTimeString()}</span> [{a.action}] {a.detail} <span className="opacity-60">by {a.actor}</span></li>)}
               </ul>
             )}
           </section>

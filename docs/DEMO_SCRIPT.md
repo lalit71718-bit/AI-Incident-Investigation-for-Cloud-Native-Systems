@@ -57,3 +57,39 @@ One section per feature: how to check it, what to say, and what not to claim. A 
 **Do not claim**
 - That accuracy improved. The 3-of-10 result is from before this feature; the real faults must be collected and scored again.
 - That "fits as a cause" means proven.
+
+## Feature 3: private company workspaces (Phase 1 of the multi-company platform)
+
+**What it does.** Every company has its own workspace: people, incidents, investigations, decisions and audit history. People have one of six roles. The server checks the company and the role on every request; hiding a button is never the protection.
+
+| Role | Read | Submit and investigate | Review a diagnosis, approve a fix | Invite and manage people |
+|---|---|---|---|---|
+| Organization Owner | yes | yes | yes | yes, including owners |
+| Organization Admin | yes | yes | yes | yes, except owners |
+| Engineering Manager, SRE / DevOps Engineer | yes | yes | yes | no |
+| Developer | yes | yes | no | no |
+| Auditor / Viewer | yes, with downloads | no | no | no |
+
+**Check it** (use two browsers, or one normal and one private window)
+1. Window 1: create an account and the company *Acme Foods*. Window 2: another account and *Bolt Rides*.
+2. Window 1, **Workbench**: submit an alert and investigate it. Window 2: the alert is not in the list.
+3. Window 1, **Company**: invite a third address as Developer, copy the link and open it in a new private window. Sign up with that address and accept.
+4. As the developer, investigate the alert. There is no confirm or approve button.
+
+**Show it to the judges (about 60 seconds).** Have both windows ready.
+
+| Do | Say |
+|---|---|
+| Show the alert in Acme, then the Bolt window without it | "Two companies, one platform. Bolt cannot see that this incident exists." |
+| Show the developer's screen without approve buttons | "A developer can investigate, but only an SRE or a manager can approve a fix." |
+| Point at the audit log | "Every decision has a name on it, and entries can only be added, not edited." |
+
+**Likely questions**
+- *How do you know it is isolated?* Automated tests try to read and change Company A's data as Company B. Another test fails if anyone adds an endpoint without the company check. We removed the protection on purpose in six places, and the tests caught every one.
+- *What if a page has a bug?* The server decides, not the page. The database also refuses a record that belongs to one company but points at another company's incident.
+
+**Do not claim**
+- That AEGIS sends invitation emails. It makes a private link, and you send it.
+- That email addresses are verified, or that there is password reset or multi-factor sign-in. There is not, yet.
+- That it had an outside security audit. It has our own automated tests.
+- Use made-up company names, not real customers.

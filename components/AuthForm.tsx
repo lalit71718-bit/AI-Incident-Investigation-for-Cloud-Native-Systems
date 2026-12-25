@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 
 type Mode = "login" | "signup";
 
+// Only one known page, so that a crafted link cannot send people to another site after signing in.
+const after = () => (new URLSearchParams(window.location.search).get("next") === "/invite" ? "/invite" : "/dashboard");
+
 export function AuthForm() {
   const [mode, setMode] = useState<Mode>("login");
   const [form, setForm] = useState({ name: "", email: "", password: "" });
@@ -18,7 +21,7 @@ export function AuthForm() {
     const slow = setTimeout(() => live && setServer("waking"), 1500);
     fetch("/api/auth/me")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (live && d && (d.user || d.authRequired === false)) window.location.replace("/dashboard"); })
+      .then((d) => { if (live && d && (d.user || d.authRequired === false)) window.location.replace(after()); })
       .catch(() => {})
       .finally(() => { clearTimeout(slow); if (live) setServer("ready"); });
     return () => { live = false; clearTimeout(slow); };
@@ -40,7 +43,7 @@ export function AuthForm() {
         setBusy(false);
         return;
       }
-      window.location.assign("/dashboard"); // full navigation so the server reads the new session cookie
+      window.location.assign(after()); // full navigation so the server reads the new session cookie
     } catch {
       setError("The server could not be reached. The free API may be waking up: wait a minute and try again.");
       setBusy(false);

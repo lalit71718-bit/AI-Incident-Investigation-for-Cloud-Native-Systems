@@ -29,7 +29,7 @@ EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,189}\.[^@\s]{2,24}$")
 MIN_PASSWORD, MAX_PASSWORD = 10, 128
 
 # Reachable without a session even when login is required.
-OPEN_PATHS = {"/api/health", "/api/auth/signup", "/api/auth/login", "/api/auth/logout", "/api/auth/me"}
+OPEN_PATHS = {"/api/health", "/api/auth/signup", "/api/auth/login", "/api/auth/logout", "/api/auth/me", "/api/invitations/preview"}
 
 
 def required() -> bool:
@@ -117,14 +117,18 @@ def user_for_token(conn, token: str | None) -> dict | None:
     if not token:
         return None
     return conn.execute(
-        """SELECT u.id,u.email,u.display_name,s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id
+        """SELECT u.id,u.email,u.display_name,s.expires_at,
+                  (SELECT coalesce(json_agg(json_build_object('id',o.id,'name',o.name,'role',m.role) ORDER BY m.created_at, o.id), '[]'::json)
+                   FROM memberships m JOIN organizations o ON o.id = m.org_id WHERE m.user_id = u.id) AS orgs
+           FROM sessions s JOIN users u ON u.id = s.user_id
            WHERE s.token_hash=%s AND s.expires_at > now()""",
         (_digest(token),),
     ).fetchone()
 
 
 # Signed-in users seen in the last minute, so that a page that makes several calls asks the database once.
-# Signing out removes the entry at once. A session deleted directly in the database can stay valid here for up to CACHE_S.
+# Signing out, a role change or a removal clears the entry at once in this process. With several API processes, another one can
+# show pages from its own copy for up to CACHE_S. Requests that change something never use this cache (see session_gate).
 CACHE_S = 60
 _CACHE_MAX = 1000
 _seen: dict[str, tuple[float, dict]] = {}
@@ -141,6 +145,15 @@ def remember_user(token: str, user: dict | None) -> dict | None:
             _seen.clear()
         _seen[_digest(token)] = (min(time.time() + CACHE_S, user["expires_at"].timestamp()), user)
     return user
+
+
+def forget_user(user_id) -> None:
+    for k in [k for k, (_, u) in list(_seen.items()) if str(u["id"]) == str(user_id)]:
+        _seen.pop(k, None)
+
+
+def forget_everyone() -> None:
+    _seen.clear()
 
 
 def delete_session(conn, token: str | None) -> None:

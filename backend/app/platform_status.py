@@ -87,14 +87,14 @@ def accuracy_confidence(rows: list[dict]) -> dict:
             "rule": f"Fewer than {MIN_SCENARIOS} scored real faults: not established. Otherwise top-3 below 50%: low; below {_pct(TARGET_TOP3)}%: moderate; at or above: meets target."}
 
 
-def build(conn) -> dict:
-    stats = repo.run_stats(conn)
+def build(conn, org_id: str) -> dict:
+    stats = repo.run_stats(conn, org_id)
     ver = conn.execute(
         """SELECT count(*) AS total,
                   count(*) FILTER (WHERE h->>'status' = 'confirmed-by-verifier') AS verified,
                   count(*) FILTER (WHERE h->>'status' = 'unsupported') AS unsupported
            FROM investigations i, jsonb_array_elements(i.hypotheses) h
-           WHERE i.mode LIKE 'gemini%'"""
+           WHERE i.org_id=%s AND i.mode LIKE 'gemini%%'""", (org_id,)
     ).fetchone()
     rows, source = _rows_from_eval(ev.latest_eval(conn))
     acc = accuracy_confidence(rows)
@@ -110,7 +110,7 @@ def build(conn) -> dict:
         "accuracy": dict(acc, source=source, rows=[{k: r[k] for k in ("faultId", "truth", "aegis", "aegisRank")} for r in rows]),
         "verification": {"modelHypotheses": total, "fullyVerified": int(ver["verified"]), "unsupported": int(ver["unsupported"]),
                          "rate": None if not total else round(int(ver["verified"]) / total, 3),
-                         "scope": "Gemini-backed hypotheses stored in this deployment"},
+                         "scope": "Gemini-backed hypotheses of your company"},
         "runs": {"total": stats["runs"], "modelRuns": stats["model_runs"], "failedRuns": stats["failed_runs"], "retries": stats["retries"]},
         "assessments": assessments,
         "levels": LEVELS,

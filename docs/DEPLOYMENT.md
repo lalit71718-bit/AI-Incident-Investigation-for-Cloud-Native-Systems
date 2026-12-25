@@ -40,6 +40,15 @@ Limits: no password reset, email verification or multi-factor authentication; ra
 - Free-tier Gemini inputs may be used by Google to improve products. Only synthetic or demo-app data should be used in public.
 - Without `BACKEND_URL` the site still runs on the built-in Next.js handlers, but on Vercel the file store is not persistent, so use the Render backend for anything beyond a look.
 
+## Companies (migration 007)
+
+- **Back up first.** The first start after this update labels every stored record with a company. Make a Neon branch of the database before deploying.
+- Everything stored before goes into one private **Original workspace**. Its owner is the oldest account, leaving out the shared demo account if there is another. Everyone else creates a company, or is invited, at the next sign-in.
+- The older API version cannot store alerts or investigations in an upgraded database. To go back, restore the backup as well.
+- The alert webhook still has one server-wide token, so its incidents go to the Original workspace. Tokens per company come with the integrations.
+- With login switched off (local development) everyone works in the Original workspace. Never switch login off on a public server.
+- The daily Gemini limit is still shared by all companies.
+
 ## Speed
 
 - **Sleeping server.** The free Render instance sleeps after about 15 minutes without visitors. `.github/workflows/keep-awake.yml` pings it every 10 minutes, but GitHub may start scheduled jobs late, so open the site before presenting. A paid instance does not sleep; delete the workflow if you move to one. The landing page and the sign-in form also wake the server while the visitor reads.

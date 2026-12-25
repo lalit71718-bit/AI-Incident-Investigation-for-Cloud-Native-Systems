@@ -1,6 +1,10 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 
 export type SessionUser = { id: string; email: string; name: string };
+export type OrgRef = { id: string; name: string; role: string };
+/** The company that is open, and what this person may do in it. The server checks every request again. */
+export type Org = OrgRef & { roleLabel: string; permissions: string[] };
 
 /**
  * no-backend: BACKEND_URL is not set, so there is no login (built-in handlers, local development).
@@ -12,7 +16,7 @@ export type Session =
   | { mode: "no-backend" }
   | { mode: "open" }
   | { mode: "anon" }
-  | { mode: "user"; user: SessionUser }
+  | { mode: "user"; user: SessionUser; org: Org | null; orgs: OrgRef[] }
   | { mode: "error"; message: string };
 
 export const backendUrl = () => process.env.BACKEND_URL?.replace(/\/$/, "") || null;
@@ -30,12 +34,18 @@ export async function getSession(): Promise<Session> {
   try {
     const res = await backendFetch("/api/auth/me");
     if (!res.ok) return { mode: "error", message: `The backend answered ${res.status}.` };
-    const d = (await res.json()) as { authRequired: boolean; user: SessionUser | null };
-    if (d.user) return { mode: "user", user: d.user };
+    const d = (await res.json()) as { authRequired: boolean; user: SessionUser | null; org?: Org | null; orgs?: OrgRef[] };
+    if (d.user) return { mode: "user", user: d.user, org: d.org ?? null, orgs: d.orgs ?? [] };
     return d.authRequired ? { mode: "anon" } : { mode: "open" };
   } catch (e) {
     return { mode: "error", message: e instanceof Error ? e.message : "The backend could not be reached." };
   }
+}
+
+/** Sends visitors without a session to the sign-in page, and people without a company to the page that creates one. */
+export function requireCompany(s: Session): void {
+  if (s.mode === "anon") redirect("/login");
+  if (s.mode === "user" && !s.org) redirect("/welcome");
 }
 
 /** True when the browser sent no session cookie, so the visitor cannot be signed in and the backend need not be asked. */

@@ -42,9 +42,10 @@ def load_catalog() -> list[dict]:
 
 
 def scenarios(conn, include_fixtures: bool) -> list[dict]:
+    # Built-in samples only (org None): a company's incidents must never enter a shared evaluation.
     out = []
-    for meta in repo.list_incidents(conn):
-        inc = repo.get_incident(conn, meta["id"])
+    for meta in repo.list_incidents(conn, None):
+        inc = repo.get_incident(conn, None, meta["id"])
         if inc["source"] == "collected" and inc.get("groundTruth"):
             out.append({"inc": inc, "faultId": inc["groundTruth"]["faultId"], "truth": inc["groundTruth"]["rootCauseService"]})
         elif include_fixtures and inc["source"] == "fixture" and inc["id"] in FIXTURE_TRUTH:

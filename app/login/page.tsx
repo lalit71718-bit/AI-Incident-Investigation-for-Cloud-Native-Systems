@@ -7,10 +7,10 @@ import { backendUrl, getSession, hasNoSessionCookie, type Session } from "@/lib/
 export const metadata = { title: "Sign in | AEGIS" };
 export const dynamic = "force-dynamic";
 
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   // Without a session cookie the form can be shown at once; the form itself wakes the API and handles a backend without login.
   const s: Session = backendUrl() && (await hasNoSessionCookie()) ? { mode: "anon" } : await getSession();
-  if (s.mode === "user" || s.mode === "open" || s.mode === "no-backend") redirect("/dashboard");
+  if (s.mode === "user" || s.mode === "open" || s.mode === "no-backend") redirect((await searchParams).next === "/invite" ? "/invite" : "/dashboard");
 
   return (
     <main className="surface-cream flex min-h-screen items-center justify-center px-5 py-12 text-[#050505]">

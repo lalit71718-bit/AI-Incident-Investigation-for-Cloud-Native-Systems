@@ -27,7 +27,11 @@ def client(test_db_url, monkeypatch, tmp_path):
 
 
 def signup(c, email="Ana@Example.com", pw=PW, name="Ana"):
-    return c.post("/api/auth/signup", json={"email": email, "password": pw, "name": name})
+    """Creates an account and, because every page needs one, a company for it."""
+    r = c.post("/api/auth/signup", json={"email": email, "password": pw, "name": name})
+    if r.status_code == 201:
+        assert c.post("/api/orgs", json={"name": "Ana Ltd"}).status_code == 201
+    return r
 
 
 def test_signup_sets_httponly_cookie_and_me_works(client):

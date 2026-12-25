@@ -98,7 +98,7 @@ def test_import_collected_skips_submitted_and_bad_files(test_db_url, tmp_path):
     with db.connect(test_db_url) as c:
         assert repo.import_collected(c, tmp_path) == 1
         c.commit()
-        inc = repo.get_incident(c, "col-1")
+        inc = repo.get_incident(c, None, "col-1")
     assert inc["source"] == "collected" and inc["groundTruth"]["rootCauseService"] == "ad"
 
 
