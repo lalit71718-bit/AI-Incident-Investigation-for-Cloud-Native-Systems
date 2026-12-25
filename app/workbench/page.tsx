@@ -1,12 +1,11 @@
-import { redirect } from "next/navigation";
 import { Workbench } from "@/components/Workbench";
-import { getSession } from "@/lib/session";
+import { getSession, requireCompany } from "@/lib/session";
 
 export const metadata = { title: "Workbench | AEGIS" };
 export const dynamic = "force-dynamic";
 
 export default async function WorkbenchPage() {
   const s = await getSession();
-  if (s.mode === "anon") redirect("/login");
-  return <Workbench user={s.mode === "user" ? s.user : null} />;
+  requireCompany(s);
+  return s.mode === "user" ? <Workbench key={s.org?.id} user={s.user} org={s.org} orgs={s.orgs} /> : <Workbench />;
 }

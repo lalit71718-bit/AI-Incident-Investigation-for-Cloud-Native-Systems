@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Logo } from "./Logo";
 import { LogoutButton } from "./LogoutButton";
+import { OrgSwitcher } from "./OrgSwitcher";
+import type { Org, OrgRef } from "@/lib/session";
 
 export type Level = "verified" | "tested" | "partial" | "not-established";
 export type Platform = {
@@ -41,20 +43,24 @@ const SCALE = [
   { key: "meets-target", label: "Meets target" },
 ];
 
-export function AppHeader({ active, user }: { active: "dashboard" | "workbench"; user: { name: string; email: string } | null }) {
-  const link = (on: boolean) => `rounded-full px-4 py-2 text-xs font-bold transition ${on ? "bg-[#050505] text-[#ece8dc]" : "text-[rgba(5,5,5,0.68)] hover:bg-[rgba(224,72,196,0.14)]"}`;
+type Company = { org?: Org | null; orgs?: OrgRef[] };
+
+export function AppHeader({ active, user, org = null, orgs = [] }: { active: "dashboard" | "workbench" | "company"; user: { name: string; email: string } | null } & Company) {
+  const link = (on: boolean) => `rounded-full px-3 py-2 text-xs font-bold transition sm:px-4 ${on ? "bg-[#050505] text-[#ece8dc]" : "text-[rgba(5,5,5,0.68)] hover:bg-[rgba(224,72,196,0.14)]"}`;
   return (
     <header className="border-b border-[rgba(5,5,5,0.09)] bg-[#f7f5ee]">
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 py-3.5 md:px-8">
-        <div className="flex items-center gap-6">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
           <Link href="/" aria-label="AEGIS landing page"><Logo /></Link>
           <nav aria-label="Platform" className="flex gap-1">
             <Link href="/dashboard" className={link(active === "dashboard")} aria-current={active === "dashboard" ? "page" : undefined}>Dashboard</Link>
             <Link href="/workbench" className={link(active === "workbench")} aria-current={active === "workbench" ? "page" : undefined}>Workbench</Link>
+            {org && <Link href="/company" className={link(active === "company")} aria-current={active === "company" ? "page" : undefined}>Company</Link>}
           </nav>
         </div>
-        <div className="flex items-center gap-3">
-          {user && <span className="hidden text-xs text-[rgba(5,5,5,0.68)] sm:inline" title={user.email}>Signed in as <strong>{user.name}</strong></span>}
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <OrgSwitcher org={org} orgs={orgs} />
+          {user && <span className="hidden text-xs text-[rgba(5,5,5,0.68)] lg:inline" title={user.email}>Signed in as <strong>{user.name}</strong></span>}
           {user && <LogoutButton />}
         </div>
       </div>
@@ -72,11 +78,11 @@ function Tile({ label, value, sub }: { label: string; value: string; sub: string
   );
 }
 
-export function PlatformDashboard({ user, platform, notice }: { user: { name: string; email: string } | null; platform: Platform | null; notice?: string }) {
+export function PlatformDashboard({ user, platform, notice, org, orgs }: Company & { user: { name: string; email: string } | null; platform: Platform | null; notice?: string }) {
   const first = user?.name?.split(" ")[0];
   return (
     <div className="surface-cream min-h-screen text-[#050505]">
-      <AppHeader active="dashboard" user={user} />
+      <AppHeader active="dashboard" user={user} org={org} orgs={orgs} />
       <main className="mx-auto max-w-[1200px] space-y-6 px-5 py-8 md:px-8">
         <section className="flex flex-wrap items-end justify-between gap-4">
           <div>

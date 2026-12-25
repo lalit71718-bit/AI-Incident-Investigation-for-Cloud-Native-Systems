@@ -46,7 +46,7 @@ def group_alerts(alerts: list[dict]) -> list[str]:
     return lines
 
 
-def build_incident(payload) -> dict:
+def build_incident(payload, org_id: str = "") -> dict:
     """Returns {"ok": True, "incident", "received", "skipped"} or {"ok": False, "error"}."""
     if not isinstance(payload, dict) or not isinstance(payload.get("alerts"), list):
         return {"ok": False, "error": "Expected an Alertmanager webhook body with an 'alerts' array."}
@@ -57,7 +57,7 @@ def build_incident(payload) -> dict:
     starts = sorted(_one_line(a.get("startsAt")) for a in firing if a.get("startsAt"))
     first = starts[0] if starts else ""
     group_key = _one_line(payload.get("groupKey")) or "|".join(lines)
-    ident = "am-" + hashlib.sha256(f"{group_key}|{first}".encode()).hexdigest()[:12]  # resends map to the same incident
+    ident = "am-" + hashlib.sha256(f"{org_id}|{group_key}|{first}".encode()).hexdigest()[:16]  # resends map to the same incident; two companies never do
     common = payload.get("commonLabels") or {}
     name = _one_line(common.get("alertname")) or _one_line((firing[0].get("labels") or {}).get("alertname")) or "Alert group"
     services = list(dict.fromkeys(_service(a.get("labels") or {}) for a in firing))

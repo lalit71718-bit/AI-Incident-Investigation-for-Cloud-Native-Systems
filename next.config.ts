@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
     const rules = [
       ...paths.map((p) => ({ source: `/api/${p}`, destination: `${backend}/api/${p}` })),
       { source: "/api/auth/:action", destination: `${backend}/api/auth/:action` }, // signup, login, logout, me
+      ...["orgs", "invitations"].map((p) => ({ source: `/api/${p}/:path*`, destination: `${backend}/api/${p}/:path*` })),
     ];
     return { beforeFiles: rules, afterFiles: [], fallback: [] };
   },

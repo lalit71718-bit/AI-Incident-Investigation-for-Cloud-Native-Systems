@@ -92,14 +92,14 @@ def test_agent_must_follow_the_order():
 
 
 def test_saved_with_the_run_and_second_look_counts_towards_the_daily_cap(test_db_url):
-    from app import db, repo
+    from app import db, repo, tenancy
 
     fake, _ = scripted(VICTIM, CAUSE)
     db.migrate(test_db_url)
     with db.connect(test_db_url) as c:
         repo.seed_fixtures(c)
         before = repo.gemini_attempts_today(c)
-        iid = repo.save_investigation(c, FX["id"], investigate(FX, gemini=fake))
+        iid = repo.save_investigation(c, tenancy.ORIGINAL_ORG, FX["id"], investigate(FX, gemini=fake))
         assert repo.gemini_attempts_today(c) == before + 2
         assert len(c.execute("SELECT sop FROM investigations WHERE id=%s", (iid,)).fetchone()["sop"]) == 7
     db.close_pools()

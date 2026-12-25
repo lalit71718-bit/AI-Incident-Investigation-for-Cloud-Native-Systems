@@ -1,4 +1,7 @@
-"""PostgreSQL access. Every function takes an open connection from db.connect()."""
+"""PostgreSQL access. Every function takes an open connection from db.connect().
+
+Functions that read or write a company's records take its org_id as a required argument. The built-in samples (fixture, collected)
+have no company and can be read by all, but runs, decisions and audit entries about them belong to the company that made them."""
 from __future__ import annotations
 
 import json
@@ -11,15 +14,17 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures.json"
 ACTOR = "engineer (unauthenticated prototype)"
 
 
-def save_incident(conn, inc: dict, source: str, ground_truth: dict | None = None, provenance: dict | None = None) -> None:
+def save_incident(conn, inc: dict, source: str, ground_truth: dict | None = None, provenance: dict | None = None, *, org_id: str | None = None) -> None:
+    # A sample may be inserted twice when two servers start together. For a company's incident a clash must fail, never merge.
+    clash = "" if org_id else "ON CONFLICT DO NOTHING"
     conn.execute(
-        """INSERT INTO incidents (id,title,time_window,alerts,note,source,ground_truth,provenance,dependencies)
-           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (id) DO NOTHING""",
-        (inc["id"], inc["title"], inc["window"], Jsonb(inc["alerts"]), inc.get("note", ""), source, Jsonb(ground_truth) if ground_truth else None, Jsonb(provenance or {}), Jsonb(inc.get("dependencies") or [])),
+        f"""INSERT INTO incidents (id,title,time_window,alerts,note,source,ground_truth,provenance,dependencies,org_id)
+           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) {clash}""",
+        (inc["id"], inc["title"], inc["window"], Jsonb(inc["alerts"]), inc.get("note", ""), source, Jsonb(ground_truth) if ground_truth else None, Jsonb(provenance or {}), Jsonb(inc.get("dependencies") or []), org_id),
     )
     with conn.cursor() as cur:  # one batch: a round trip per line would take a minute on a distant database
         cur.executemany(
-            "INSERT INTO telemetry_items (incident_id,id,kind,service,ts,text,value,seq) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+            f"INSERT INTO telemetry_items (incident_id,id,kind,service,ts,text,value,seq) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) {clash}",
             [(inc["id"], t["id"], t["kind"], t["service"], t["ts"], t["text"], t.get("value"), n) for n, t in enumerate(inc["telemetry"])],
         )
 
@@ -57,16 +62,22 @@ def import_collected(conn, directory: Path) -> int:
     return n
 
 
-def list_incidents(conn) -> list[dict]:
-    rows = conn.execute("SELECT id,title,time_window,alerts,source FROM incidents ORDER BY source='fixture' DESC, created_at").fetchall()
+def list_incidents(conn, org_id: str | None) -> list[dict]:
+    """The company's incidents, newest first, then the samples. org_id None: samples only."""
+    rows = conn.execute(
+        """SELECT i.id,i.title,i.time_window,i.alerts,i.source
+           FROM incidents i
+           WHERE i.org_id=%s OR i.org_id IS NULL
+           ORDER BY i.org_id IS NULL, CASE WHEN i.org_id IS NOT NULL THEN i.created_at END DESC, i.source='fixture' DESC, i.created_at""", (org_id,)).fetchall()
     return [{"id": r["id"], "title": r["title"], "window": r["time_window"], "alerts": r["alerts"], "source": r["source"]} for r in rows]
 
 
-def get_incident(conn, incident_id: str) -> dict | None:
+def get_incident(conn, org_id: str | None, incident_id: str) -> dict | None:
+    """None both for an unknown incident and for one of another company, so that nobody learns that it exists."""
     r = conn.execute(
         """SELECT i.*, (SELECT coalesce(json_agg(json_build_object('id',t.id,'kind',t.kind,'service',t.service,'ts',t.ts,'text',t.text,'value',t.value) ORDER BY t.seq), '[]'::json)
                         FROM telemetry_items t WHERE t.incident_id = i.id) AS telemetry
-           FROM incidents i WHERE i.id=%s""", (incident_id,)).fetchone()
+           FROM incidents i WHERE i.id=%s AND (i.org_id=%s OR i.org_id IS NULL)""", (incident_id, org_id)).fetchone()
     if not r:
         return None
     tel = r["telemetry"]
@@ -76,41 +87,41 @@ def get_incident(conn, incident_id: str) -> dict | None:
     return {"id": r["id"], "title": r["title"], "window": r["time_window"], "alerts": r["alerts"], "note": r["note"], "source": r["source"], "groundTruth": r["ground_truth"], "dependencies": r["dependencies"], "telemetry": tel}
 
 
-def save_investigation(conn, incident_id: str, inv: dict) -> str:
+def save_investigation(conn, org_id: str, incident_id: str, inv: dict) -> str:
     iid = str(uuid.uuid4())
     conn.execute(
-        """INSERT INTO investigations (id,incident_id,mode,model,note,redactions,tokens_approx,tokens_in,tokens_out,retries,latency_ms,steps,hypotheses,context,failed,waited_ms,tool_calls,sop)
-           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-        (iid, incident_id, inv["mode"], inv.get("model"), inv.get("note"), inv["redactions"], inv["tokensApprox"], inv.get("tokensIn"), inv.get("tokensOut"), inv.get("retries", 0), inv["latencyMs"], Jsonb(inv["steps"]), Jsonb(inv["hypotheses"]), Jsonb(inv.get("context", {})), bool(inv.get("failed")), inv.get("waitedMs", 0), inv.get("toolCalls"), Jsonb(inv.get("sop") or [])),
+        """INSERT INTO investigations (id,incident_id,mode,model,note,redactions,tokens_approx,tokens_in,tokens_out,retries,latency_ms,steps,hypotheses,context,failed,waited_ms,tool_calls,sop,org_id)
+           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+        (iid, incident_id, inv["mode"], inv.get("model"), inv.get("note"), inv["redactions"], inv["tokensApprox"], inv.get("tokensIn"), inv.get("tokensOut"), inv.get("retries", 0), inv["latencyMs"], Jsonb(inv["steps"]), Jsonb(inv["hypotheses"]), Jsonb(inv.get("context", {})), bool(inv.get("failed")), inv.get("waitedMs", 0), inv.get("toolCalls"), Jsonb(inv.get("sop") or []), org_id),
     )
     return iid
 
 
-def add_audit(conn, incident_id: str | None, action: str, detail: str, hypothesis_index: int | None = None, correction: dict | None = None, actor: str | None = None) -> dict:
+def add_audit(conn, org_id: str | None, incident_id: str | None, action: str, detail: str, hypothesis_index: int | None = None, correction: dict | None = None, actor: str | None = None) -> dict:
     actor = actor or ACTOR
     rid = str(uuid.uuid4())
     r = conn.execute(
-        "INSERT INTO audit_log (id,incident_id,action,detail,actor,hypothesis_index,correction) VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id,created_at",
-        (rid, incident_id, action, detail, actor, hypothesis_index, Jsonb(correction) if correction else None),
+        "INSERT INTO audit_log (id,incident_id,action,detail,actor,hypothesis_index,correction,org_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id,created_at",
+        (rid, incident_id, action, detail, actor, hypothesis_index, Jsonb(correction) if correction else None, org_id),
     ).fetchone()
     return {"id": str(r["id"]), "at": r["created_at"].isoformat(), "incidentId": incident_id, "action": action, "detail": detail, "actor": actor, "hypothesisIndex": hypothesis_index, "correction": correction}
 
 
-def add_decision(conn, incident_id: str, action: str, detail: str, hypothesis_index: int | None, correction: dict | None, actor: str | None = None) -> None:
+def add_decision(conn, org_id: str, incident_id: str, action: str, detail: str, hypothesis_index: int | None, correction: dict | None, actor: str | None = None) -> None:
     """Linked to the latest investigation of the incident."""
     conn.execute(
-        "INSERT INTO decisions (id,incident_id,investigation_id,action,hypothesis_index,correction,detail,actor) VALUES (%s,%s,(SELECT id FROM investigations WHERE incident_id=%s ORDER BY created_at DESC LIMIT 1),%s,%s,%s,%s,%s)",
-        (str(uuid.uuid4()), incident_id, incident_id, action, hypothesis_index, Jsonb(correction) if correction else None, detail, actor or ACTOR),
+        "INSERT INTO decisions (id,incident_id,investigation_id,action,hypothesis_index,correction,detail,actor,org_id) VALUES (%s,%s,(SELECT id FROM investigations WHERE org_id=%s AND incident_id=%s ORDER BY created_at DESC LIMIT 1),%s,%s,%s,%s,%s,%s)",
+        (str(uuid.uuid4()), incident_id, org_id, incident_id, action, hypothesis_index, Jsonb(correction) if correction else None, detail, actor or ACTOR, org_id),
     )
 
 
-def audit_for(conn, incident_id: str) -> list[dict]:
-    rows = conn.execute("SELECT * FROM audit_log WHERE incident_id=%s ORDER BY created_at, id", (incident_id,)).fetchall()
+def audit_for(conn, org_id: str, incident_id: str) -> list[dict]:
+    rows = conn.execute("SELECT * FROM audit_log WHERE org_id=%s AND incident_id=%s ORDER BY created_at, id", (org_id, incident_id)).fetchall()
     return [{"id": str(r["id"]), "at": r["created_at"].isoformat(), "incidentId": r["incident_id"], "action": r["action"], "detail": r["detail"], "actor": r["actor"], "hypothesisIndex": r["hypothesis_index"], "correction": r["correction"]} for r in rows]
 
 
-def run_stats(conn) -> dict:
-    """Aggregate report over all stored investigations: sizes, retries, failures."""
+def run_stats(conn, org_id: str) -> dict:
+    """Aggregate report over the company's stored investigations: sizes, retries, failures."""
     r = conn.execute(
         """SELECT count(*) AS runs,
                   count(*) FILTER (WHERE mode LIKE 'gemini%%') AS model_runs,
@@ -121,13 +132,13 @@ def run_stats(conn) -> dict:
                   coalesce(round(avg((context->>'itemsSent')::numeric)),0) AS avg_items_sent,
                   coalesce(max((context->>'itemsIn')::int),0) AS max_items_in,
                   coalesce(sum(redactions),0) AS redacted_items
-           FROM investigations"""
+           FROM investigations WHERE org_id=%s""", (org_id,)
     ).fetchone()
     return {k: int(v) for k, v in r.items()}
 
 
 def gemini_attempts_today(conn) -> int:
-    """Model requests today (UTC): one per run that used or tried the model, two when it was asked to reconsider."""
+    """Model requests today (UTC) by ALL companies, because they share one Gemini key: one per run that used or tried the model, two when it was asked to reconsider."""
     r = conn.execute(
         """SELECT coalesce(sum(coalesce((context->>'modelCalls')::int, 1)), 0) AS n FROM investigations
            WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc'

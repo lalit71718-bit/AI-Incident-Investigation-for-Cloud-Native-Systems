@@ -10,14 +10,15 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from . import auth, auth_routes, config, db, guard, platform_status, repo, webhook
+from . import auth, auth_routes, config, db, guard, org_routes, platform_status, repo, webhook
 from .core import (
     LIMITS, check_transition, compare_recovery, gate_state, parse_telemetry_text, redact, redact_items, validate_intake,
 )
 from .investigate import investigate
+from .tenancy import ORIGINAL_ORG, AccessError, Ctx, require
 from . import evaluate as ev
 
 DATA_DIR = Path(os.environ.get("AEGIS_DATA_DIR") or Path(__file__).resolve().parent.parent.parent / "data")
@@ -39,10 +40,16 @@ WEBHOOK_PATH = "/api/webhooks/alertmanager"
 
 app = FastAPI(title="AEGIS backend", lifespan=lifespan)
 app.include_router(auth_routes.router)
+app.include_router(org_routes.router)
 
 
-def _lookup_user(token: str):
-    if user := auth.cached_user(token):
+@app.exception_handler(AccessError)
+async def access_error(_: Request, e: AccessError):
+    return JSONResponse({"error": e.message, "code": e.code}, status_code=e.status)
+
+
+def _lookup_user(token: str, fresh: bool):
+    if not fresh and (user := auth.cached_user(token)):
         return user
     with db.read() as conn:
         return auth.remember_user(token, auth.user_for_token(conn, token))
@@ -54,7 +61,7 @@ async def session_gate(request: Request, call_next):
     path = request.url.path
     user = None
     if path.startswith("/api/") and (token := auth.request_token(request)):
-        user = await _in_thread(lambda: _lookup_user(token))
+        user = await _in_thread(lambda: _lookup_user(token, request.method != "GET"))  # changes are always checked against the current session, membership and role
     request.state.user = user
     # The webhook is called by a machine: it has no session and checks its own bearer token.
     if auth.required() and path.startswith("/api/") and path not in auth.OPEN_PATHS and path != WEBHOOK_PATH and request.method != "OPTIONS" and not user:
@@ -62,14 +69,9 @@ async def session_gate(request: Request, call_next):
     return await call_next(request)
 
 
-def actor_of(request: Request) -> str | None:
-    u = getattr(request.state, "user", None)
-    return u["email"] if u else None
-
-
 @app.middleware("http")
 async def limit_body(request: Request, call_next):
-    if request.method == "POST":
+    if request.method in ("POST", "PATCH", "PUT", "DELETE"):
         try:
             size = int(request.headers.get("content-length") or 0)
         except ValueError:
@@ -93,15 +95,15 @@ def public_result(result: dict, incident: dict, investigation_id: str) -> dict:
     return {**result, "investigationId": investigation_id, "source": incident["source"], "telemetry": telemetry}
 
 
-def _run_and_store(incident: dict, on_step=None, actor: str | None = None) -> dict:
+def _run_and_store(ctx: Ctx, incident: dict, on_step=None) -> dict:
     allow = True
     if guard.is_public() and config.gemini_key():
         with db.read() as conn:
             allow = repo.gemini_attempts_today(conn) < guard.daily_gemini_cap()
     result = investigate(incident, on_step, allow_gemini=allow)
     with db.connect() as conn:
-        inv_id = repo.save_investigation(conn, incident["id"], result)
-        repo.add_audit(conn, incident["id"], "investigation_run", f"Investigation run ({result.get('model') if result['mode'].startswith('gemini') else 'offline rules'}); {len(result['hypotheses'])} hypotheses; retries {result.get('retries', 0)}", actor=actor)
+        inv_id = repo.save_investigation(conn, ctx.org_id, incident["id"], result)
+        repo.add_audit(conn, ctx.org_id, incident["id"], "investigation_run", f"Investigation run ({result.get('model') if result['mode'].startswith('gemini') else 'offline rules'}); {len(result['hypotheses'])} hypotheses; retries {result.get('retries', 0)}", actor=ctx.email)
         conn.commit()
     return public_result(result, incident, inv_id)
 
@@ -114,25 +116,25 @@ def health():
 
 
 @app.get("/api/stats")
-def stats():
+def stats(ctx: Ctx = Depends(require("read"))):
     with db.read() as conn:
-        return repo.run_stats(conn)
+        return repo.run_stats(conn, ctx.org_id)
 
 
 @app.get("/api/platform")
-def platform():
+def platform(ctx: Ctx = Depends(require("read"))):
     with db.read() as conn:
-        return platform_status.build(conn)
+        return platform_status.build(conn, ctx.org_id)
 
 
 @app.get("/api/investigate")
-def list_incidents():
+def list_incidents(ctx: Ctx = Depends(require("read"))):
     with db.read() as conn:
-        return {"incidents": repo.list_incidents(conn), "geminiConfigured": bool(config.gemini_key()), "backend": "fastapi"}
+        return {"incidents": repo.list_incidents(conn, ctx.org_id), "geminiConfigured": bool(config.gemini_key()), "backend": "fastapi"}
 
 
 @app.post("/api/investigate")
-async def run_investigation(request: Request, stream: str | None = None):
+async def run_investigation(request: Request, stream: str | None = None, ctx: Ctx = Depends(require("investigate"))):
     if wait := guard.check_rate(request, "investigate", *guard.investigate_limits()):
         return too_many(wait)
     try:
@@ -143,20 +145,19 @@ async def run_investigation(request: Request, stream: str | None = None):
 
     def load():
         with db.read() as conn:
-            return repo.get_incident(conn, wanted)
+            return repo.get_incident(conn, ctx.org_id, wanted)
 
     incident = await _in_thread(load)  # never wait for the database on the event loop: it would freeze every other visitor
     if not incident:
         return err(404, "unknown incident")
     if stream != "1":
-        return await _in_thread(lambda: _run_and_store(incident, None, actor_of(request)))
+        return await _in_thread(lambda: _run_and_store(ctx, incident))
 
     q: queue.Queue = queue.Queue()
-    who = actor_of(request)
 
     def work():
         try:
-            q.put({"type": "result", "result": _run_and_store(incident, lambda s: q.put({"type": "step", **s}), who)})
+            q.put({"type": "result", "result": _run_and_store(ctx, incident, lambda s: q.put({"type": "step", **s}))})
         except Exception as e:  # noqa: BLE001
             q.put({"type": "error", "error": str(e)})
         q.put(None)
@@ -177,7 +178,7 @@ async def _in_thread(fn):
 
 
 @app.post("/api/incidents")
-async def submit_incident(request: Request):
+async def submit_incident(request: Request, ctx: Ctx = Depends(require("incidents:submit"))):
     if wait := guard.check_rate(request, "submit", *guard.submit_limits()):
         return too_many(wait)
     try:
@@ -187,11 +188,11 @@ async def submit_incident(request: Request):
     v = validate_intake(body.get("title"), body.get("alerts"), body.get("telemetryText"), body.get("window"))
     if not v["ok"]:
         return err(400, v["error"])
-    inc = {"id": f"sub-{uuid.uuid4().hex[:8]}", "title": redact(v["title"]), "window": v["window"], "alerts": [redact(a) for a in v["alerts"]], "telemetry": v["telemetry"], "note": "Submitted by a user through the intake form; no ground truth."}
+    inc = {"id": f"sub-{uuid.uuid4().hex[:16]}", "title": redact(v["title"]), "window": v["window"], "alerts": [redact(a) for a in v["alerts"]], "telemetry": v["telemetry"], "note": "Submitted by a user through the intake form; no ground truth."}
     def work():
         with db.connect() as conn:
-            repo.save_incident(conn, inc, "submitted", provenance={"origin": "user-submitted through the intake form"})
-            repo.add_audit(conn, inc["id"], "incident_submitted", f"Alert submitted: {inc['title']} ({len(inc['telemetry'])} telemetry items)", actor=actor_of(request))
+            repo.save_incident(conn, inc, "submitted", provenance={"origin": "user-submitted through the intake form"}, org_id=ctx.org_id)
+            repo.add_audit(conn, ctx.org_id, inc["id"], "incident_submitted", f"Alert submitted: {inc['title']} ({len(inc['telemetry'])} telemetry items)", actor=ctx.email)
             conn.commit()
         return {
             "incident": {"id": inc["id"], "title": inc["title"], "window": inc["window"], "alerts": inc["alerts"], "source": "submitted"},
@@ -205,7 +206,8 @@ async def submit_incident(request: Request):
 
 @app.post(WEBHOOK_PATH)
 async def alertmanager_webhook(request: Request):
-    """Turns one Alertmanager notification (a group of alerts) into one incident. Nothing is investigated or changed automatically."""
+    """Turns one Alertmanager notification (a group of alerts) into one incident. Nothing is investigated or changed automatically.
+    There is one server-wide token, so everything goes to the original workspace until companies get their own (next stage)."""
     if not webhook.token():
         return err(404, "The alert webhook is not enabled (set AEGIS_WEBHOOK_TOKEN).")
     if wait := guard.check_rate(request, "webhook", *guard.submit_limits(), always=True):
@@ -216,7 +218,7 @@ async def alertmanager_webhook(request: Request):
         body = await request.json()
     except ValueError:
         return err(400, "invalid JSON")
-    built = webhook.build_incident(body)
+    built = webhook.build_incident(body, ORIGINAL_ORG)
     if not built["ok"]:
         return err(400, built["error"])
     inc = built["incident"]
@@ -225,10 +227,10 @@ async def alertmanager_webhook(request: Request):
     def work():
         with db.connect() as conn:
             conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (inc["id"],))  # two resends must not both insert
-            created = not repo.get_incident(conn, inc["id"])
+            created = not repo.get_incident(conn, ORIGINAL_ORG, inc["id"])
             if created:
-                repo.save_incident(conn, inc, "submitted", provenance={"origin": "Alertmanager webhook"})
-                repo.add_audit(conn, inc["id"], "incident_submitted", f"Alert webhook: {built['received']} firing alert(s) grouped into {len(inc['alerts'])} line(s); {len(inc['telemetry'])} telemetry items", actor="alertmanager webhook")
+                repo.save_incident(conn, inc, "submitted", provenance={"origin": "Alertmanager webhook"}, org_id=ORIGINAL_ORG)
+                repo.add_audit(conn, ORIGINAL_ORG, inc["id"], "incident_submitted", f"Alert webhook: {built['received']} firing alert(s) grouped into {len(inc['alerts'])} line(s); {len(inc['telemetry'])} telemetry items", actor="alertmanager webhook")
                 conn.commit()
         return JSONResponse({"created": created, "incidentId": inc["id"], "received": built["received"], "alerts": inc["alerts"], "telemetryItems": len(inc["telemetry"]), "skippedLines": built["skipped"]}, status_code=201 if created else 200)
 
@@ -244,16 +246,16 @@ def _csv_cell(v) -> str:
 
 
 @app.get("/api/audit/export")
-def export_audit(incidentId: str | None = None, format: str = "json"):
+def export_audit(incidentId: str | None = None, format: str = "json", ctx: Ctx = Depends(require("read"))):
     """Downloads the audit trail of ONE incident (never the whole table: entries carry account emails)."""
     if not incidentId:
         return err(400, "incidentId is required")
     if format not in ("json", "csv"):
         return err(400, "format must be json or csv")
     with db.read() as conn:
-        if not repo.get_incident(conn, incidentId):
+        if not repo.get_incident(conn, ctx.org_id, incidentId):
             return err(404, "unknown incident")
-        entries = repo.audit_for(conn, incidentId)
+        entries = repo.audit_for(conn, ctx.org_id, incidentId)
     name = "aegis-audit-" + "".join(c for c in incidentId if c.isalnum() or c in "-_")[:60]
     headers = {"Content-Disposition": f'attachment; filename="{name}.{format}"', "Cache-Control": "no-store"}
     if format == "json":
@@ -265,17 +267,19 @@ def export_audit(incidentId: str | None = None, format: str = "json"):
     return Response(out.getvalue(), media_type="text/csv; charset=utf-8", headers=headers)
 
 
-def _state(conn, incident_id: str) -> tuple[list[dict], str]:
-    entries = repo.audit_for(conn, incident_id)
+def _state(conn, org_id: str, incident_id: str) -> tuple[list[dict], str]:
+    entries = repo.audit_for(conn, org_id, incident_id)
     return entries, gate_state([e["action"] for e in entries])
 
 
 @app.get("/api/decisions")
-def get_decisions(incidentId: str | None = None):
+def get_decisions(incidentId: str | None = None, ctx: Ctx = Depends(require("read"))):
     if not incidentId:
         return {"entries": [], "state": None}
     with db.read() as conn:
-        entries, state = _state(conn, incidentId)
+        if not repo.get_incident(conn, ctx.org_id, incidentId):
+            return err(404, "unknown incident")
+        entries, state = _state(conn, ctx.org_id, incidentId)
     return {"entries": entries, "state": state}
 
 
@@ -283,14 +287,15 @@ HUMAN = {"confirm", "reject", "correct", "approve", "block"}
 
 
 @app.post("/api/decisions")
-async def post_decision(request: Request):
+async def post_decision(request: Request, ctx: Ctx = Depends(require("read"))):
     try:
         b = await request.json()
     except ValueError:
         return err(400, "invalid JSON")
-    incident_id, action = b.get("incidentId"), b.get("action")
+    incident_id, action = str(b.get("incidentId")), b.get("action")
     if action not in HUMAN:
         return err(400, "unknown action")
+    ctx.check("remediation:approve" if action in ("approve", "block") else "diagnosis:review")
     correction = None
     if action == "correct":
         c = b.get("correction") or {}
@@ -301,10 +306,10 @@ async def post_decision(request: Request):
     title = str(b.get("title") or "")[:300]
     def work():
         with db.connect() as conn:
-            if not repo.get_incident(conn, str(incident_id)):
+            if not repo.get_incident(conn, ctx.org_id, incident_id):
                 return err(404, "unknown incident")
-            conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (incident_id,))  # serialises decisions per incident
-            earlier, before = _state(conn, incident_id)
+            conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"{ctx.org_id}|{incident_id}",))  # serialises decisions per company and incident
+            earlier, before = _state(conn, ctx.org_id, incident_id)
             refusal = check_transition(before, action)
             if refusal:
                 return err(409, refusal, state=before)
@@ -316,8 +321,8 @@ async def post_decision(request: Request):
                 "reject": f"Diagnosis rejected: {title}",
             }[action]
             idx = b.get("hypothesisIndex") if isinstance(b.get("hypothesisIndex"), int) else None
-            entry = repo.add_audit(conn, incident_id, action, detail, idx, correction, actor_of(request))
-            repo.add_decision(conn, incident_id, action, detail, idx, correction, actor_of(request))
+            entry = repo.add_audit(conn, ctx.org_id, incident_id, action, detail, idx, correction, ctx.email)
+            repo.add_decision(conn, ctx.org_id, incident_id, action, detail, idx, correction, ctx.email)
             conn.commit()
         entries = [*earlier, entry]
         state = gate_state([e["action"] for e in entries])
@@ -327,7 +332,7 @@ async def post_decision(request: Request):
 
 
 @app.post("/api/recovery")
-async def post_recovery(request: Request):
+async def post_recovery(request: Request, ctx: Ctx = Depends(require("remediation:approve"))):
     try:
         b = await request.json()
     except ValueError:
@@ -340,17 +345,17 @@ async def post_recovery(request: Request):
         return err(400, f"At most {LIMITS['lines']} telemetry lines.")
     def work():
         with db.connect() as conn:
-            incident = repo.get_incident(conn, str(b.get("incidentId")))
+            incident = repo.get_incident(conn, ctx.org_id, str(b.get("incidentId")))
             if not incident:
                 return err(404, "unknown incident")
-            conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (incident["id"],))
-            _, state = _state(conn, incident["id"])
+            conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"{ctx.org_id}|{incident['id']}",))
+            _, state = _state(conn, ctx.org_id, incident["id"])
             refusal = check_transition(state, "recovery_check")
             if refusal:
                 return err(409, refusal, state=state)
             after = redact_items(parse_telemetry_text(after_text)[0])
             report = compare_recovery(redact_items(incident["telemetry"]), after, service)
-            entry = repo.add_audit(conn, incident["id"], "recovery_check", f"Recovery check on {report['service']}: {report['verdict']}. {report['reason']}", actor=actor_of(request))
+            entry = repo.add_audit(conn, ctx.org_id, incident["id"], "recovery_check", f"Recovery check on {report['service']}: {report['verdict']}. {report['reason']}", actor=ctx.email)
             conn.commit()
         return {"report": report, "entry": entry}
 
@@ -358,13 +363,13 @@ async def post_recovery(request: Request):
 
 
 @app.get("/api/evaluate")
-def get_evaluation():
+def get_evaluation(ctx: Ctx = Depends(require("read"))):
     with db.read() as conn:
         return {"results": ev.latest_eval(conn)}
 
 
 @app.post("/api/evaluate")
-def run_evaluation(fixtures: str | None = None):
+def run_evaluation(fixtures: str | None = None, ctx: Ctx = Depends(require("investigate"))):
     """Runs AEGIS and the raw-log baseline on collected incidents with ground truth (fixtures only with ?fixtures=1, as a labelled smoke test)."""
     if guard.is_public():
         return err(403, "Running the evaluation is disabled on the public demo (it makes many model calls). Run it locally: see docs/EVALUATION.md.")

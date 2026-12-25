@@ -4,7 +4,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import auth, db, guard, repo
+from . import auth, db, guard, org_routes, repo
 
 router = APIRouter(prefix="/api/auth")
 
@@ -52,7 +52,7 @@ async def signup(request: Request):
                 return None
             u = auth.create_user(conn, email, b["password"], name)
             token = auth.create_session(conn, u["id"])
-            repo.add_audit(conn, None, "account_created", f"Account created for {email}", actor=email)
+            repo.add_audit(conn, None, None, "account_created", f"Account created for {email}", actor=email)
             conn.commit()
             return u, token
 
@@ -82,7 +82,7 @@ async def login(request: Request):
             if not u:
                 return None
             token = auth.create_session(conn, u["id"])
-            repo.add_audit(conn, None, "login", f"Signed in: {email}", actor=email)
+            repo.add_audit(conn, None, None, "login", f"Signed in: {email}", actor=email)
             conn.commit()
             return u, token
 
@@ -112,4 +112,4 @@ async def logout(request: Request):
 @router.get("/me")
 async def me(request: Request):
     u = getattr(request.state, "user", None)
-    return {"authRequired": auth.required(), "user": auth.public_user(u) if u else None}
+    return {"authRequired": auth.required(), "user": auth.public_user(u) if u else None, **org_routes.me_payload(request)}
