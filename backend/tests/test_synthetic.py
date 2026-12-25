@@ -1,16 +1,18 @@
 """How the rules behave on invented incidents (synthetic.py). This is not accuracy on real faults. No network: Gemini is a local fake."""
 import json
+import time
 
 import pytest
-from synthetic import CASES, HARDER, UNSEEN, answer, incident
+from synthetic import CASES, HARDER, UNSEEN, UNSEEN_2, _build, answer, calls, incident, p95
 
 from app import sop
+from app.core import offline_hypotheses
 from app.depmap import build_map, trouble
 from app.gemini import GeminiReply
 from app.investigate import NO_GUESS, investigate
 
-KNOWN_GAPS = {"unseen, cause: traffic falls to zero", "unseen, cause: moderate slowdown", "unseen, cause: slow database and noisy caller, calls measured"}
-ALL = [*CASES, *HARDER, *UNSEEN]
+KNOWN_GAPS: set[str] = set()  # names of incidents that the rules still get wrong
+ALL = [*CASES, *HARDER, *UNSEEN, *UNSEEN_2]
 HEALTHY, FAULTY = incident(CASES[0]), incident(CASES[11])
 
 
@@ -49,7 +51,7 @@ def test_offline_rules(case):
 
 
 def test_names_are_unique_and_every_kind_of_answer_is_covered():
-    assert len({c[0] for c in ALL}) == len(ALL) == 43 and KNOWN_GAPS < {c[0] for c in ALL}
+    assert len({c[0] for c in ALL}) == len(ALL) == 53 and KNOWN_GAPS <= {c[0] for c in ALL}
 
 
 # ---------- the same outcomes with a model ----------
@@ -104,6 +106,9 @@ def test_without_normal_values_the_reason_says_so():
     ("metric", "p95_latency_ms (normal: 4)", 120, "latency above normal"), ("metric", "p95_latency_ms (normal: 4)", 40, None), ("metric", "p95_latency_ms (normal: 4000)", 5000, None),
     ("metric", "memory_percent (normal: 87)", 88, None), ("metric", "memory_percent (normal: 87)", 97, "resource nearly full"), ("metric", "disk_percent", 97, "resource nearly full"),
     ("metric", "restart_count (normal: 2)", 2, None), ("metric", "queue_length (normal: 3)", 9000, "value far above normal"), ("metric", "queue_length", 9000, None),
+    ("metric", "requests_per_s (normal: 200)", 0, "traffic far below normal"), ("metric", "requests_per_s (normal: 200)", 60, None), ("metric", "requests_per_s (normal: 0.2)", 0, None),
+    ("metric", "failed_requests_per_s (normal: 40)", 0, None), ("metric", "requests_per_s", 0, None),
+    ("metric", "p95_latency_ms (normal: 200)", 380, "latency above normal"), ("metric", "p95_latency_ms (normal: 200)", 290, None), ("metric", "p95_latency_ms (normal: 900)", 1300, None),
     ("span", "GET /x 404 [error]", 3, None), ("span", "GET /x 500 [error]", 3, "failed request"),
 ])
 def test_single_signs(kind, text, value, sign):
@@ -119,3 +124,17 @@ def test_a_crash_is_not_reported_as_a_change_and_a_change_is():
     node = lambda case: {n["service"]: n for n in build_map(find(case)["telemetry"])["nodes"]}  # noqa: E731
     assert node("cause: out of memory, the caller is louder")["rates"]["changed"] is False
     assert node("cause: a change with errors on the same service")["tax"]["changed"] is True
+
+
+def test_many_troubled_services_that_call_each_other_are_ranked_quickly():
+    layers = [[f"l{a}s{b}" for b in range(5)] for a in range(8)]
+    rows = _build([p95(s, 10, 900) for layer in layers for s in layer])
+    chain = calls(*[(x, y, 9, 0, 900) for a, b in zip(layers, layers[1:]) for x in a for y in b])
+    t0 = time.monotonic()
+    named = [h["service"] for h in offline_hypotheses(rows, build_map(rows, chain))]
+    assert time.monotonic() - t0 < 3 and all(n.startswith("l7") for n in named)
+
+
+def test_services_that_call_each_other_in_a_circle_end():
+    rows = _build([p95(s, 10, 900) for s in "abc"])
+    assert len(offline_hypotheses(rows, build_map(rows, calls(("a", "b", 9, 0, 900), ("b", "c", 9, 0, 900), ("c", "a", 9, 0, 900))))) == 3

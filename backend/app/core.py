@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .depmap import OWN_FAULT, blamed, build_map, names_other, norm, normal_value, own_signs, trouble, usual_latency
+from .depmap import OWN_FAULT, blamed, build_map, names_other, norm, normal_value, only_waits, own_signs, trouble, usual_latency
 
 Item = dict[str, Any]  # {id, kind, service, ts, text, value?}
 
@@ -95,7 +95,17 @@ def offline_hypotheses(items: list[Item], service_map: dict | None = None) -> li
     if not any(n["status"] == "trouble" for n in nodes.values()):
         return []
 
+    def waiting(name: str) -> bool:
+        """It calls a service in trouble, and everything it shows can be explained by that."""
+        errs = [i for i in items if i["service"] == name and trouble(i, usual.get(name)) == "error log"]
+        return bool(blamed(name, service_map)) and not own_signs(nodes[name]) and all(only_waits(i) or names_other(i, known) for i in errs)
+
+    scores: dict[str, float] = {}
+
     def rate(name: str) -> float:
+        if name in scores:
+            return scores[name]
+        scores[name] = 0.0  # ends a circle of services that call each other
         node, by_reason = nodes[name], {}
         for i in items:
             if i["service"] == name and (why := trouble(i, usual.get(name))):
@@ -105,7 +115,13 @@ def offline_hypotheses(items: list[Item], service_map: dict | None = None) -> li
             s += 2
         if node["changed"]:
             s += 2 if s else 0.4  # a change matters most where something is wrong
-        return s / 2 if blamed(name, service_map) and not own_signs(node) else s  # it may only be waiting for a service it calls
+        # What a waiting caller shows also speaks against the services it waits for, shared between them.
+        for caller in sorted({e["from"] for e in service_map["edges"] if e["to"] == name} - {name}):
+            if caller in nodes and name in (waits := blamed(caller, service_map)) and waiting(caller):
+                s += rate(caller) / len(waits)
+        # It may only be waiting for a service it calls.
+        scores[name] = s / 2 if blamed(name, service_map) and not own_signs(node) else s
+        return scores[name]
 
     # The web front shows every fault behind it, so it is named only with a fault of its own.
     named = [n for n, x in nodes.items() if n != "frontend" or any(r.startswith((*OWN_FAULT, "crash")) for r in x["reasons"])]
