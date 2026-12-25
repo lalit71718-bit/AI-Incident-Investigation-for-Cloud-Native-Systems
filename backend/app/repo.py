@@ -79,9 +79,9 @@ def get_incident(conn, incident_id: str) -> dict | None:
 def save_investigation(conn, incident_id: str, inv: dict) -> str:
     iid = str(uuid.uuid4())
     conn.execute(
-        """INSERT INTO investigations (id,incident_id,mode,model,note,redactions,tokens_approx,tokens_in,tokens_out,retries,latency_ms,steps,hypotheses,context,failed,waited_ms,tool_calls)
-           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-        (iid, incident_id, inv["mode"], inv.get("model"), inv.get("note"), inv["redactions"], inv["tokensApprox"], inv.get("tokensIn"), inv.get("tokensOut"), inv.get("retries", 0), inv["latencyMs"], Jsonb(inv["steps"]), Jsonb(inv["hypotheses"]), Jsonb(inv.get("context", {})), bool(inv.get("failed")), inv.get("waitedMs", 0), inv.get("toolCalls")),
+        """INSERT INTO investigations (id,incident_id,mode,model,note,redactions,tokens_approx,tokens_in,tokens_out,retries,latency_ms,steps,hypotheses,context,failed,waited_ms,tool_calls,sop)
+           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+        (iid, incident_id, inv["mode"], inv.get("model"), inv.get("note"), inv["redactions"], inv["tokensApprox"], inv.get("tokensIn"), inv.get("tokensOut"), inv.get("retries", 0), inv["latencyMs"], Jsonb(inv["steps"]), Jsonb(inv["hypotheses"]), Jsonb(inv.get("context", {})), bool(inv.get("failed")), inv.get("waitedMs", 0), inv.get("toolCalls"), Jsonb(inv.get("sop") or [])),
     )
     return iid
 
@@ -127,9 +127,9 @@ def run_stats(conn) -> dict:
 
 
 def gemini_attempts_today(conn) -> int:
-    """Investigations today (UTC) that used or tried the model, including ones that fell back after a failure."""
+    """Model requests today (UTC): one per run that used or tried the model, two when it was asked to reconsider."""
     r = conn.execute(
-        """SELECT count(*) AS n FROM investigations
+        """SELECT coalesce(sum(coalesce((context->>'modelCalls')::int, 1)), 0) AS n FROM investigations
            WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc'
              AND (mode LIKE 'gemini%%' OR failed)"""
     ).fetchone()

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Logo } from "./Logo";
 import { EvalTable } from "./EvalTable";
 import { EvidencePanel } from "./EvidencePanel";
+import { CHECK_LABEL, SopPanel, type Check, type SopStep } from "./SopPanel";
 import { ServiceMap, type ServiceMapData } from "./ServiceMap";
 import type { EvalResults } from "@/lib/results";
 import type { AuditEntry, GateState } from "@/lib/decisions";
@@ -36,6 +37,7 @@ type Hyp = {
   rationale: string;
   evidence: Ev[];
   status: "confirmed-by-verifier" | "hypothesis" | "unsupported";
+  check?: Check;
 };
 type Result = {
   mode: "gemini" | "gemini-adk" | "offline-heuristic" | "no-data";
@@ -52,6 +54,8 @@ type Result = {
   latencyMs: number;
   telemetry: Item[];
   serviceMap?: ServiceMapData;
+  sop?: SopStep[];
+  reconsidered?: string | null;
 };
 type IncidentMeta = { id: string; title: string; window: string; alerts: string[]; source: "fixture" | "collected" | "submitted" };
 type Step = { name: string; detail: string };
@@ -391,14 +395,19 @@ export function Workbench({ user = null }: { user?: { email: string; name: strin
                       <span className={`badge mt-2 ${picked === i ? "!bg-[#e048c4] !text-[#050505]" : ""}`}>
                         {h.status === "confirmed-by-verifier" ? "CITATIONS VERIFIED" : h.status === "hypothesis" ? "PARTLY CITED" : "UNSUPPORTED"}
                       </span>
+                      {h.check && (
+                        <span className={`badge mt-2 ${h.check.verdict === "fits" ? (picked === i ? "!bg-[#ece8dc] !text-[#050505]" : "badge-ink") : "!border-dashed !bg-transparent"} ${picked === i && h.check.verdict !== "fits" ? "!text-[#ece8dc]" : ""}`}>{CHECK_LABEL[h.check.verdict]}</span>
+                      )}
                       <span className="mt-2 block text-[10px] font-bold tracking-[0.12em] opacity-80">{reviewLabel(i)}</span>
                     </button>
                   ))}
                 </div>
                 {hyp && <p className="mt-4 text-sm leading-relaxed">{hyp.rationale}</p>}
+                {hyp?.check && <p className="mt-2 text-sm leading-relaxed"><b>Check:</b> {hyp.check.reason}</p>}
                 {result.hypotheses.length > 0 && (
                   <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">&ldquo;Citations verified&rdquo; means each cited item exists and belongs to that service, not that the diagnosis is right. Confidence is the {result.mode.startsWith("gemini") ? "model" : "rule set"}&apos;s own rating and is not calibrated.</p>
                 )}
+                {result.sop && result.sop.length > 0 && <SopPanel steps={result.sop} reconsidered={result.reconsidered} />}
               </div>
             )}
           </section>

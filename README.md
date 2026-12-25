@@ -68,7 +68,8 @@ During an incident, engineers search logs, metrics and traces by hand while aler
 | Never trust an unsupported claim | The model must cite telemetry item ids. A plain-code verifier checks each cited id exists and matches the claim's service. Unverified claims are flagged, not hidden. |
 | Control cost and context | Telemetry is capped per run: repeated lines are merged, long lines truncated, low-signal items dropped; the run reports items in vs. sent and real token counts. |
 | Keep secrets out | Secrets and emails are redacted before the model and before the browser. |
-| Show how a fault spread | A service map drawn by plain code from recorded calls: failed calls, services in trouble, and the last one in the chain. It is a hint, not a diagnosis, and is not sent to the model yet. |
+| Show how a fault spread | A service map drawn by plain code from recorded calls: failed calls, services in trouble, and the last one in the chain. It is a hint, not a diagnosis. |
+| Investigate the same way every time | Seven fixed checks run in plain code. Six run first and their findings go to the model; the last tests whether each answer is a cause or only a victim of a service it calls. If the first answer fails, the model is asked once to reconsider. |
 | Humans decide | A server-enforced state machine: confirm / correct / reject first, then approve or block. Approving before confirming is refused by the server. |
 | Be honest about failure | Missing telemetry is disclosed, no data means no model call, Gemini failures fall back to a labelled offline analysis with retries and waits reported. |
 
@@ -200,6 +201,8 @@ No on-call engineer has reviewed AEGIS ([questions prepared](docs/PRACTITIONER_F
 | Median time | under 1 ms | 2.2 s | 3.0 s |
 | Average input tokens | none | about 4,100 | about 5,800 |
 
+**These results are from before the service map and the seven checks were added (25 December 2026). The new version has not been scored on real faults yet.**
+
 **How to read this**
 - **Accuracy is low, far below the target.** Do not rely on the top-ranked cause.
 - AEGIS did better than the baseline on top 3 and no better on first place. The sample of 10 is too small to claim it is better.
@@ -245,7 +248,7 @@ Copy `.env.example` to `.env` and set `GEMINI_API_KEY` (git-ignored) to use Gemi
 |---|---|
 | `npm run typecheck`, `npm run build` | type check and production build |
 | `npm run workbench:test` | intake, approval gate, recovery, audit (Next.js side) |
-| `npm run backend:test` | 82 backend tests against a real throwaway PostgreSQL (needs the `db` container) |
+| `npm run backend:test` | 94 backend tests against a real throwaway PostgreSQL (needs the `db` container) |
 | `npm run harness:test` | fault-harness self-tests (no Docker needed) |
 | `npm run secret:scan` | fails if a file (with `-- --history`, any commit) holds something shaped like a secret |
 | `npm run backend:eval` | evaluation CLI: AEGIS vs. baseline on collected incidents |
@@ -261,7 +264,7 @@ Copy `.env.example` to `.env` and set `GEMINI_API_KEY` (git-ignored) to use Gemi
 | Path | What |
 |---|---|
 | `app/`, `components/`, `lib/` | Next.js app: landing page, `/login`, `/dashboard` (platform confidence), `/workbench`, built-in fallback handlers |
-| `backend/` | FastAPI service, Gemini and ADK integration, citation verifier, migrations, evaluation, 82 tests |
+| `backend/` | FastAPI service, Gemini and ADK integration, citation verifier, migrations, evaluation, 94 tests |
 | `harness/` | fault-injection and telemetry-collection scripts for the OpenTelemetry Demo, 12-fault catalogue |
 | `docs/` | [evaluation method](docs/EVALUATION.md), [scenarios](docs/SCENARIOS.md), [deployment](docs/DEPLOYMENT.md), [requirements status](docs/REQUIREMENTS_PROGRESS.md), [practitioner feedback plan](docs/PRACTITIONER_FEEDBACK.md), saved result files |
 | `render.yaml`, `docker-compose.yml` | Render blueprint for the API; local PostgreSQL |
