@@ -16,6 +16,17 @@ _TOOLING = {"flagd", "otelcollector", "jaeger", "prometheus", "grafana", "opense
 EXPORT_NOISE = re.compile(r"otel-collector|export(?:er)? .*time(?:d )?out|exporter timed out|failed to (?:export|upload)|(?:traces|logs|metrics) export|HttpExporter|PeriodicMetricReader", re.I)
 _BAD_LOG = re.compile(r"\b(?:ERROR|FATAL|CRITICAL)\b|exception|out of memory|OOM|unavailable|refused|timed? ?out", re.I)
 _NORMAL = re.compile(r"\(normal: (-?[\d.]+)\)")
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")  # colour codes stick to the level: "[31mERROR"
+_LEVEL = re.compile(r"\b(DEBUG|INFO|WARN(?:ING)?|ERROR|FATAL|CRITICAL)\b", re.I)
+_MEMORY = re.compile(r"\bOOM(?:Killed)?\b|out of memory", re.I)
+_CRASH = re.compile(r"\bpanic:|segmentation fault|core dumped", re.I)
+_RESTART = re.compile(r"\bcrash|\brestarted\b|\bexit(?:ed)?(?: with)? code [1-9]|\bkilled\b", re.I)  # only in events: a log line can talk about another service
+_SOLVED = re.compile(r"\b(?:retry|retried)\b.*\bsucceeded|\brecovered\b", re.I)
+_NOT_FOUND = re.compile(r"\b404\b")  # the caller asked for something that does not exist
+_PLANNED = re.compile(r"rolling restart|roll(?:ed )?out", re.I)
+# Signs that a service has a problem of its own, whatever the services it calls are doing. A plain crash is not one: a service can also stop because
+# something it needs is down.
+OWN_FAULT = ("out of memory", "resource nearly full", "restarts")
 _RPC = re.compile(r"([A-Za-z][\w.\-]*)/\w+")
 _LOG_TARGET = re.compile(r"\b(?:calling|call to|connect(?:ing)? to|request to)\s+([A-Za-z][\w.\-]*)", re.I)
 
@@ -56,29 +67,62 @@ def infer_calls(items: list[dict]) -> list[dict]:
     return list(edges.values())
 
 
-def trouble(item: dict) -> str | None:
-    """Why this one item counts as a sign of trouble on its own service, or None."""
-    text, v = item["text"], item.get("value")
+def normal_value(item: dict) -> float | None:
+    """What the service showed without a fault: written in the text by the collector, or as a number next to it."""
+    m = _NORMAL.search(item["text"])
+    b = item.get("baseline")
+    return float(m.group(1)) if m else float(b) if isinstance(b, (int, float)) and not isinstance(b, bool) else None
+
+
+def usual_latency(items: list[dict]) -> dict[str, float]:
+    """Normal latency of each service, so that a request of a service that is always slow is not called slow."""
+    return {i["service"]: u for i in items if i["kind"] == "metric" and "latency" in i["text"] and (u := normal_value(i)) is not None}
+
+
+def slower(now: float, usual: float) -> bool:
+    """At least twice the normal value and 200 ms more, or, for a fast service, five times and 50 ms more."""
+    return now > max(2 * usual, usual + 200) or now > max(5 * usual, usual + 50)
+
+
+def trouble(item: dict, usual_ms: float | None = None) -> str | None:
+    """Why this one item counts as a sign of trouble on its own service, or None. usual_ms: the normal latency of that service, if known."""
+    text, v = _ANSI.sub("", item["text"]), item.get("value")
+    if item["kind"] == "event":
+        return "out of memory" if _MEMORY.search(text) else "crash or restart" if (_RESTART.search(text) or _CRASH.search(text)) and not _PLANNED.search(text) else None
     if item["kind"] == "span":
-        if "[error" in text:
+        if "[error" in text and not _NOT_FOUND.search(text):
             return "failed request"
-        return "slow request" if (v or 0) > 1000 else None
+        return "slow request" if (v or 0) > max(1000, 2 * (usual_ms or 0)) else None
     if item["kind"] == "log":
-        return "error log" if _BAD_LOG.search(text) and not EXPORT_NOISE.search(text) else None
+        level = _LEVEL.search(text)
+        if EXPORT_NOISE.search(text) or (level and level.group(1).upper() in ("DEBUG", "INFO")):
+            return None  # "INFO timeout is set to 30 s" is not an error
+        if level and level.group(1).upper().startswith("WARN") and _SOLVED.search(text):
+            return None
+        return "out of memory" if _MEMORY.search(text) else "crash or restart" if _CRASH.search(text) else "error log" if _BAD_LOG.search(text) else None
     if item["kind"] == "metric" and v is not None:
-        m = _NORMAL.search(text)
-        usual = float(m.group(1)) if m else None
+        usual = normal_value(item)
         if "latency" in text:
-            limit = 1000 if usual is None else max(2 * usual, usual + 200)
-            return ("latency above normal" if usual is not None else "high latency") if v > limit else None
+            if usual is None:
+                return "high latency" if v > 1000 else None
+            return "latency above normal" if slower(v, usual) else None
         if "error_rate" in text:
             limit = 0.02 if usual is None else 2 * usual + 0.01
             return ("error rate above normal" if usual is not None else "high error rate") if v > limit else None
-        if re.search(r"(?:memory|cpu)_percent", text) and v > 80:
+        if re.search(r"(?:memory|cpu|disk)_percent", text) and v > max(80, (usual or 0) + 5):
             return "resource nearly full"
-        if "restart_count" in text and v > 0:
+        if "restart_count" in text and v > (usual or 0):
             return "restarts"
+        # A metric with an unknown name: without this rule a queue of 9000 instead of 3 would pass as "no fault".
+        if usual is not None and "percent" not in text and "restart_count" not in text and v > 5 * usual and v > usual + 10:
+            return "value far above normal"
     return None
+
+
+def names_other(item: dict, known: dict[str, str]) -> bool:
+    """An error line about a call to another service speaks about that service more than about its own."""
+    m = _LOG_TARGET.search(item["text"]) if item["kind"] == "log" else None
+    return bool(m and (to := _target(m.group(1), known)) and to != item["service"])
 
 
 def build_map(items: list[dict], dependencies: list[dict] | None = None) -> dict:
@@ -89,7 +133,7 @@ def build_map(items: list[dict], dependencies: list[dict] | None = None) -> dict
         for d in calls if norm(d["from"]) not in _TOOLING and norm(d["to"]) not in _TOOLING
     ]
     names = dict.fromkeys([i["service"] for i in items] + [s for e in edges for s in (e["from"], e["to"])])
-    nodes = {}
+    nodes, usual = {}, usual_latency(items)
     for name in names:
         if norm(name) in _TOOLING:
             continue
@@ -97,7 +141,7 @@ def build_map(items: list[dict], dependencies: list[dict] | None = None) -> dict
         reasons: dict[str, int] = {}
         ids = []
         for i in mine:
-            if why := trouble(i):
+            if why := trouble(i, usual.get(name)):
                 reasons[why] = reasons.get(why, 0) + 1
                 ids.append(i["id"])
         failed_calls = sum(e["errors"] for e in edges if e["to"] == name)
@@ -108,10 +152,22 @@ def build_map(items: list[dict], dependencies: list[dict] | None = None) -> dict
             "status": "trouble" if reasons else ("ok" if mine else "no-data"),
             "reasons": [f"{k} (x{n})" if n > 1 else k for k, n in reasons.items()],
             "evidence": ids[:6],
-            "changed": any(i["kind"] == "event" for i in mine),
+            "changed": any(i["kind"] == "event" and not trouble(i) for i in mine),  # a crash is a sign of trouble, not a change
         }
     bad = {n for n, v in nodes.items() if v["status"] == "trouble"}
     calls_out = {n: {e["to"] for e in edges if e["from"] == n} for n in nodes}
     linked = {s for e in edges for s in (e["from"], e["to"])}
     deepest = sorted(n for n in bad & linked if not (calls_out[n] & bad)) if measured else []
     return {"source": "measured" if measured else ("inferred" if edges else "none"), "nodes": list(nodes.values()), "edges": edges, "deepest": deepest}
+
+
+def blamed(name: str, service_map: dict) -> list[str]:
+    """Services in trouble that this one calls, so it may only be waiting for them. Known only when the calls were measured."""
+    if service_map["source"] != "measured":
+        return []
+    bad = {n["service"] for n in service_map["nodes"] if n["status"] == "trouble"}
+    return sorted({e["to"] for e in service_map["edges"] if e["from"] == name and e["to"] in bad})
+
+
+def own_signs(node: dict) -> list[str]:
+    return [r for r in node["reasons"] if r.startswith(OWN_FAULT)] + (["a recent change"] if node["changed"] else [])

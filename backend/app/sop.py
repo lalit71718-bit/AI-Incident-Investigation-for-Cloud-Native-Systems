@@ -7,11 +7,9 @@ from __future__ import annotations
 
 import re
 
-from .depmap import norm, trouble
+from .depmap import blamed as blamed_by, norm, normal_value, own_signs, trouble, usual_latency
 
 MAX_EVIDENCE = 5
-# Signs that a service has a problem of its own, whatever the services it calls are doing.
-_OWN_FAULT = ("resource nearly full", "restarts")
 
 
 def _step(sid: str, title: str, status: str, finding: str, evidence: list[str] | None = None) -> dict:
@@ -24,10 +22,11 @@ def _names(services) -> str:
 
 
 def _signals(sid: str, title: str, kind: str, items: list[dict], what: str) -> dict:
+    usual = usual_latency(items)
     mine = [i for i in items if i["kind"] == kind]
     if not mine:
         return _step(sid, title, "no-data", f"No {what} were collected.")
-    bad = [i for i in mine if trouble(i)]
+    bad = [i for i in mine if trouble(i, usual.get(i["service"]))]
     if not bad:
         return _step(sid, title, "clear", f"Nothing unusual in {len(mine)} {what}.")
     # one item per service first, so that a noisy service cannot hide the others
@@ -44,7 +43,7 @@ def run_checks(alerts: list[str], items: list[dict], service_map: dict) -> list[
     named = [n for n in names if re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", text, re.I)]
     steps = [_step("alerts", "Read the alerts", "found" if named else "clear", f"The alerts name {_names(named)}." if named else "The alerts do not name a known service.")]
 
-    events = [i for i in items if i["kind"] == "event"]
+    events = sorted((i for i in items if i["kind"] == "event"), key=lambda i: trouble(i) is None)  # crashes first
     steps.append(
         _step("changes", "Look for recent changes", "found", "; ".join(f"{e['service']}: {e['text'][:120]}" for e in events[:3]) + ".", [e["id"] for e in events])
         if events else _step("changes", "Look for recent changes", "no-data", "No change events were collected.")
@@ -79,14 +78,10 @@ def judge(service: str, items: list[dict], service_map: dict) -> dict:
         return {"verdict": "no-signs", "reason": f"{name} shows no sign of trouble in the collected data."}
     if service_map["source"] != "measured":
         return {"verdict": "unclear", "reason": f"{name} shows trouble, but service calls were not recorded, so it could be a victim of another service."}
-    bad = {n["service"] for n in service_map["nodes"] if n["status"] == "trouble"}
-    blamed = sorted({e["to"] for e in service_map["edges"] if e["from"] == name and e["to"] in bad})
+    blamed = blamed_by(name, service_map)
     if not blamed:
         return {"verdict": "fits", "reason": f"{name} shows trouble and no service it calls does."}
-    own = [r for r in node["reasons"] if r.startswith(_OWN_FAULT)]
-    if node["changed"]:
-        own.append("a recent change")
-    if own:
+    if own := own_signs(node):
         return {"verdict": "unclear", "reason": f"{name} calls {_names(blamed)}, which also shows trouble, but it has a sign of its own: {', '.join(own)}."}
     return {"verdict": "victim", "reason": f"{name} calls {_names(blamed)}, which also shows trouble. {name} may only be waiting for it."}
 
@@ -106,3 +101,18 @@ def judgement_step(hypotheses: list[dict]) -> dict:
 
 def needs_second_look(hypotheses: list[dict]) -> bool:
     return bool(hypotheses) and hypotheses[0]["check"]["verdict"] in ("victim", "no-signs")
+
+
+def outcome(hypotheses: list[dict], items: list[dict], service_map: dict) -> dict:
+    """What the investigation as a whole can say: "diagnosis", "no-fault" or "insufficient". Plain rules, for answers from any source.
+    "no-fault" speaks about the collected data only; it does not prove that the system is healthy."""
+    troubled = [n["service"] for n in service_map["nodes"] if n["status"] == "trouble"]
+    if troubled:
+        if hypotheses:
+            return {"outcome": "diagnosis", "outcomeReason": f"Signs of trouble on {_names(troubled)}."}
+        return {"outcome": "insufficient", "outcomeReason": f"There are signs of trouble on {_names(troubled)}, but not enough evidence to name a cause."}
+    kinds = {i["kind"] for i in items}
+    if "metric" not in kinds or not kinds & {"span", "log"}:
+        return {"outcome": "insufficient", "outcomeReason": "Too little was collected to tell whether something is wrong: metrics and either requests or log lines are needed."}
+    normal = any(normal_value(i) is not None for i in items if i["kind"] == "metric")
+    return {"outcome": "no-fault", "outcomeReason": "No sign of a fault in the collected data. This does not prove that the system is healthy." + ("" if normal else " No normal values were available, so only fixed limits were checked.")}

@@ -18,6 +18,9 @@ from .model_identity import ModelIdentityError, OnCall, require_verified, sum_to
 OnStep = Callable[[dict], None]
 
 
+NO_GUESS = "If nothing in the telemetry shows a fault, or it is too little to name a cause, return an empty array [] instead of guessing."
+
+
 def _prompt(alerts: list[str], payload: str, note: str = "", findings: str = "", retry: str = "") -> str:
     return f"""You are an SRE assistant. Using ONLY the telemetry below, rank up to 3 likely root causes of the incident.
 Alerts: {json.dumps(alerts)}
@@ -26,6 +29,7 @@ Alerts: {json.dumps(alerts)}
 Telemetry (JSON array): {payload}
 Rules: cite evidence only by the "id" values above and include the service of each cited item. Do not invent ids. Say "low" confidence when evidence is thin.
 Rank causes, not symptoms: a service that fails only because a service it calls is failing is a victim, so do not name it as a cause unless there is evidence of a fault of its own. The findings are a guide; if the telemetry contradicts them, follow the telemetry and say so.
+{NO_GUESS}
 {retry}Return JSON: an array of {{"title": string, "service": string, "confidence": "low"|"medium"|"high", "rationale": string, "evidence": [{{"id": string, "service": string}}]}}."""
 
 
@@ -53,7 +57,7 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
     if dq["total"] == 0:
         # Nothing to analyse: do NOT call a model (it could only invent), say so plainly.
         push("Data quality", "no telemetry collected for this window; investigation not run")
-        return {**base_dq, "mode": "no-data", "note": "No telemetry was collected for this incident window, so no diagnosis was attempted. Check the collector and the time window.", "redactions": 0, "tokensApprox": 0, "context": {"itemsIn": 0, "itemsSent": 0, "collapsed": 0, "dropped": 0}, "retries": 0, "hypotheses": [], "sop": [], "steps": steps, "latencyMs": round((time.monotonic() - started) * 1000)}
+        return {**base_dq, "mode": "no-data", "note": "No telemetry was collected for this incident window, so no diagnosis was attempted. Check the collector and the time window.", "redactions": 0, "tokensApprox": 0, "context": {"itemsIn": 0, "itemsSent": 0, "collapsed": 0, "dropped": 0}, "retries": 0, "hypotheses": [], "outcome": "insufficient", "outcomeReason": "No telemetry was collected.", "sop": [], "steps": steps, "latencyMs": round((time.monotonic() - started) * 1000)}
     partial = f"Partial telemetry: no {', '.join(dq['missing'])} items in this window; conclusions rest on what is present." if dq["missing"] else None
     if partial:
         push("Data quality", partial)
@@ -103,7 +107,13 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
         sop.apply_judgement(hyps, clean, service_map)
         step = sop.judgement_step(hyps)
         push("Cause or victim", step["finding"])
-        return {"hypotheses": hyps, "sop": [*checks, step]}
+        out = sop.outcome(hyps, clean, service_map)
+        if out["outcome"] != "diagnosis":
+            for h in hyps:  # a model can still name something: it stays visible, but not with confidence
+                h["confidence"] = "low"
+        push("Outcome", out["outcomeReason"])
+        base["context"] = {**base["context"], "outcome": out["outcome"]}  # saved with the run, no database change needed
+        return {"hypotheses": hyps, "sop": [*checks, step], **out}
 
     def audit_step(hyps):
         push("Evidence audit", f"{sum(1 for h in hyps if h['status'] == 'confirmed-by-verifier')}/{len(hyps)} hypotheses fully cited")
@@ -146,7 +156,9 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
                     used.append(again)
                     parsed = json.loads(again.text)
                     second = finalize([h for h in parsed if isinstance(h, dict)][:3] if isinstance(parsed, list) else [], clean)
-                    if second and second[0]["status"] != "unsupported":
+                    if parsed == [] and not any(n["status"] == "trouble" for n in service_map["nodes"]):
+                        outcome, hyps = "The model reconsidered and withdrew its answer.", []
+                    elif second and second[0]["status"] != "unsupported":
                         changed = norm(second[0]["service"]) != norm(hyps[0]["service"])
                         outcome = f"The model reconsidered and {'changed its first answer from ' + hyps[0]['service'] + ' to ' + second[0]['service'] if changed else 'kept its first answer'}."
                         hyps = second
@@ -159,11 +171,11 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
             raise  # a benchmark must stop here, not continue with offline rules
         except (GeminiError, ValueError, RuntimeError, Exception) as e:  # any model-side failure falls back, labelled honestly
             retries = getattr(e, "retries", retries)
-            hyps = finalize(offline_hypotheses(clean), clean)
+            hyps = finalize(offline_hypotheses(clean, service_map), clean)
             push("Gemini hypothesis", "model call failed; fell back to offline rules")
             return done({"mode": "offline-heuristic", "note": f"Gemini unavailable: {e}. Showing the offline rule-based analysis instead.", "retries": retries, "failed": True, "waitedMs": round(getattr(e, "waited_s", 0) * 1000), **conclude(hyps)})
 
-    hyps = finalize(offline_hypotheses(clean), clean)
+    hyps = finalize(offline_hypotheses(clean, service_map), clean)
     push("Offline analysis", "rule-based scoring (no model call: daily Gemini limit reached)" if not allow_gemini else "rule-based scoring (no model; set GEMINI_API_KEY to use Gemini)")
     audit_step(hyps)
     return done({"mode": "offline-heuristic", "note": ("This public demo reached its daily Gemini limit: this is a transparent rule-based analysis, not a model result. Try again tomorrow." if not allow_gemini else "No GEMINI_API_KEY set: this is a transparent rule-based analysis, not a model result."), "retries": 0, **conclude(hyps)})

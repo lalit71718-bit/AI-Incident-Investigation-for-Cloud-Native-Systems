@@ -192,15 +192,14 @@ def offline(inc):
 def test_input_is_what_the_app_reads_back_from_its_database(conn, bench):  # noqa: F811
     real = kb.REPO / "data/incidents"
     assert db_repo.import_collected(conn, real) == 10 and db_repo.import_collected(conn, bench[0] / "known/runs") == 5
-    changed = 0
     for p in [*sorted(real.glob("run-*.json")), *sorted((bench[0] / "known/runs").glob("*.json"))]:
         inc = json.loads(p.read_text(encoding="utf8"))
         stored = db_repo.get_incident(conn, None, inc["id"])
         live = kb.live_input(inc)
         assert seen_by_gemini(stored) == seen_by_gemini(live) == seen_by_gemini(engine_input(inc)), p.name  # Gemini's request never depends on the number
         assert offline(stored) == offline(live), p.name
-        changed += offline(live)[0] != offline(engine_input(inc))[0]
-    assert changed  # the offline rules do depend on it, which is why both results are reported
+        named = [[h["service"] for h in offline(x)[0]] for x in (live, engine_input(inc))]
+        assert named[0] == named[1], p.name  # the rules read the normal value from the text, so the number no longer changes who is named
 
 
 def test_the_result_with_the_number_stays_in_its_own_line(bench, monkeypatch):

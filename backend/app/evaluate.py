@@ -25,6 +25,7 @@ from psycopg.types.json import Jsonb
 from . import config, db, repo
 from .baseline import baseline_raw
 from .core import offline_hypotheses, redact_items
+from .depmap import build_map
 from .gemini import call_gemini
 from .investigate import investigate
 from .isolation import engine_input, public_results, write_answer_report
@@ -83,7 +84,8 @@ def run_eval(conn, *, include_fixtures: bool = False, gemini=call_gemini, invest
         a_runs.append({"rank": rank, "ms": a["latencyMs"], "tokensIn": a.get("tokensIn"), "tokensOut": a.get("tokensOut"), "tokensThinking": (a.get("tokenUsage") or {}).get("thinking"), "error": failure or ("no data" if a["mode"] == "no-data" else None)})
         hyp_lists.append(a["hypotheses"])
         # Second baseline: the free rule-based correlation analyzer (no model), on the same redacted telemetry.
-        r_pred = list(dict.fromkeys(h["service"] for h in offline_hypotheses(redact_items(inc["telemetry"]))))[:3]
+        rule_items = redact_items(inc["telemetry"])
+        r_pred = list(dict.fromkeys(h["service"] for h in offline_hypotheses(rule_items, build_map(rule_items, inc.get("dependencies")))))[:3]
         r_rank = rank_of(r_pred, truth)
         r_runs.append({"rank": r_rank, "ms": 0})
         b_pred, b_rank, b_err = None, None, None

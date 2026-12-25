@@ -1,0 +1,121 @@
+"""How the rules behave on invented incidents (synthetic.py). This is not accuracy on real faults. No network: Gemini is a local fake."""
+import json
+
+import pytest
+from synthetic import CASES, HARDER, UNSEEN, answer, incident
+
+from app import sop
+from app.depmap import build_map, trouble
+from app.gemini import GeminiReply
+from app.investigate import NO_GUESS, investigate
+
+KNOWN_GAPS = {"unseen, cause: traffic falls to zero", "unseen, cause: moderate slowdown", "unseen, cause: slow database and noisy caller, calls measured"}
+ALL = [*CASES, *HARDER, *UNSEEN]
+HEALTHY, FAULTY = incident(CASES[0]), incident(CASES[11])
+
+
+def find(name):
+    return incident(next(c for c in ALL if c[0] == name))
+
+
+@pytest.fixture(autouse=True)
+def key(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.delenv("AEGIS_AGENT", raising=False)
+
+
+def fake(*answers):
+    left, prompts = list(answers), []
+
+    def ask(prompt, key, model):
+        prompts.append(prompt)
+        return GeminiReply(json.dumps(left.pop(0)))
+
+    ask.prompts = prompts
+    return ask
+
+
+def guess(service, ref="m1", confidence="high"):
+    return {"title": f"{service} fault", "service": service, "confidence": confidence, "rationale": "r", "evidence": [{"id": ref, "service": service}]}
+
+
+@pytest.mark.parametrize("case", [pytest.param(c, id=c[0], marks=pytest.mark.xfail(strict=True, reason="known gap") if c[0] in KNOWN_GAPS else ()) for c in ALL])
+def test_offline_rules(case):
+    r = investigate(incident(case), allow_gemini=False)
+    assert answer(r) == case[1]
+    assert r["outcome"] == (case[1] if case[1] in ("no-fault", "insufficient") else "diagnosis") and r["outcomeReason"]
+    for h in r["hypotheses"]:
+        assert h["evidence"] and all(e["verified"] for e in h["evidence"])
+
+
+def test_names_are_unique_and_every_kind_of_answer_is_covered():
+    assert len({c[0] for c in ALL}) == len(ALL) == 43 and KNOWN_GAPS < {c[0] for c in ALL}
+
+
+# ---------- the same outcomes with a model ----------
+def test_model_is_told_that_it_need_not_guess_and_may_name_nothing():
+    ask = fake([])
+    r = investigate(HEALTHY, gemini=ask)
+    assert NO_GUESS in ask.prompts[0] and len(ask.prompts) == 1
+    assert (r["mode"], r["hypotheses"], r["outcome"]) == ("gemini", [], "no-fault") and "does not prove" in r["outcomeReason"]
+    assert r["context"]["outcome"] == "no-fault"  # saved with the run
+
+
+def test_model_can_withdraw_a_guess_about_a_healthy_system():
+    ask = fake([guess("shop")], [])
+    r = investigate(HEALTHY, gemini=ask)
+    assert len(ask.prompts) == 2 and r["hypotheses"] == [] and "withdrew" in r["reconsidered"] and r["outcome"] == "no-fault"
+
+
+def test_a_guess_that_stays_is_shown_without_confidence():
+    r = investigate(HEALTHY, gemini=fake([guess("shop")], [guess("shop")]))
+    assert [(h["service"], h["confidence"]) for h in r["hypotheses"]] == [("shop", "low")] and r["outcome"] == "no-fault"
+
+
+def test_an_empty_answer_never_hides_signs_of_trouble():
+    r = investigate(FAULTY, gemini=fake([]))
+    assert r["outcome"] == "insufficient" and "rates" in r["outcomeReason"]
+    r = investigate(FAULTY, gemini=fake([guess("nowhere", "x")], []))  # the first answer is kept, as before
+    assert r["hypotheses"] and r["outcome"] == "diagnosis"
+
+
+def test_a_real_answer_keeps_its_confidence():
+    r = investigate(FAULTY, gemini=fake([guess("rates", "e2")]))
+    assert r["hypotheses"][0]["confidence"] == "high" and r["outcome"] == "diagnosis"
+
+
+def test_no_telemetry_is_insufficient_and_asks_no_model():
+    ask = fake()
+    assert investigate(find("too little: nothing collected"), gemini=ask)["outcome"] == "insufficient" and not ask.prompts
+
+
+def test_without_normal_values_the_reason_says_so():
+    items = [{**i, "text": i["text"].split(" (normal")[0]} for i in HEALTHY["telemetry"]]
+    o = sop.outcome([], items, build_map(items))
+    assert o["outcome"] == "no-fault" and "only fixed limits" in o["outcomeReason"]
+
+
+# ---------- single signs ----------
+@pytest.mark.parametrize(("kind", "text", "value", "sign"), [
+    ("event", "container restarted, reason: OOMKilled", None, "out of memory"), ("event", "exited with code 137", None, "crash or restart"),
+    ("event", "deployed version 4", None, None), ("event", "rolling restart finished", None, None), ("event", "exited with code 0", None, None),
+    ("log", "INFO out of retries: 0, timeout 30 s", None, None), ("log", "ERROR retry failed", None, "error log"), ("log", "WARN request timed out", None, "error log"),
+    ("log", "ERROR retried, but only part succeeded", None, "error log"),
+    ("metric", "p95_latency_ms (normal: 4)", 120, "latency above normal"), ("metric", "p95_latency_ms (normal: 4)", 40, None), ("metric", "p95_latency_ms (normal: 4000)", 5000, None),
+    ("metric", "memory_percent (normal: 87)", 88, None), ("metric", "memory_percent (normal: 87)", 97, "resource nearly full"), ("metric", "disk_percent", 97, "resource nearly full"),
+    ("metric", "restart_count (normal: 2)", 2, None), ("metric", "queue_length (normal: 3)", 9000, "value far above normal"), ("metric", "queue_length", 9000, None),
+    ("span", "GET /x 404 [error]", 3, None), ("span", "GET /x 500 [error]", 3, "failed request"),
+])
+def test_single_signs(kind, text, value, sign):
+    assert trouble({"id": "1", "kind": kind, "service": "a", "ts": "", "text": text, **({} if value is None else {"value": value})}) == sign
+
+
+def test_a_slow_request_is_judged_by_what_the_service_normally_needs():
+    span = {"id": "1", "kind": "span", "service": "a", "ts": "", "text": "GET /report", "value": 3900}
+    assert trouble(span) == "slow request" and trouble(span, 4000) is None and trouble(span, 100) == "slow request"
+
+
+def test_a_crash_is_not_reported_as_a_change_and_a_change_is():
+    node = lambda case: {n["service"]: n for n in build_map(find(case)["telemetry"])["nodes"]}  # noqa: E731
+    assert node("cause: out of memory, the caller is louder")["rates"]["changed"] is False
+    assert node("cause: a change with errors on the same service")["tax"]["changed"] is True
