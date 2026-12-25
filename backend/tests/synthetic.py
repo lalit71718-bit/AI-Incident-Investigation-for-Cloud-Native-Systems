@@ -76,7 +76,7 @@ HARDER: list[tuple[str, str, list[tuple], list[dict]]] = [
     ("harder, cause: slow at the third layer", "rates", [p95("shop", 30, 235), p95("quotes", 10, 215), p95("rates", 4, 200), ("log", "shop", "INFO request ok")], calls(("shop", "quotes", 40, 0, 215), ("quotes", "rates", 40, 0, 200))),
 ]
 
-# Tried once, after all changes, and the rules were not changed for it. What fails here is a known gap (KNOWN_GAPS).
+# First try: 5 of 8. The rules were then changed for the three that failed.
 UNSEEN: list[tuple[str, str, list[tuple], list[dict]]] = [
     ("unseen, healthy: a little slower on low traffic", NO_FAULT, [*CALM, p95("search", 30, 80)], []),
     ("unseen, healthy: more copies started", NO_FAULT, [*CALM, ("event", "orders", "scaled from 2 to 3 pods")], []),
@@ -86,6 +86,20 @@ UNSEEN: list[tuple[str, str, list[tuple], list[dict]]] = [
     ("unseen, cause: traffic falls to zero", "shop", [*CALM, ("metric", "shop", "requests_per_s (normal: 200)", 0)], []),
     ("unseen, cause: moderate slowdown", "search", [*CALM, p95("search", 200, 380), ("span", "search", "GET /search", 390)], []),
     ("unseen, cause: slow database and noisy caller, calls measured", "stock-db", [p95("stock-db", 3, 900), p95("stock", 9, 950), ("log", "stock", "ERROR query timed out"), ("log", "stock", "ERROR query timed out again"), ("log", "stock", "ERROR query timed out, giving up")], calls(("stock", "stock-db", 30, 0, 900))),
+]
+
+# Written before the rules were changed for the three gaps of UNSEEN, and tried once afterwards: 10 of 10 (8 before). The healthy ones are what such a change could spoil.
+UNSEEN_2: list[tuple[str, str, list[tuple], list[dict]]] = [
+    ("second, healthy: quieter than usual", NO_FAULT, [*CALM, ("metric", "shop", "requests_per_s (normal: 200)", 60)], []),
+    ("second, healthy: a rarely used service gets no requests", NO_FAULT, [*CALM, ("metric", "reports", "requests_per_s (normal: 0.2)", 0)], []),
+    ("second, healthy: errors fall to zero", NO_FAULT, [*CALM, ("metric", "shop", "failed_requests_per_s (normal: 40)", 0)], []),
+    ("second, healthy: usual variation of a slow service", NO_FAULT, [*CALM, p95("reports", 900, 1150), ("span", "reports", "GET /weekly-report", 1150)], []),
+    ("second, healthy: usual variation of a normal service", NO_FAULT, [*CALM, p95("search", 200, 270)], []),
+    ("second, cause: traffic stops behind a crashed gateway", "gateway", [*CALM, ("event", "gateway", "container exited with code 1"), ("metric", "tax", "requests_per_s (normal: 90)", 0), ("metric", "stock", "requests_per_s (normal: 80)", 0)], []),
+    ("second, cause: throughput collapses", "mailer", [*CALM, ("metric", "mailer", "throughput_per_min (normal: 600)", 5)], []),
+    ("second, cause: moderate slowdown passed on to the caller", "tax", [p95("shop", 260, 440), p95("tax", 180, 360), ("log", "shop", "INFO request ok")], calls(("shop", "tax", 50, 0, 360))),
+    ("second, cause: caller with a bug of its own, slightly slow dependency", "ledger", [p95("ledger-db", 100, 210), ("log", "ledger", "ERROR null pointer in rounding"), ("log", "ledger", "ERROR null pointer in rounding (2)"), ("log", "ledger", "ERROR null pointer in rounding (3)"), errors("ledger", 0, 5)], calls(("ledger", "ledger-db", 50, 0, 210))),
+    ("second, cause: two callers time out on one queue", "queue", [p95("queue", 5, 700), ("log", "shop", "ERROR request timed out"), ("log", "shop", "ERROR request timed out (2)"), ("log", "mailer", "ERROR deadline exceeded"), ("log", "mailer", "ERROR deadline exceeded (2)")], calls(("shop", "queue", 40, 0, 700), ("mailer", "queue", 40, 0, 700))),
 ]
 
 
@@ -106,7 +120,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from app.investigate import investigate
 
-    for title, cases in (("first batch", CASES), ("harder batch", HARDER), ("unseen batch", UNSEEN)):
+    for title, cases in (("first batch", CASES), ("harder batch", HARDER), ("unseen batch", UNSEEN), ("second unseen batch", UNSEEN_2)):
         right = 0
         for case in cases:
             r = investigate(incident(case), allow_gemini=False)

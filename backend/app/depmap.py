@@ -23,6 +23,9 @@ _CRASH = re.compile(r"\bpanic:|segmentation fault|core dumped", re.I)
 _RESTART = re.compile(r"\bcrash|\brestarted\b|\bexit(?:ed)?(?: with)? code [1-9]|\bkilled\b", re.I)  # only in events: a log line can talk about another service
 _SOLVED = re.compile(r"\b(?:retry|retried)\b.*\bsucceeded|\brecovered\b", re.I)
 _NOT_FOUND = re.compile(r"\b404\b")  # the caller asked for something that does not exist
+_WAITING = re.compile(r"time[d-]?[ -]?out|deadline|refused|unavailable|unreachable|upstream|connection reset", re.I)
+_TRAFFIC = re.compile(r"request|traffic|throughput|\brps\b|calls_per", re.I)
+_BAD_COUNT = re.compile(r"error|fail|reject|drop|retr|slow|pending|queue|in_flight", re.I)  # fewer of these is good news
 _PLANNED = re.compile(r"rolling restart|roll(?:ed )?out", re.I)
 # Signs that a service has a problem of its own, whatever the services it calls are doing. A plain crash is not one: a service can also stop because
 # something it needs is down.
@@ -80,8 +83,8 @@ def usual_latency(items: list[dict]) -> dict[str, float]:
 
 
 def slower(now: float, usual: float) -> bool:
-    """At least twice the normal value and 200 ms more, or, for a fast service, five times and 50 ms more."""
-    return now > max(2 * usual, usual + 200) or now > max(5 * usual, usual + 50)
+    """At least half as slow again and 100 ms more, or, for a fast service, five times and 50 ms more."""
+    return now > max(1.5 * usual, usual + 100) or now > max(5 * usual, usual + 50)
 
 
 def trouble(item: dict, usual_ms: float | None = None) -> str | None:
@@ -113,10 +116,17 @@ def trouble(item: dict, usual_ms: float | None = None) -> str | None:
             return "resource nearly full"
         if "restart_count" in text and v > (usual or 0):
             return "restarts"
+        if usual is not None and usual >= 1 and v < 0.1 * usual and _TRAFFIC.search(text) and not _BAD_COUNT.search(text):
+            return "traffic far below normal"
         # A metric with an unknown name: without this rule a queue of 9000 instead of 3 would pass as "no fault".
         if usual is not None and "percent" not in text and "restart_count" not in text and v > 5 * usual and v > usual + 10:
             return "value far above normal"
     return None
+
+
+def only_waits(item: dict) -> bool:
+    """An error line that says that something else did not answer."""
+    return bool(_WAITING.search(item["text"]))
 
 
 def names_other(item: dict, known: dict[str, str]) -> bool:
