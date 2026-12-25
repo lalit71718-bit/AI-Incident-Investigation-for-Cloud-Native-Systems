@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 import re
 
+from .depmap import EXPORT_NOISE
+
 MAX_TEXT = 300
 _SEVERE = re.compile(r"ERROR|WARN|OOM|exception|timeout|refused|exit code|slow", re.I)
 _DIGITS = re.compile(r"\d+")
@@ -22,11 +24,13 @@ def signal(i: dict) -> float:
     if i["kind"] == "event":
         return 5.0
     if i["kind"] == "log":
+        if EXPORT_NOISE.search(i["text"]):
+            return 0.4  # the monitoring pipeline failing to export is not a symptom of the incident
         return 3.0 if _SEVERE.search(i["text"]) else 0.3
     if i["kind"] == "span":
         return 1.0 + min(v / 1000, 3)
     if i["kind"] == "metric":
-        return 2.0 if (v > 80 or "latency" in i["text"].lower() or "restart" in i["text"].lower()) else 0.5
+        return 2.0 if (v > 80 or "latency" in i["text"].lower() or "error_rate" in i["text"] or "restart" in i["text"].lower()) else 0.5
     return 0.1
 
 

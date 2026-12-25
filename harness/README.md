@@ -31,6 +31,12 @@ npm run fault:run -- F04
 
 This resets all flags, injects one fault, waits 240 s, collects the window and resets again. Output goes to `data/incidents/` (git-ignored) and appears in the workbench dropdown as `[collected]`.
 
+## What is collected
+
+Each file holds at most 160 items: the change event, all metrics, up to 4 different operations per service (failed ones first, with the error message), then logs (application errors before telemetry-export noise). It also holds `dependencies`: who called whom, with failed calls. Until 25 December 2026 the limit was a plain cut at 90 items, which dropped the change event in all ten scored runs, so faults must be collected again to benefit.
+
+Some demo services write in their error text that a feature flag caused the failure. The collector withholds such messages, because they would give the answer away.
+
 ## Safety and honesty
 
 - Targets only your own local demo (`DEMO_DIR`). Do not point `DEMO_DIR` at anything shared.
