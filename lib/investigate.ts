@@ -1,5 +1,6 @@
 import { type Incident, type TelemetryItem, type EvidenceRef, type VerifiedEvidence, redactItems, verifyEvidence } from "./telemetry";
 import { type CallRecord, fromRest, type IdentitySummary, ModelIdentityError, type OnCall, summarizeIdentity, sumTokens } from "./modelIdentity";
+import { engineInput } from "./isolation";
 
 export type Hypothesis = {
   title: string;
@@ -146,6 +147,7 @@ export type Step = { name: string; detail: string };
 
 export async function investigate(incident: Incident, onStep?: (s: Step) => void, onCall?: OnCall): Promise<Investigation> {
   const started = Date.now();
+  incident = engineInput(incident); // observations only, whatever the caller passes
   const clean = redactItems(incident.telemetry);
   const redactions = clean.filter((c, i) => c.text !== incident.telemetry[i].text).length;
   const steps: Step[] = [];

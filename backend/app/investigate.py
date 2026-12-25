@@ -12,7 +12,8 @@ from .context import select_context
 from .core import assess_data, finalize, offline_hypotheses, redact, redact_items
 from .depmap import build_map, norm
 from .gemini import GeminiError, call_gemini
-from .model_identity import ModelIdentityError, OnCall, sum_tokens, summarize_identity
+from .isolation import engine_input
+from .model_identity import ModelIdentityError, OnCall, require_verified, sum_tokens, summarize_identity
 
 OnStep = Callable[[dict], None]
 
@@ -31,6 +32,7 @@ Rank causes, not symptoms: a service that fails only because a service it calls 
 def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_gemini, agent_runner=run_agent, model_override=None, allow_gemini: bool = True, on_call: OnCall | None = None) -> dict:
     """`on_call` sees the identity record of every Gemini request as it happens; a benchmark uses it to stop (ModelIdentityError)."""
     started = time.monotonic()
+    incident = engine_input(incident)  # observations only, whatever the caller passes
     steps: list[dict] = []
 
     def push(name: str, detail: str):
@@ -85,6 +87,8 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
             note_calls(purpose, getattr(e, "calls", []))
             raise
         note_calls(purpose, reply.calls)
+        if on_call:
+            require_verified(reply.calls)
         return reply
 
     def done(extra: dict) -> dict:
@@ -114,6 +118,8 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
                 m = model_override or recording_model(adk_model_name(model), lambda r: note_calls("agent-step", [r]))
                 os.environ.setdefault("GOOGLE_API_KEY", key)
                 raw, tin, tout = asyncio.run(agent_runner(sent, incident["alerts"], m, counter, service_map=service_map, findings=findings))
+                if on_call:
+                    require_verified(calls)
                 raw = raw[:3]
                 push("Tool calls", f"{counter.get('calls', 0)} tool call(s), {counter.get('items_returned', 0)} items returned to the model")
                 hyps = finalize(raw, clean)

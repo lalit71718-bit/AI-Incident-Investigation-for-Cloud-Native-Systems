@@ -67,6 +67,26 @@ Google can answer a request with another model than the one asked for, so every 
 npm run backend:eval -- --preflight-only      # one tiny Gemini request, no incident
 ```
 
+### Only a verified answer counts
+
+- An answer without a model identity record, or with a missing, malformed or different served model, stops the run. The reason is written to the `INCOMPLETE` report.
+- When a Gemini request fails, the offline rules still answer in the app, but in a benchmark that case is a **miss** with its reason in `aegisFailure`. Before 25 December 2026 a correct offline answer was counted as a hit, so F12 of round 2 would be judged differently today. The published results are not rewritten.
+
+### Correct answers stay with the evaluator
+
+- The engine receives an allowlist of observations: time window, alerts, telemetry and measured service calls (`backend/app/isolation.py`, `lib/isolation.ts`). It never sees the incident id (`run-f01-...`), title, note, provenance or `groundTruth`.
+- Reports, stored results and the API show a neutral case number and whether AEGIS was right, not the correct answer and not the answer given. Older stored results are shown the same way; the records are not changed.
+- `--answer-report FILE` writes the correct answers for the evaluator. The file must be outside the repository.
+- The published results of the ten original faults in `docs/results`, and the confidence page that reads them, still show the true causes. They are public already.
+
+### The known faults of Step 1
+
+`backend/app/known_benchmark.py` scores the 10 original runs and the 13 runs of Step 1. It checks every file against its checksum, refuses held-out runs and has no default model: `GEMINI_MODEL` must name the approved one.
+
+```powershell
+python -m app.known_benchmark --bench <folder> --out result.json            # offline rules only, no Gemini request
+```
+
 A normal investigation in the app does not stop: an engineer still gets the answer, and the mismatch is recorded.
 
 ## Results so far (synthetic only, real Gemini, gemini-2.5-flash, 2026-12-11)

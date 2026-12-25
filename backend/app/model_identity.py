@@ -94,6 +94,26 @@ def summarize_identity(records: list[dict]) -> dict:
     return {"status": status, "requested": sorted({r["requestedModel"] for r in records}), "served": sorted({r["servedModel"] for r in answered if r["servedModel"]})}
 
 
+def require_verified(records: list[dict] | None, expected: str | None = None) -> None:
+    """Fail closed: an answer counts in a benchmark only with a record of the model that gave it."""
+    answered = [r for r in records or [] if r.get("httpStatus") == 200]
+    if not answered:
+        raise ModelIdentityError("Benchmark stopped: an answer arrived without a model identity record, so it is not known which model gave it.")
+    if expected:
+        guard = IdentityGuard(expected)
+        for r in answered:
+            guard(r)
+
+
+def answer_failure(result: dict, expected: str) -> str | None:
+    """Why an investigation of a model benchmark must not count, or None when a verified model answered. Raises ModelIdentityError when a model
+    answered but its identity is missing or wrong. An answer of the offline rules after a failed request is not the model's answer."""
+    if not result["mode"].startswith("gemini"):
+        return result.get("note") or f"no model answer ({result['mode']})"
+    require_verified((result.get("context") or {}).get("geminiCalls"), expected)
+    return None
+
+
 class IdentityGuard:
     """Checks every answered request of a benchmark. A failed request (for example HTTP 429) names no model and stays an ordinary model failure."""
 

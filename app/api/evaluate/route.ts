@@ -1,9 +1,10 @@
 import { callGemini, investigate } from "@/lib/investigate";
 import { baselineRaw } from "@/lib/baseline";
-import { CallRecord, identityGuard, ModelIdentityError, OnCall, Preflight, requirePreflight, summarizeIdentity } from "@/lib/modelIdentity";
+import { type CallRecord, identityGuard, ModelIdentityError, type OnCall, type Preflight, requirePreflight, requireVerified, summarizeIdentity } from "@/lib/modelIdentity";
+import { engineInput } from "@/lib/isolation";
 import { loadIncidents } from "@/lib/store";
-import { rankOf, summarize, costPerIncident, RunScore } from "@/lib/score";
-import { EvalResults, EvalRow, loadResults, saveResults } from "@/lib/results";
+import { rankOf, summarize, costPerIncident, type RunScore } from "@/lib/score";
+import { type EvalResults, type EvalRow, loadResults, saveResults, publicResults } from "@/lib/results";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -50,8 +51,9 @@ async function evaluate(override: string | null) {
   const rows: EvalRow[] = [];
   let aegisMode: "gemini" | "offline-heuristic" = key ? "gemini" : "offline-heuristic";
 
-  for (const { groundTruth, ...inc } of incidents) {
-    // the diagnosis engine never receives the answer
+  for (const [n, { groundTruth, ...stored }] of incidents.entries()) {
+    const id = `case-${String(n + 1).padStart(2, "0")}`;
+    const inc = engineInput(stored, id); // the diagnosis engine never receives the answer, nor the id or note that hint at it
     const truth = groundTruth!.rootCauseService;
     const faultId = groundTruth!.faultId;
     const calls: CallRecord[] = [];
@@ -63,15 +65,19 @@ async function evaluate(override: string | null) {
     const a = await investigate(inc, undefined, onCall);
     if (a.mode !== "gemini") aegisMode = "offline-heuristic"; // any fallback taints the run, so label it honestly
     const aPred = [...new Set(a.hypotheses.map((h) => h.service))].slice(0, 3);
-    const aRank = rankOf(aPred, truth);
-    aegisRuns.push({ incidentId: inc.id, faultId, truth, predicted: aPred, rank: aRank, ms: a.latencyMs, tokensIn: a.tokensIn, tokensOut: a.tokensOut, tokensThinking: a.tokenUsage?.thinking });
+    // The offline rules answering for a failed model is a miss of the model.
+    const aFail = !checked ? null : a.mode === "gemini" ? null : (a.note ?? "no model answer");
+    if (checked && !aFail) requireVerified(a.geminiCalls ?? [], checked.expectedServedModel);
+    const aRank = aFail ? Infinity : rankOf(aPred, truth);
+    aegisRuns.push({ incidentId: inc.id, faultId, truth, predicted: aPred, rank: aRank, ms: a.latencyMs, tokensIn: a.tokensIn, tokensOut: a.tokensOut, tokensThinking: a.tokenUsage?.thinking, error: aFail ?? undefined });
 
     let bPred: string[] | null = null;
     let bRank: number | null = null;
     let bErr: string | undefined;
-    if (key) {
+    if (key && checked) {
       try {
         const b = await baselineRaw(inc, key, model, onCall);
+        requireVerified(b.geminiCalls, checked.expectedServedModel);
         bPred = b.services;
         const r = rankOf(b.services, truth);
         bRank = Number.isFinite(r) ? r : null;
@@ -82,14 +88,14 @@ async function evaluate(override: string | null) {
         baseRuns.push({ incidentId: inc.id, faultId, truth, predicted: [], rank: Infinity, ms: 0, error: bErr }); // failure counts as a miss
       }
     }
-    rows.push({ incidentId: inc.id, faultId, truth, aegis: aPred, baseline: bPred, aegisRank: Number.isFinite(aRank) ? aRank : null, baselineRank: bRank, baselineError: bErr, geminiCalls: calls });
+    rows.push({ case: id, aegisMode: a.mode, aegisFailure: aFail, baselineRan: bPred !== null, aegisRank: Number.isFinite(aRank) ? aRank : null, baselineRank: bRank, baselineError: bErr, geminiCalls: calls });
   }
 
   const aSum = summarize(aegisRuns);
   const bSum = key ? summarize(baseRuns) : null;
   const notes: string[] = [];
   if (!key) notes.push("No GEMINI_API_KEY: only the offline rule-based analyzer ran; there is no model baseline to compare against.");
-  else if (aegisMode !== "gemini") notes.push("At least one AEGIS run fell back to offline rules after a Gemini failure.");
+  else if (aegisMode !== "gemini") notes.push("At least one AEGIS run fell back to offline rules after a Gemini failure; it counts as a miss.");
   if (priceIn === undefined || priceOut === undefined) notes.push("Set GEMINI_PRICE_IN_PER_M and GEMINI_PRICE_OUT_PER_M to report cost; none is assumed.");
   if (override) notes.unshift(`MODEL OVERRIDE: the served model ${override} was accepted explicitly.`);
   if (incidents.length < 12) notes.push(`Only ${incidents.length} scored incident(s); the planned set is 12.`);
@@ -105,5 +111,5 @@ async function evaluate(override: string | null) {
     rows,
   };
   saveResults(results);
-  return Response.json({ results });
+  return Response.json({ results: publicResults(results) });
 }
