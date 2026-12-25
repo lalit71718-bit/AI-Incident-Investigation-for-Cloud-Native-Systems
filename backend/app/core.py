@@ -72,6 +72,23 @@ def finalize(raw: list[dict], items: list[Item]) -> list[dict]:
     return res
 
 
+def merge_same_service(hyps: list[dict]) -> list[dict]:
+    """One answer per service, at the place of its first one. Nothing is lost: the later cause goes into the text and all citations stay, invented
+    ones included, so the status is as careful as for one answer with these citations."""
+    out: dict[str, dict] = {}
+    for n, h in enumerate(hyps):
+        first = out.setdefault(norm(h["service"]) or f"#{n}", h)
+        if first is h:
+            continue
+        first["rationale"] = " ".join(x for x in (first["rationale"], f"Also named for this service: {h['title']}.", h["rationale"]) if x)
+        first["evidence"] = first["evidence"] + [e for e in h["evidence"] if e not in first["evidence"]]
+        good = [e["verified"] for e in first["evidence"]]
+        first["status"] = "confirmed-by-verifier" if good and all(good) else "hypothesis" if any(good) else "unsupported"
+        if first["status"] != "confirmed-by-verifier":
+            first["confidence"] = "low"
+    return list(out.values())
+
+
 # ---------- offline analyzer ----------
 _CAPS = {"error log": 3.0, "failed request": 2.0, "slow request": 3.0}
 

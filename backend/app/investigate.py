@@ -9,7 +9,7 @@ from typing import Callable
 from . import config, sop
 from .agent import adk_model_name, recording_model, run_agent
 from .context import select_context
-from .core import assess_data, finalize, offline_hypotheses, redact, redact_items
+from .core import assess_data, finalize, merge_same_service, offline_hypotheses, redact, redact_items
 from .depmap import build_map, norm
 from .gemini import GeminiError, call_gemini
 from .isolation import engine_input
@@ -132,7 +132,7 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
                     require_verified(calls)
                 raw = raw[:3]
                 push("Tool calls", f"{counter.get('calls', 0)} tool call(s), {counter.get('items_returned', 0)} items returned to the model")
-                hyps = finalize(raw, clean)
+                hyps = merge_same_service(finalize(raw, clean))
                 audit_step(hyps)
                 return done({"mode": "gemini-adk", "model": model, "tokensIn": tin, "tokensOut": tout, "retries": 0, "toolCalls": counter.get("calls", 0), **conclude(hyps)})
             push("Gemini request", f"sending ~{tokens_approx} tokens to {model}")
@@ -142,7 +142,7 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
             parsed = json.loads(reply.text)
             raw = parsed[:3] if isinstance(parsed, list) else []
             push("Gemini hypothesis", f"{model} returned {len(raw)} hypotheses" + (f" after {retries} retries" if retries else ""))
-            hyps = finalize(raw, clean)
+            hyps = merge_same_service(finalize(raw, clean))
             sop.apply_judgement(hyps, clean, service_map)
             used, outcome = [reply], None
             if sop.needs_second_look(hyps):
@@ -155,7 +155,7 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
                     again = ask("second-look", _prompt(incident["alerts"], payload, note, findings, f"Your previous first answer was {json.dumps(hyps[0]['service'])}: {json.dumps(hyps[0]['title'])}. A check objects: {doubt} Think again. Keep the answer if the telemetry supports it, and say why in the rationale.\n"))
                     used.append(again)
                     parsed = json.loads(again.text)
-                    second = finalize([h for h in parsed if isinstance(h, dict)][:3] if isinstance(parsed, list) else [], clean)
+                    second = merge_same_service(finalize([h for h in parsed if isinstance(h, dict)][:3] if isinstance(parsed, list) else [], clean))
                     if parsed == [] and not any(n["status"] == "trouble" for n in service_map["nodes"]):
                         outcome, hyps = "The model reconsidered and withdrew its answer.", []
                     elif second and second[0]["status"] != "unsupported":

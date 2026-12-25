@@ -6,7 +6,7 @@ import pytest
 from synthetic import CASES, HARDER, UNSEEN, UNSEEN_2, _build, answer, calls, incident, p95
 
 from app import sop
-from app.core import offline_hypotheses
+from app.core import finalize, merge_same_service, offline_hypotheses
 from app.depmap import build_map, trouble
 from app.gemini import GeminiReply
 from app.investigate import NO_GUESS, investigate
@@ -138,3 +138,34 @@ def test_many_troubled_services_that_call_each_other_are_ranked_quickly():
 def test_services_that_call_each_other_in_a_circle_end():
     rows = _build([p95(s, 10, 900) for s in "abc"])
     assert len(offline_hypotheses(rows, build_map(rows, calls(("a", "b", 9, 0, 900), ("b", "c", 9, 0, 900), ("c", "a", 9, 0, 900))))) == 3
+
+
+# ---------- weak points found in the small test with Gemini ----------
+def test_model_is_told_which_service_an_error_line_is_about():
+    ask = fake([guess("stock", "m3")])
+    investigate(find("harder, cause: only the caller complains, calls not measured"), gemini=ask)
+    assert "on shop. 3 of them on shop are about failed calls to stock, which points to stock rather than shop. [l" in ask.prompts[0]
+
+
+@pytest.mark.parametrize("line", ["ERROR cannot open file", "ERROR calling shop failed", "ERROR calling nobody failed", "INFO calling stock"])
+def test_no_other_service_is_blamed_without_a_failed_call_to_one_in_the_data(line):
+    items = _build([("log", "shop", line), ("log", "shop", "ERROR other"), ("log", "stock", "INFO ok")])
+    finding = sop.run_checks([], items, build_map(items))[-1]["finding"]
+    assert "look wrong, on shop." in finding and "points to" not in finding
+
+
+def test_answers_for_one_service_become_one_and_lose_nothing():
+    r = investigate(FAULTY, gemini=fake([guess("rates", "e2"), guess("shop", "l3"), {**guess("ratesservice", "e2"), "title": "Too little memory", "evidence": [{"id": "e2", "service": "rates"}]}]))
+    assert [h["service"] for h in r["hypotheses"]] == ["rates", "shop"]
+    first = r["hypotheses"][0]
+    assert first["confidence"] == "high" and first["status"] == "confirmed-by-verifier" and len(first["evidence"]) == 1 and "Too little memory" in first["rationale"]
+
+
+def test_merging_does_not_hide_an_invented_citation():
+    r = investigate(FAULTY, gemini=fake([guess("rates", "e2"), guess("rates", "x99")]))
+    [h] = r["hypotheses"]
+    assert (h["status"], h["confidence"]) == ("hypothesis", "low") and [e["verified"] for e in h["evidence"]] == [True, False]
+
+
+def test_answers_without_a_service_are_not_merged():
+    assert len(merge_same_service(finalize([{"title": "a"}, {"title": "b"}], []))) == 2

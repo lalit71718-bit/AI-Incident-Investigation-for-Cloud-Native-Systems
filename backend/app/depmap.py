@@ -129,10 +129,11 @@ def only_waits(item: dict) -> bool:
     return bool(_WAITING.search(item["text"]))
 
 
-def names_other(item: dict, known: dict[str, str]) -> bool:
-    """An error line about a call to another service speaks about that service more than about its own."""
+def names_other(item: dict, known: dict[str, str]) -> str | None:
+    """The other service in the data that an error line speaks about: "calling stock failed" says more about stock than about the caller."""
     m = _LOG_TARGET.search(item["text"]) if item["kind"] == "log" else None
-    return bool(m and (to := _target(m.group(1), known)) and to != item["service"])
+    to = _target(m.group(1), known) if m else None
+    return to if to != item["service"] else None
 
 
 def build_map(items: list[dict], dependencies: list[dict] | None = None) -> dict:
