@@ -31,7 +31,13 @@ _PLANNED = re.compile(r"rolling restart|roll(?:ed )?out", re.I)
 # something it needs is down.
 OWN_FAULT = ("out of memory", "resource nearly full", "restarts")
 _RPC = re.compile(r"([A-Za-z][\w.\-]*)/\w+")
-_LOG_TARGET = re.compile(r"\b(?:calling|call to|connect(?:ing)? to|request to)\s+([A-Za-z][\w.\-]*)", re.I)
+_WHO = r"[\"'`]?([A-Za-z][\w.\-]*)[\"'`]?"
+# How an error line names the service that it could not use. "connection from stock refused" is not one of them: there stock is the caller.
+_LOG_TARGETS = (
+    re.compile(r"\b(?:calling|call to|connect(?:ing|ion)? to|request to|reach(?:ing)?|(?:no )?(?:response|answer|reply) from|refused by|waiting for|upstream)\s+(?:service\s+)?" + _WHO, re.I),
+    re.compile(r"(?<!from )(?<!client )(?<!caller )(?<![\w.\-])" + _WHO + r"(?::\d+)?\s+(?:(?:is|was)\s+)?(?:(?:connection|request|call)\s+)?(?:refused|reset|timed out|timeout|unavailable|unreachable|not reachable|not responding|did not (?:respond|answer)|"
+               r"does not (?:respond|answer)|(?:answered|returned|responded)(?: with)?(?: http)?(?: status)? 5\d\d)\b", re.I),
+)
 
 
 def norm(name: str) -> str:
@@ -49,17 +55,23 @@ def _target(token: str, known: dict[str, str]) -> str | None:
     return None
 
 
+def _log_target(text: str, known: dict[str, str], own: str) -> str | None:
+    """The service in the data, other than the writer, that an error line says it could not use."""
+    text = _ANSI.sub("", text)
+    return next((to for rx in _LOG_TARGETS for m in rx.finditer(text) if (to := _target(m.group(1), known)) and to != own), None)
+
+
 def infer_calls(items: list[dict]) -> list[dict]:
     known = {norm(i["service"]): i["service"] for i in items}
     edges: dict[tuple[str, str], dict] = {}
     for i in items:
         if i["kind"] == "span":
             m, failed = _RPC.search(i["text"]), "[error" in i["text"]
-        elif i["kind"] == "log" and _BAD_LOG.search(i["text"]) and not EXPORT_NOISE.search(i["text"]):
-            m, failed = _LOG_TARGET.search(i["text"]), True
+            to = _target(m.group(1), known) if m else None
+        elif i["kind"] == "log" and trouble(i):
+            to, failed = _log_target(i["text"], known, i["service"]), True
         else:
             continue
-        to = _target(m.group(1), known) if m else None
         if not to or to == i["service"]:
             continue
         e = edges.setdefault((i["service"], to), {"from": i["service"], "to": to, "calls": 0, "errors": 0, "maxMs": None})
@@ -131,9 +143,7 @@ def only_waits(item: dict) -> bool:
 
 def names_other(item: dict, known: dict[str, str]) -> str | None:
     """The other service in the data that an error line speaks about: "calling stock failed" says more about stock than about the caller."""
-    m = _LOG_TARGET.search(item["text"]) if item["kind"] == "log" else None
-    to = _target(m.group(1), known) if m else None
-    return to if to != item["service"] else None
+    return _log_target(item["text"], known, item["service"]) if item["kind"] == "log" else None
 
 
 def build_map(items: list[dict], dependencies: list[dict] | None = None) -> dict:

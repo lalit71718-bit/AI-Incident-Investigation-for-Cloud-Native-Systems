@@ -11,6 +11,7 @@ from .agent import adk_model_name, recording_model, run_agent
 from .context import select_context
 from .core import assess_data, finalize, merge_same_service, offline_hypotheses, redact, redact_items
 from .depmap import build_map, norm
+from .figures import wrong_figures
 from .gemini import GeminiError, call_gemini
 from .isolation import engine_input
 from .model_identity import ModelIdentityError, OnCall, require_verified, sum_tokens, summarize_identity
@@ -118,6 +119,13 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
     def audit_step(hyps):
         push("Evidence audit", f"{sum(1 for h in hyps if h['status'] == 'confirmed-by-verifier')}/{len(hyps)} hypotheses fully cited")
 
+    def check_figures(hyps):
+        """Only for answers of a model. The rules of AEGIS write no numbers of their own."""
+        for h in hyps:
+            h["figures"] = wrong_figures(h, clean)
+        if n := sum(len(h["figures"]) for h in hyps):
+            push("Number check", f"{n} number(s) in the answers are not in the cited evidence")
+
     if key:
         use_agent = os.environ.get("AEGIS_AGENT", "").lower() == "adk"
         retries = 0
@@ -134,6 +142,7 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
                 push("Tool calls", f"{counter.get('calls', 0)} tool call(s), {counter.get('items_returned', 0)} items returned to the model")
                 hyps = merge_same_service(finalize(raw, clean))
                 audit_step(hyps)
+                check_figures(hyps)
                 return done({"mode": "gemini-adk", "model": model, "tokensIn": tin, "tokensOut": tout, "retries": 0, "toolCalls": counter.get("calls", 0), **conclude(hyps)})
             push("Gemini request", f"sending ~{tokens_approx} tokens to {model}")
             note = (partial + "\n") if partial else ""
@@ -165,6 +174,7 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
                 except (GeminiError, ValueError, TypeError, AttributeError) as e:  # a malformed second answer must not cost us the first
                     retries += getattr(e, "retries", 0)
             audit_step(hyps)
+            check_figures(hyps)
             total = lambda field: sum(getattr(r, field) or 0 for r in used) or None  # noqa: E731
             return done({"mode": "gemini", "model": model, "tokensIn": total("tokens_in"), "tokensOut": total("tokens_out"), "retries": retries + sum(r.retries for r in used[1:]), "waitedMs": round(sum(r.waited_s for r in used) * 1000), "reconsidered": outcome, **conclude(hyps)})
         except ModelIdentityError:
