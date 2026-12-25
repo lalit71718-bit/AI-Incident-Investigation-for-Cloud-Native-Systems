@@ -499,15 +499,14 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
               <div className="mt-4 overflow-x-auto">
                 <table className="font-mono-ui w-full text-left text-xs">
                   <thead className="uppercase tracking-wider opacity-60">
-                    <tr><th scope="col" className="p-2">Fault</th><th scope="col" className="p-2">Truth</th><th scope="col" className="p-2">AEGIS</th><th scope="col" className="p-2">Baseline</th></tr>
+                    <tr><th scope="col" className="p-2">Case</th><th scope="col" className="p-2">AEGIS</th><th scope="col" className="p-2">Baseline</th></tr>
                   </thead>
                   <tbody className="[&_tr]:border-t [&_tr]:border-[rgba(5,5,5,0.09)]">
                     {evalRes.rows.map((r) => (
-                      <tr key={r.incidentId}>
-                        <td className="p-2">{r.faultId}</td>
-                        <td className="p-2">{r.truth}</td>
-                        <td className="p-2">{r.aegisRank ? `rank ${r.aegisRank}` : "miss"} ({r.aegis.join(", ")})</td>
-                        <td className="p-2">{r.baseline ? (r.baselineRank ? `rank ${r.baselineRank}` : "miss") : r.baselineError ? "error" : "not run"}</td>
+                      <tr key={r.case}>
+                        <td className="p-2">{r.case}</td>
+                        <td className="p-2">{r.aegisRank ? `rank ${r.aegisRank}` : r.aegisFailure ? "miss (model failed)" : "miss"}</td>
+                        <td className="p-2">{r.baselineRan ? (r.baselineRank ? `rank ${r.baselineRank}` : "miss") : r.baselineError ? "error" : "not run"}</td>
                       </tr>
                     ))}
                   </tbody>

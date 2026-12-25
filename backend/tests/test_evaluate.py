@@ -4,6 +4,7 @@ import pytest
 
 from app import core, evaluate, gemini, repo
 from app.investigate import investigate
+from app.model_identity import APPROVED_MODEL, from_rest
 from app.scoring import citation_validity, cost_per_incident, norm_service, rank_of, summarize
 
 
@@ -56,15 +57,15 @@ def test_eval_scores_misses_failures_and_reports_not_run(test_db_url, monkeypatc
         c.commit()
 
         def fake_inv(inc):
-            real = investigate(inc, gemini=lambda p, k, m: gemini.GeminiReply(json.dumps([{"title": "t", "service": core_truth[inc["id"]], "confidence": "high", "rationale": "r", "evidence": [{"id": inc["telemetry"][0]["id"], "service": inc["telemetry"][0]["service"]}, {"id": "zz"}]}]), 10, 2))
+            real = investigate(inc, gemini=lambda p, k, m: gemini.GeminiReply(json.dumps([{"title": "t", "service": "wrongservice" if is_cart(inc) else "paymentservice", "confidence": "high", "rationale": "r", "evidence": [{"id": inc["telemetry"][0]["id"], "service": inc["telemetry"][0]["service"]}, {"id": "zz"}]}]), 10, 2, calls=[from_rest(APPROVED_MODEL, 200, 1, {"modelVersion": APPROVED_MODEL})]))
             return real
 
-        core_truth = {"inc-checkout-latency": "paymentservice", "inc-cart-oom": "wrongservice"}
+        is_cart = lambda inc: "cart" in inc["alerts"][0]  # noqa: E731  the engine gets a neutral id
 
         def fake_base(inc, key, model):
-            if inc["id"] == "inc-cart-oom":
+            if is_cart(inc):
                 raise gemini.GeminiError("Gemini request failed (HTTP 429) after 3 retries", 429, 3)
-            return {"services": ["frontend", "paymentservice"], "tokensIn": 500, "tokensOut": 20, "latencyMs": 50}
+            return {"services": ["frontend", "paymentservice"], "tokensIn": 500, "tokensOut": 20, "latencyMs": 50, "geminiCalls": [from_rest(APPROVED_MODEL, 200, 1, {"modelVersion": APPROVED_MODEL})]}
 
         monkeypatch.delenv("AEGIS_AGENT", raising=False)
         res = evaluate.run_eval(c, include_fixtures=True, investigate_fn=fake_inv, baseline_fn=fake_base)

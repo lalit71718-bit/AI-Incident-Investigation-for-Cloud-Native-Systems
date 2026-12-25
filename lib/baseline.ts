@@ -1,6 +1,7 @@
 import { type Incident, redactItems } from "./telemetry";
 import { callGemini } from "./investigate";
 import { type CallRecord, type OnCall, sumTokens } from "./modelIdentity";
+import { engineInput } from "./isolation";
 
 export type BaselineResult = {
   services: string[];
@@ -15,6 +16,7 @@ export type BaselineResult = {
 // no tool calls, no citation verifier. Telemetry is still redacted so secrets never reach the model.
 export async function baselineRaw(incident: Incident, key: string, model: string, onCall?: OnCall): Promise<BaselineResult> {
   const started = Date.now();
+  incident = engineInput(incident); // observations only, whatever the caller passes
   const lines = redactItems(incident.telemetry)
     .map((t) => `${t.ts} [${t.kind}] ${t.service}: ${t.text}${t.value !== undefined ? ` = ${t.value}` : ""}`)
     .join("\n");

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { incidents as fixtures, Incident } from "./telemetry";
+import { incidents as fixtures, type Incident } from "./telemetry";
 
 export type StoredIncident = Incident & {
   source: "fixture" | "collected" | "submitted";

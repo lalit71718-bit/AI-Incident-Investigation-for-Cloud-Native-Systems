@@ -108,6 +108,13 @@ export function identityGuard(expected: string): OnCall {
   };
 }
 
+/** Fail closed: an answer counts in a benchmark only with a record of the approved model. */
+export function requireVerified(rs: CallRecord[], expected: string): void {
+  const a = answered(rs);
+  if (!a.length) throw new ModelIdentityError("Benchmark stopped: an answer arrived without a model identity record, so it is not known which model gave it.");
+  a.forEach(identityGuard(expected));
+}
+
 type Ask = (prompt: string, key: string, model: string, onCall?: OnCall) => Promise<{ text: string }>;
 
 /** Runs before a benchmark. The first failed check ends it. At most one tiny generation request; the report never contains the key.

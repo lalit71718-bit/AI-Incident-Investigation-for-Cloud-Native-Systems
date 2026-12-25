@@ -1,0 +1,4 @@
+# Evidence is checked by checksum, so git must not change its line endings (Windows).
+data/** -text
+docs/results/** -text
+harness/faults.json -text

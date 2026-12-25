@@ -14,6 +14,11 @@ const { APPROVED_MODEL: M, fromRest, identityGuard, ModelIdentityError, prefligh
 const { callGemini, investigate } = await import("../lib/investigate.ts");
 const { baselineRaw } = await import("../lib/baseline.ts");
 
+const { engineInput } = await import("../lib/isolation.ts");
+const { publicResults } = await import("../lib/results.ts");
+const { requireVerified } = await import("../lib/modelIdentity.ts");
+const route = await import("../app/api/evaluate/route.ts");
+
 const KEY = "test-key-that-must-never-appear";
 process.env.GEMINI_API_KEY = KEY;
 process.env.GEMINI_MODEL = M;
@@ -82,4 +87,59 @@ assert.deepEqual(await check(body(["ok"], { modelVersion: `${M}-001` })), [false
 assert.deepEqual(await check(body(["ok"], { modelVersion: `${M}-001` }), {}, M, `${M}-001`), [true, "", 1]);
 assert.deepEqual(await check(body(["ok"], { modelVersion: undefined }), {}, M, `${M}-001`), [false, "Served model", 1]);
 assert.deepEqual(await check(body("words")), [false, "JSON answer", 1]);
+
+// only a verified record counts
+for (const records of [[], [fromRest(M, 429, 1)], [fromRest(M, 200, 1, {})], [fromRest(M, 200, 1, { modelVersion: 7 })], [fromRest(M, 200, 1, { modelVersion: "gemini-2.5-flash" })]]) assert.throws(() => requireVerified(records, M), ModelIdentityError);
+requireVerified([fromRest(M, 503, 1), fromRest(M, 200, 1, { modelVersion: M })], M);
+
+// the correct answer reaches neither the model nor a result
+const X = "zz-canary-answer";
+const marked = { ...inc, id: `run-${X}`, title: X, note: X, expected: X, groundTruth: { faultId: X, type: X, rootCauseService: X }, telemetry: inc.telemetry.map((t) => ({ ...t, label: X })) };
+assert.deepEqual(engineInput(marked, "case-01"), { id: "case-01", title: "", note: "", window: "w", alerts: ["a"], telemetry: inc.telemetry });
+google(body());
+const inner = globalThis.fetch;
+const sent = [];
+globalThis.fetch = (u, init) => (sent.push(String(init?.body ?? "")), inner(u, init));
+assert.ok(!JSON.stringify([await investigate(marked), sent]).includes(X));
+
+// the evaluation route, in an empty folder so that no real run or result is touched
+const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } = await import("node:fs");
+const { tmpdir } = await import("node:os");
+const { join } = await import("node:path");
+const dir = mkdtempSync(join(tmpdir(), "aegis-"));
+const home = process.cwd();
+const evaluate = async (answer, opts) => {
+  google(answer, opts);
+  const res = await route.POST(new Request("http://x/api/evaluate"));
+  return [res.status, await res.text()];
+};
+try {
+  process.chdir(dir);
+  mkdirSync("data/incidents", { recursive: true });
+  writeFileSync("data/incidents/run.json", JSON.stringify({ ...marked, source: "collected" }));
+  let [status, text] = await evaluate(body(good, { modelVersion: "gemini-2.5-flash" }));
+  assert.ok(status === 409 && !text.includes(X) && !existsSync("data/results.json"), "a stopped run is not saved");
+  [status, text] = await evaluate(body());
+  const saved = readFileSync("data/results.json", "utf8");
+  assert.ok(status === 200 && !text.includes(X) && !saved.includes(X));
+  assert.deepEqual([JSON.parse(text).results.rows[0].case, JSON.parse(text).results.rows[0].aegisFailure], ["case-01", null]);
+  // a failed model call is a miss, although the offline rules name the correct service
+  writeFileSync("data/incidents/run.json", JSON.stringify({ ...marked, source: "collected", groundTruth: { faultId: "Z", type: "z", rootCauseService: "pay" } }));
+  const ask = globalThis.fetch;
+  google(body(["ok"]));
+  const fine = globalThis.fetch;
+  let n = 0;
+  globalThis.fetch = async (u, init) => (init?.method === "POST" && ++n > 1 ? Response.json({}, { status: 400 }) : fine(u, init));
+  const failedRun = (await (await route.POST(new Request("http://x/api/evaluate"))).json()).results;
+  globalThis.fetch = ask;
+  assert.deepEqual([failedRun.aegis.summary.top1, failedRun.aegis.summary.failed, failedRun.rows[0].aegisRank], [0, 1, null]);
+  assert.match(failedRun.rows[0].aegisFailure, /HTTP 400/);
+} finally {
+  process.chdir(home);
+  rmSync(dir, { recursive: true });
+}
+
+// results saved earlier are shown without answers
+const old = { at: "", scored: 1, notes: [], rows: [{ incidentId: X, faultId: X, truth: X, aegis: [X], baseline: [X], aegisRank: 1, baselineRank: 1 }], notRun: [{ faultId: "F03", type: X, rootCauseService: X }] };
+assert.ok(!JSON.stringify(publicResults(old)).includes(X) && publicResults(old).rows[0].baselineRan && old.rows[0].truth === X);
 console.log("model identity tests passed");

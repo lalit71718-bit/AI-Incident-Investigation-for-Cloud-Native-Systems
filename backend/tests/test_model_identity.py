@@ -316,10 +316,11 @@ def test_engine_never_receives_the_answer(conn):
 
     def spy(inc, *a):
         seen.append(inc)
-        return {"mode": "gemini", "hypotheses": [], "latencyMs": 1} if not a else {"services": [], "latencyMs": 1}
+        calls = [mi.from_rest(mi.APPROVED_MODEL, 200, 1, {"modelVersion": mi.APPROVED_MODEL})]
+        return {"mode": "gemini", "hypotheses": [], "latencyMs": 1, "context": {"geminiCalls": calls}} if not a else {"services": [], "latencyMs": 1, "geminiCalls": calls}
 
     evaluate.run_eval(conn, include_fixtures=True, investigate_fn=spy, baseline_fn=spy)
-    assert len(seen) == 4 and all("groundTruth" not in i for i in seen)
+    assert len(seen) == 4 and all(set(i) <= {"id", "window", "alerts", "telemetry", "dependencies"} and i["id"].startswith("case-") for i in seen)
 
 
 def test_api_answers_409_and_saves_nothing(conn, monkeypatch, tmp_path):

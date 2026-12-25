@@ -13,3 +13,7 @@ Check the seal from the folder that holds `runs/` and `proof/`:
 ```bash
 sha256sum -c heldout-v2.sha256
 ```
+
+## Known faults
+
+`known-runs.sha256` lists the 13 runs and proof files of Step 1 (outside this repository, like the held-out set). `original-runs.sha256` lists the ten original runs, the rejected ones, the fault definitions and the published results as they were in commit `99848a2`; a backend test checks it. The scorer refuses to run when a file differs.
