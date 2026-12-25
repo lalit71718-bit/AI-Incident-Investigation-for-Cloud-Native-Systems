@@ -43,6 +43,8 @@ type Result = {
   serviceMap?: ServiceMapData;
   sop?: SopStep[];
   reconsidered?: string | null;
+  outcome?: "diagnosis" | "no-fault" | "insufficient"; // absent on results of the built-in rules without a backend
+  outcomeReason?: string;
 };
 type IncidentMeta = { id: string; title: string; window: string; alerts: string[]; source: "fixture" | "collected" | "submitted" };
 type Step = { name: string; detail: string };
@@ -360,6 +362,13 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
                   {result.context && <span className="badge">SENT {result.context.itemsSent}/{result.context.itemsIn} ITEMS</span>}
                 </div>
                 {result.note && <p className="mt-3 rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm">{result.note}</p>}
+                {(result.outcome === "no-fault" || result.outcome === "insufficient") && (
+                  <div role="status" className="mt-3 rounded-2xl border border-[#050505] p-4">
+                    <p className="font-display text-lg">{result.outcome === "no-fault" ? "No fault found in this data" : "Not enough evidence"}</p>
+                    <p className="mt-1 text-sm">{result.outcomeReason}</p>
+                    {result.hypotheses.length > 0 && <p className="mt-1 text-sm">The answers below are guesses of the model that the data does not support.</p>}
+                  </div>
+                )}
                 <ol className="mt-4 flex flex-wrap gap-2 text-xs">
                   {result.steps.map((s, i) => (
                     <li key={i} className="rounded-full border border-[rgba(5,5,5,0.15)] px-3 py-1" title={s.detail}>
@@ -414,7 +423,7 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
 
           <section id="approvals" className="panel p-6">
             <h2 className="panel-header font-display text-xl">Approval gate</h2>
-            {!hyp && <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">Available after an investigation.</p>}
+            {!hyp && <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">{result ? "There is no diagnosis to review." : "Available after an investigation."}</p>}
             {hyp && (
               <div className="mt-3 space-y-4">
                 <p className="text-sm">

@@ -17,7 +17,7 @@ MAX_TOOL_ITEMS = 25  # hard cap on what one tool call can return: keeps context 
 INSTRUCTION = """You are an SRE assistant investigating ONE incident. You have read-only tools over a bounded window of logs, metrics, traces and change events.
 Follow this procedure: 1) list_service_calls, 2) list_changes, 3) query_metrics, 4) query_traces, 5) query_logs. query_logs is refused until steps 1 and 2 are done.
 Then rank up to 3 likely root causes. Rank causes, not symptoms: a service that fails only because a service it calls is failing is a victim. Cite evidence ONLY by the "id" values the tools returned, with the service of each cited item. Never invent ids.
-Use low confidence when evidence is thin. When done, reply with ONLY a JSON array of
+Use low confidence when evidence is thin. If nothing you find shows a fault, or it is too little to name a cause, reply with an empty array [] instead of guessing. When done, reply with ONLY a JSON array of
 {"title": string, "service": string, "confidence": "low"|"medium"|"high", "rationale": string, "evidence": [{"id": string, "service": string}]}."""
 
 

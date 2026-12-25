@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from .depmap import OWN_FAULT, blamed, build_map, names_other, norm, normal_value, own_signs, trouble, usual_latency
+
 Item = dict[str, Any]  # {id, kind, service, ts, text, value?}
 
 # ---------- redaction ----------
@@ -71,56 +73,59 @@ def finalize(raw: list[dict], items: list[Item]) -> list[dict]:
 
 
 # ---------- offline analyzer ----------
-_ERRLOG = re.compile(r"ERROR|WARN|OOM|slow", re.I)
+_CAPS = {"error log": 3.0, "failed request": 2.0, "slow request": 3.0}
 
 
-def offline_hypotheses(items: list[Item]) -> list[dict]:
-    services = list(dict.fromkeys(i["service"] for i in items))
+def _strength(item: Item, why: str, usual_ms: float | None) -> float:
+    v = item.get("value") or 0
+    if why == "slow request":
+        return (v - (usual_ms or 0)) / 1000
+    if why in ("latency above normal", "high latency"):
+        usual = normal_value(item) or 0
+        return min((v - usual) / 1500, 2) + (1 if usual and v > 5 * usual else 0)  # a fast service can be in trouble without being slow in seconds
+    return {"out of memory": 6.0, "crash or restart": 5.0, "restarts": 4.0, "resource nearly full": 3.0, "failed request": 0.5}.get(why, 1.5 if "error rate" in why else 1.0)
 
-    def score(svc: str) -> float:
-        s = 0.0
-        for i in (x for x in items if x["service"] == svc):
-            v = i.get("value") or 0
-            if i["kind"] == "log" and _ERRLOG.search(i["text"]):
-                s += 1
-            if i["kind"] == "span":
-                s += min(v / 1000, 3)
-            if i["kind"] == "metric" and re.search(r"memory_percent|restart_count|cpu_percent", i["text"]) and v > 80:
-                s += 3
-            if i["kind"] == "metric" and "latency" in i["text"]:
-                # With a no-fault control value, only the excess over what the service normally shows counts.
-                excess = max(0, v - i["baseline"]) if isinstance(i.get("baseline"), (int, float)) else v
-                s += min(excess / 1500, 2)
-            if i["kind"] == "metric" and "error_rate" in i["text"] and isinstance(i.get("baseline"), (int, float)):
-                if v > 2 * i["baseline"] + 0.01:
-                    s += 1.5
-            if i["kind"] == "event":
-                s += 2
-        return s
 
-    ranked = sorted(((s, score(s)) for s in services if s != "frontend"), key=lambda r: -r[1])[:3]
+def offline_hypotheses(items: list[Item], service_map: dict | None = None) -> list[dict]:
+    """Rule-based ranking. Only services with a sign of trouble are named; an empty list means that there is none."""
+    service_map = service_map or build_map(items)
+    usual = usual_latency(items)
+    nodes = {n["service"]: n for n in service_map["nodes"]}
+    known = {norm(n): n for n in nodes}
+    if not any(n["status"] == "trouble" for n in nodes.values()):
+        return []
+
+    def rate(name: str) -> float:
+        node, by_reason = nodes[name], {}
+        for i in items:
+            if i["service"] == name and (why := trouble(i, usual.get(name))):
+                by_reason[why] = by_reason.get(why, 0) + _strength(i, why, usual.get(name)) * (0.25 if why == "error log" and names_other(i, known) else 1)
+        s = sum(min(v, _CAPS.get(k, 8.0)) for k, v in by_reason.items())
+        if any(e["to"] == name and e["errors"] for e in service_map["edges"]):
+            s += 2
+        if node["changed"]:
+            s += 2 if s else 0.4  # a change matters most where something is wrong
+        return s / 2 if blamed(name, service_map) and not own_signs(node) else s  # it may only be waiting for a service it calls
+
+    # The web front shows every fault behind it, so it is named only with a fault of its own.
+    named = [n for n, x in nodes.items() if n != "frontend" or any(r.startswith((*OWN_FAULT, "crash")) for r in x["reasons"])]
+    ranked = sorted(((n, rate(n)) for n in named), key=lambda r: -r[1])[:3]
     out = []
-    for idx, (svc, _) in enumerate(ranked):
-        picks = [
-            i
-            for i in items
-            if i["service"] == svc
-            and (
-                i["kind"] == "event"
-                or (i["kind"] == "log" and _ERRLOG.search(i["text"]))
-                or (i["kind"] == "span" and (i.get("value") or 0) > 1000)
-                or (i["kind"] == "metric" and (i.get("value") or 0) > 80)
-            )
-        ]
-        picks.sort(key=lambda i: 0 if i["kind"] == "event" else 1)  # recent changes first
+    for idx, (name, score) in enumerate(r for r in ranked if r[1] > 0):
+        node = nodes[name]
+        picks = [i for i in items if i["service"] == name and (i["kind"] == "event" or trouble(i, usual.get(name)))]
+        if not picks:  # it sent nothing itself: what its callers saw is the evidence
+            callers = {e["from"] for e in service_map["edges"] if e["to"] == name and e["errors"]}
+            picks = [i for i in items if i["service"] in callers and trouble(i, usual.get(i["service"]))]
+        picks.sort(key=lambda i: 0 if i["kind"] == "event" else 1)  # crashes and changes first
+        waits = blamed(name, service_map)
+        why = ", ".join(node["reasons"]) or "a recent change, but no sign of trouble"
         out.append(
             {
-                "title": f"Fault most likely originates in {svc}" if idx == 0 else f"{svc} is affected, possibly a downstream symptom",
-                "service": svc,
+                "title": f"Fault most likely originates in {name}" if idx == 0 else f"{name} is affected, possibly a downstream symptom",
+                "service": name,
                 "confidence": "medium" if idx == 0 else "low",
-                "rationale": "Highest combined signal from its own error/warn logs, slow spans, resource metrics and recent change events."
-                if idx == 0
-                else "Shows symptoms but fewer independent signals than the top-ranked service.",
+                "rationale": f"Signs on {name}: {why}." + (f" It calls {', '.join(waits)}, which also shows trouble." if waits else "") + (" It has the strongest combined signs." if idx == 0 else " Weaker signs than the first answer."),
                 "evidence": [{"id": p["id"], "service": p["service"]} for p in picks[:4]],
             }
         )
