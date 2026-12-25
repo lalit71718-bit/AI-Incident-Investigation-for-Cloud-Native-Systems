@@ -55,8 +55,9 @@ def _pct(x):
 
 def _rows_from_eval(res: dict | None) -> tuple[list[dict], str]:
     if res and res.get("rows"):
-        return [{"faultId": r["faultId"], "truth": r["truth"], "aegis": r["aegis"], "aegisRank": r.get("aegisRank"),
-                 "baseline": r.get("baseline"), "baselineRank": r.get("baselineRank"), "aegisMode": r.get("aegisMode")} for r in res["rows"]], "this deployment's database"
+        # Stored results hold ranks but no correct answers (isolation.public_results), so the page gets the case number and says that they are not shown.
+        return [{"faultId": r["case"], "truth": "not shown", "aegis": ["not shown"], "aegisRank": r.get("aegisRank"),
+                 "baselineRank": r.get("baselineRank"), "aegisMode": r.get("aegisMode")} for r in res["rows"]], "this deployment's database"
     return RECORDED_EVALUATIONS, "recorded results in the repository"
 
 

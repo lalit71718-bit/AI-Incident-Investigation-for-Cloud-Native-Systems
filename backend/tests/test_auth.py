@@ -169,3 +169,34 @@ def test_accuracy_rule_thresholds():
     assert accuracy_confidence(rows([None] * 5))["level"] == "low"
     assert accuracy_confidence(rows([1, 2, 3, None, None]))["level"] == "moderate"        # 60%
     assert accuracy_confidence(rows([1, 2, 3, 1, None]))["level"] == "meets-target"       # 80%
+
+
+def test_platform_works_with_a_stored_evaluation_and_shows_no_answers(client, test_db_url):
+    """A stored evaluation holds ranks but no correct answers (isolation.py). One stored before that rule still holds them, and must not show them."""
+    import psycopg
+    from psycopg.types.json import Jsonb
+
+    from app import evaluate
+
+    old = [{"incidentId": f"run-{n}", "faultId": f"ZZ-CANARY-{n}", "truth": "zz-canary", "aegis": ["zz-canary"], "aegisMode": mode, "aegisRank": rank, "baseline": ["zz-canary"], "baselineRank": base}
+           for n, (mode, rank, base) in enumerate([("gemini", 1, 1), ("gemini", 3, None), ("gemini", None, 2), ("gemini", None, None), ("offline-heuristic", 2, None)])]
+    results = {"at": "2026-12-25", "scored": 5, "model": "m", "rows": old, "notRun": [{"faultId": "F03", "type": "x", "rootCauseService": "zz-canary"}]}
+    signup(client)
+    recorded = client.get("/api/platform").json()["accuracy"]
+    stored = []
+    try:
+        with psycopg.connect(test_db_url) as conn:
+            for n, res in enumerate((results, evaluate.public_results(results)), 1):  # stored by an older version, and by this one
+                stored.append(conn.execute("INSERT INTO eval_runs (id, model, scored, results, at) VALUES (gen_random_uuid(), 'm', 5, %s, now() + %s * interval '1 hour') RETURNING id", (Jsonb(res), n)).fetchone()[0])
+                conn.commit()
+                r = client.get("/api/platform")
+                assert r.status_code == 200 and "zz-canary" not in r.text.lower()
+                acc = r.json()["accuracy"]
+                assert (acc["source"], acc["scored"], acc["top1"], acc["top3"], acc["baselineTop3"], acc["level"]) == ("this deployment's database", 5, 1, 3, 2, "moderate")
+                assert [(x["faultId"], x["aegisRank"]) for x in acc["rows"]] == [("case-01", 1), ("case-02", 3), ("case-03", None), ("case-04", None), ("case-05", 2)]
+                assert all(set(x) == {"faultId", "truth", "aegis", "aegisRank"} and isinstance(x["aegis"], list) and isinstance(x["truth"], str) for x in acc["rows"])  # the shape the dashboard draws
+                assert "Includes case-05, answered by the offline rules" in acc["detail"]
+    finally:
+        with psycopg.connect(test_db_url) as conn:
+            conn.execute("DELETE FROM eval_runs WHERE id = ANY(%s)", (stored,))
+    assert client.get("/api/platform").json()["accuracy"] == recorded  # without a stored evaluation nothing changes
