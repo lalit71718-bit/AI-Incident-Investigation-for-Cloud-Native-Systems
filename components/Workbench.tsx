@@ -25,6 +25,7 @@ type Hyp = {
   evidence: Ev[];
   status: "confirmed-by-verifier" | "hypothesis" | "unsupported";
   check?: Check;
+  figures?: string[]; // numbers in the text that the cited evidence does not contain
 };
 type Result = {
   mode: "gemini" | "gemini-adk" | "offline-heuristic" | "no-data";
@@ -399,9 +400,10 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
                   ))}
                 </div>
                 {hyp && <p className="mt-4 text-sm leading-relaxed">{hyp.rationale}</p>}
+                {!!hyp?.figures?.length && <p role="note" className="mt-2 rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm leading-relaxed"><b>Check the numbers:</b> {hyp.figures.join(" ")}</p>}
                 {hyp?.check && <p className="mt-2 text-sm leading-relaxed"><b>Check:</b> {hyp.check.reason}</p>}
                 {result.hypotheses.length > 0 && (
-                  <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">&ldquo;Citations verified&rdquo; means each cited item exists and belongs to that service, not that the diagnosis is right. Confidence is the {result.mode.startsWith("gemini") ? "model" : "rule set"}&apos;s own rating and is not calibrated.</p>
+                  <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">&ldquo;Citations verified&rdquo; means each cited item exists and belongs to that service, not that the diagnosis or every number in the text is right. Confidence is the {result.mode.startsWith("gemini") ? "model" : "rule set"}&apos;s own rating and is not calibrated.</p>
                 )}
                 {result.sop && result.sop.length > 0 && <SopPanel steps={result.sop} reconsidered={result.reconsidered} />}
               </div>
