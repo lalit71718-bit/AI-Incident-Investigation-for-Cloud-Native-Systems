@@ -81,11 +81,20 @@ npm run backend:eval -- --preflight-only      # one tiny Gemini request, no inci
 
 ### The known faults of Step 1
 
-`backend/app/known_benchmark.py` scores the 10 original runs and the 13 runs of Step 1. It checks every file against its checksum, refuses held-out runs and has no default model: `GEMINI_MODEL` must name the approved one.
+`backend/app/known_benchmark.py` covers only the 13 known runs of Step 1: 7 headline runs, 2 extra runs in their own table, 3 inconclusive runs (described, never marked right or wrong) and 1 invalid run that is not sent. The 10 original runs are not scored by it. It refuses held-out runs and has no default model: `GEMINI_MODEL` must name the approved one.
 
 ```powershell
-python -m app.known_benchmark --bench <folder> --out result.json            # offline rules only, no Gemini request
+# offline rules only, no Gemini request
+python -m app.known_benchmark --bench <folder> --out result.json
+# real Gemini requests, three passes; --answer-report is optional and its file must be outside the repository
+python -m app.known_benchmark --bench <folder> --out result.json --gemini --paid-tier-confirmed-by-owner --answer-report <file>
 ```
+
+- **Three passes** show how stable the answers are. They are repeats of the same scenarios, not further scenarios.
+- **Limits for the whole run:** 123 requests (preflights and retries included), $1.00 and 40 minutes. `--max-requests`, `--max-usd` and `--max-minutes` can lower them, never raise them.
+- **Paid tier:** `--paid-tier-confirmed-by-owner` states that the owner has seen "Paid" as the plan of the key's Google project. AEGIS cannot check this itself, and without the option nothing is sent.
+- **Separate results** for Gemini, the offline rules and the combined system. An offline answer never counts as a Gemini answer.
+- **Checksums** of the evidence are compared before and after every pass. A run that stops for any reason is marked INCOMPLETE and holds no accuracy figures.
 
 A normal investigation in the app does not stop: an engineer still gets the answer, and the mismatch is recorded.
 

@@ -249,7 +249,7 @@ Copy `.env.example` to `.env` and set `GEMINI_API_KEY` (git-ignored) to use Gemi
 |---|---|
 | `npm run typecheck`, `npm run build` | type check and production build |
 | `npm run workbench:test` | intake, approval gate, recovery, audit (Next.js side) |
-| `npm run backend:test` | 181 backend tests against a real throwaway PostgreSQL (needs the `db` container) |
+| `npm run backend:test` | 351 backend tests against a real throwaway PostgreSQL (needs the `db` container) |
 | `npm run harness:test` | fault-harness self-tests (no Docker needed) |
 | `npm run secret:scan` | fails if a file (with `-- --history`, any commit) holds something shaped like a secret |
 | `npm run backend:eval` | evaluation CLI: AEGIS vs. baseline on collected incidents |
