@@ -11,9 +11,40 @@ from typing import Any, Callable
 MAX_TOOL_ITEMS = 25  # hard cap on what one tool call can return: keeps context bounded
 
 INSTRUCTION = """You are an SRE assistant investigating ONE incident. You have read-only tools over a bounded window of logs, metrics, traces and change events.
-Call the tools to look for evidence, then rank up to 3 likely root causes. Cite evidence ONLY by the "id" values the tools returned, with the service of each cited item. Never invent ids.
+Follow this procedure: 1) list_service_calls, 2) list_changes, 3) query_metrics, 4) query_traces, 5) query_logs. query_logs is refused until steps 1 and 2 are done.
+Then rank up to 3 likely root causes. Rank causes, not symptoms: a service that fails only because a service it calls is failing is a victim. Cite evidence ONLY by the "id" values the tools returned, with the service of each cited item. Never invent ids.
 Use low confidence when evidence is thin. When done, reply with ONLY a JSON array of
 {"title": string, "service": string, "confidence": "low"|"medium"|"high", "rationale": string, "evidence": [{"id": string, "service": string}]}."""
+
+
+REQUIRED_FIRST = ("list_service_calls", "list_changes")
+
+
+def build_sop_tools(items: list[dict], counter: dict, service_map: dict) -> list[Callable]:
+    """The telemetry tools plus the service calls, with the order of the procedure enforced: logs are the noisiest source, so they come last."""
+    logs, metrics, traces, changes = build_tools(items, counter)
+    done: list[str] = counter.setdefault("procedure", [])
+
+    def list_service_calls() -> dict:
+        """List which service called which, with failed calls, and the services where the trouble seems to stop. Call this first."""
+        counter["calls"] = counter.get("calls", 0) + 1
+        done.append("list_service_calls")
+        return {"source": service_map["source"], "calls": service_map["edges"][:40], "deepest_trouble": service_map["deepest"]}
+
+    def list_changes(service: str = "") -> dict:
+        """List recent deployment/config change events. Args: service: exact name or empty for all."""
+        done.append("list_changes")
+        return changes(service)
+
+    def query_logs(service: str = "", contains: str = "") -> dict:
+        """Search log lines. Refused until list_service_calls and list_changes were called. Args: service: exact service name or empty for all; contains: case-insensitive substring or empty."""
+        missing = [s for s in REQUIRED_FIRST if s not in done]
+        if missing:
+            counter["refused"] = counter.get("refused", 0) + 1
+            return {"error": f"Procedure: call {' and '.join(missing)} first."}
+        return logs(service, contains)
+
+    return [list_service_calls, list_changes, metrics, traces, query_logs]
 
 
 def build_tools(items: list[dict], counter: dict | None = None) -> list[Callable]:
@@ -45,10 +76,10 @@ def build_tools(items: list[dict], counter: dict | None = None) -> list[Callable
     return [query_logs, query_metrics, query_traces, list_changes]
 
 
-def build_agent(items: list[dict], model: Any, counter: dict | None = None):
+def build_agent(items: list[dict], model: Any, counter: dict, service_map: dict):
     from google.adk.agents import Agent
 
-    return Agent(name="aegis_investigator", model=model, instruction=INSTRUCTION, tools=build_tools(items, counter))
+    return Agent(name="aegis_investigator", model=model, instruction=INSTRUCTION, tools=build_sop_tools(items, counter, service_map))
 
 
 def parse_agent_json(text: str) -> list[dict]:
@@ -60,17 +91,17 @@ def parse_agent_json(text: str) -> list[dict]:
     return data if isinstance(data, list) else []
 
 
-async def run_agent(items: list[dict], alerts: list[str], model: Any, counter: dict) -> tuple[list[dict], int | None, int | None]:
+async def run_agent(items: list[dict], alerts: list[str], model: Any, counter: dict, *, service_map: dict, findings: str = "") -> tuple[list[dict], int | None, int | None]:
     from google.adk.runners import Runner
     from google.adk.sessions import InMemorySessionService
     from google.genai import types
 
-    agent = build_agent(items, model, counter)
+    agent = build_agent(items, model, counter, service_map)
     svc = InMemorySessionService()
     sid = str(uuid.uuid4())
     await svc.create_session(app_name="aegis", user_id="u", session_id=sid)
     runner = Runner(agent=agent, app_name="aegis", session_service=svc)
-    msg = types.Content(role="user", parts=[types.Part(text=f"Alerts: {json.dumps(alerts)}\nInvestigate with your tools.")])
+    msg = types.Content(role="user", parts=[types.Part(text=f"Alerts: {json.dumps(alerts)}\nFindings of the standard checks:\n{findings}\nInvestigate with your tools.")])
     final, tin, tout = "", 0, 0
     async for ev in runner.run_async(user_id="u", session_id=sid, new_message=msg):
         um = getattr(ev, "usage_metadata", None)

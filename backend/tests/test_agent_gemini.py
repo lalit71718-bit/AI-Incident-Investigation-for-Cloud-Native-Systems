@@ -109,8 +109,11 @@ def test_adk_agent_runs_tool_loop_with_fake_model(monkeypatch):
         turn: int = 0
 
         async def generate_content_async(self, llm_request, stream=False):
-            if not any(p.function_response for c in llm_request.contents for p in (c.parts or [])):
-                yield LlmResponse(content=types.Content(role="model", parts=[types.Part(function_call=types.FunctionCall(name="query_logs", args={"service": "pay"}))]))
+            answered = sum(1 for c in llm_request.contents for p in (c.parts or []) if p.function_response)
+            procedure = [("list_service_calls", {}), ("list_changes", {}), ("query_logs", {"service": "pay"})]
+            if answered < len(procedure):
+                name, args = procedure[answered]
+                yield LlmResponse(content=types.Content(role="model", parts=[types.Part(function_call=types.FunctionCall(name=name, args=args))]))
             else:
                 ans = [{"title": "pay slow", "service": "pay", "confidence": "high", "rationale": "r", "evidence": [{"id": "l1", "service": "pay"}]}]
                 yield LlmResponse(content=types.Content(role="model", parts=[types.Part(text="```json\n" + json.dumps(ans) + "\n```")]))
@@ -118,5 +121,5 @@ def test_adk_agent_runs_tool_loop_with_fake_model(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     monkeypatch.setenv("AEGIS_AGENT", "adk")
     r = investigate(INC, model_override=Fake())
-    assert r["mode"] == "gemini-adk" and r["toolCalls"] == 1
+    assert r["mode"] == "gemini-adk" and r["toolCalls"] == 3
     assert r["hypotheses"][0]["status"] == "confirmed-by-verifier"
