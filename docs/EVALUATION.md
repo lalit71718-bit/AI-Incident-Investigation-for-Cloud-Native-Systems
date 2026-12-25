@@ -87,12 +87,12 @@ npm run backend:eval -- --preflight-only      # one tiny Gemini request, no inci
 # offline rules only, no Gemini request
 python -m app.known_benchmark --bench <folder> --out result.json
 # real Gemini requests, three passes; --answer-report is optional and its file must be outside the repository
-python -m app.known_benchmark --bench <folder> --out result.json --gemini --paid-tier-confirmed-by-owner --answer-report <file>
+python -m app.known_benchmark --bench <folder> --out result.json --gemini --free-tier-confirmed-by-owner --answer-report <file>
 ```
 
 - **Three passes** show how stable the answers are. They are repeats of the same scenarios, not further scenarios.
 - **Limits for the whole run:** 123 requests (preflights and retries included), $1.00 and 40 minutes. `--max-requests`, `--max-usd` and `--max-minutes` can lower them, never raise them.
-- **Paid tier:** `--paid-tier-confirmed-by-owner` states that the owner has seen "Paid" as the plan of the key's Google project. AEGIS cannot check this itself, and without the option nothing is sent.
+- **Tier:** state exactly one, `--free-tier-confirmed-by-owner` or `--paid-tier-confirmed-by-owner`, as shown under "Plan" for the key's Google project. AEGIS cannot check this itself, and without the option nothing is sent. On the Free Tier Google may use the content sent to improve its products, and the reported cost is what the paid tier would charge. All limits hold on both.
 - **Separate results** for Gemini, the offline rules and the combined system. An offline answer never counts as a Gemini answer.
 - **Checksums** of the evidence are compared before and after every pass. A run that stops for any reason is marked INCOMPLETE and holds no accuracy figures.
 
