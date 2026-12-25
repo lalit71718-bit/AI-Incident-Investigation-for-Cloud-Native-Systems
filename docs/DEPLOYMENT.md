@@ -40,6 +40,12 @@ Limits: no password reset, email verification or multi-factor authentication; ra
 - Free-tier Gemini inputs may be used by Google to improve products. Only synthetic or demo-app data should be used in public.
 - Without `BACKEND_URL` the site still runs on the built-in Next.js handlers, but on Vercel the file store is not persistent, so use the Render backend for anything beyond a look.
 
+## Speed
+
+- **Sleeping server.** The free Render instance sleeps after about 15 minutes without visitors. `.github/workflows/keep-awake.yml` pings it every 10 minutes, but GitHub may start scheduled jobs late, so open the site before presenting. A paid instance does not sleep; delete the workflow if you move to one. The landing page and the sign-in form also wake the server while the visitor reads.
+- **Distant database.** On 25 December 2026 one session lookup on the live site added about 1.6 s, because every request opened a new database connection. Connections are now pooled and the number of round trips is reduced (`backend/app/db.py`). To gain more, create the Neon project in the same region as the Render service (`render.yaml` sets none, so Render uses its default).
+- `/api/health` no longer touches the database: the host calls it all the time, which would keep a serverless database awake and use up its free hours. Start-up still fails if the database is unreachable.
+
 ## Alert webhook (optional)
 
 Leave `AEGIS_WEBHOOK_TOKEN` unset and the endpoint answers 404. To enable it, add the variable under the Render service's **Environment** tab and give the same value to the alerting tool.

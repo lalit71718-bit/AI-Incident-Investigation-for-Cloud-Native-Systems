@@ -2,13 +2,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/AuthForm";
 import { Logo } from "@/components/Logo";
-import { getSession } from "@/lib/session";
+import { backendUrl, getSession, hasNoSessionCookie, type Session } from "@/lib/session";
 
 export const metadata = { title: "Sign in | AEGIS" };
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
-  const s = await getSession();
+  // Without a session cookie the form can be shown at once; the form itself wakes the API and handles a backend without login.
+  const s: Session = backendUrl() && (await hasNoSessionCookie()) ? { mode: "anon" } : await getSession();
   if (s.mode === "user" || s.mode === "open" || s.mode === "no-backend") redirect("/dashboard");
 
   return (

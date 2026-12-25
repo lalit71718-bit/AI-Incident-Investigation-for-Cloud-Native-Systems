@@ -33,6 +33,7 @@ async def lifespan(app: FastAPI):
         auth.seed_demo_user(conn)
         conn.commit()
     yield
+    db.close_pools()
 
 
 WEBHOOK_PATH = "/api/webhooks/alertmanager"
@@ -42,8 +43,10 @@ app.include_router(auth_routes.router)
 
 
 def _lookup_user(token: str):
-    with db.connect() as conn:
-        return auth.user_for_token(conn, token)
+    if user := auth.cached_user(token):
+        return user
+    with db.read() as conn:
+        return auth.remember_user(token, auth.user_for_token(conn, token))
 
 
 @app.middleware("http")
@@ -94,7 +97,7 @@ def public_result(result: dict, incident: dict, investigation_id: str) -> dict:
 def _run_and_store(incident: dict, on_step=None, actor: str | None = None) -> dict:
     allow = True
     if guard.is_public() and config.gemini_key():
-        with db.connect() as conn:
+        with db.read() as conn:
             allow = repo.gemini_attempts_today(conn) < guard.daily_gemini_cap()
     result = investigate(incident, on_step, allow_gemini=allow)
     with db.connect() as conn:
@@ -106,26 +109,26 @@ def _run_and_store(incident: dict, on_step=None, actor: str | None = None) -> di
 
 @app.get("/api/health")
 def health():
-    with db.connect() as conn:
-        conn.execute("SELECT 1")
+    """Only says that the process is up. It is called every few seconds, so it must not keep the database awake;
+    start-up already fails when the database is unreachable."""
     return {"ok": True}
 
 
 @app.get("/api/stats")
 def stats():
-    with db.connect() as conn:
+    with db.read() as conn:
         return repo.run_stats(conn)
 
 
 @app.get("/api/platform")
 def platform():
-    with db.connect() as conn:
+    with db.read() as conn:
         return platform_status.build(conn)
 
 
 @app.get("/api/investigate")
 def list_incidents():
-    with db.connect() as conn:
+    with db.read() as conn:
         return {"incidents": repo.list_incidents(conn), "geminiConfigured": bool(config.gemini_key()), "backend": "fastapi"}
 
 
@@ -137,8 +140,13 @@ async def run_investigation(request: Request, stream: str | None = None):
         body = await request.json()
     except ValueError:
         return err(400, "invalid JSON")
-    with db.connect() as conn:
-        incident = repo.get_incident(conn, str(body.get("incidentId", "")))
+    wanted = str(body.get("incidentId", ""))
+
+    def load():
+        with db.read() as conn:
+            return repo.get_incident(conn, wanted)
+
+    incident = await _in_thread(load)  # never wait for the database on the event loop: it would freeze every other visitor
     if not incident:
         return err(404, "unknown incident")
     if stream != "1":
@@ -181,16 +189,19 @@ async def submit_incident(request: Request):
     if not v["ok"]:
         return err(400, v["error"])
     inc = {"id": f"sub-{uuid.uuid4().hex[:8]}", "title": redact(v["title"]), "window": v["window"], "alerts": [redact(a) for a in v["alerts"]], "telemetry": v["telemetry"], "note": "Submitted by a user through the intake form; no ground truth."}
-    with db.connect() as conn:
-        repo.save_incident(conn, inc, "submitted", provenance={"origin": "user-submitted through the intake form"})
-        repo.add_audit(conn, inc["id"], "incident_submitted", f"Alert submitted: {inc['title']} ({len(inc['telemetry'])} telemetry items)", actor=actor_of(request))
-        conn.commit()
-    return {
-        "incident": {"id": inc["id"], "title": inc["title"], "window": inc["window"], "alerts": inc["alerts"], "source": "submitted"},
-        "parsedItems": len(inc["telemetry"]),
-        "skippedLines": v["skipped"],
-        "warning": "No telemetry parsed: the investigation will have nothing to cite." if not inc["telemetry"] else None,
-    }
+    def work():
+        with db.connect() as conn:
+            repo.save_incident(conn, inc, "submitted", provenance={"origin": "user-submitted through the intake form"})
+            repo.add_audit(conn, inc["id"], "incident_submitted", f"Alert submitted: {inc['title']} ({len(inc['telemetry'])} telemetry items)", actor=actor_of(request))
+            conn.commit()
+        return {
+            "incident": {"id": inc["id"], "title": inc["title"], "window": inc["window"], "alerts": inc["alerts"], "source": "submitted"},
+            "parsedItems": len(inc["telemetry"]),
+            "skippedLines": v["skipped"],
+            "warning": "No telemetry parsed: the investigation will have nothing to cite." if not inc["telemetry"] else None,
+        }
+
+    return await _in_thread(work)
 
 
 @app.post(WEBHOOK_PATH)
@@ -212,14 +223,17 @@ async def alertmanager_webhook(request: Request):
     inc = built["incident"]
     if not inc:
         return {"created": False, "incidentId": None, "reason": "no firing alerts in this notification"}
-    with db.connect() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (inc["id"],))  # two resends must not both insert
-        created = not repo.get_incident(conn, inc["id"])
-        if created:
-            repo.save_incident(conn, inc, "submitted", provenance={"origin": "Alertmanager webhook"})
-            repo.add_audit(conn, inc["id"], "incident_submitted", f"Alert webhook: {built['received']} firing alert(s) grouped into {len(inc['alerts'])} line(s); {len(inc['telemetry'])} telemetry items", actor="alertmanager webhook")
-            conn.commit()
-    return JSONResponse({"created": created, "incidentId": inc["id"], "received": built["received"], "alerts": inc["alerts"], "telemetryItems": len(inc["telemetry"]), "skippedLines": built["skipped"]}, status_code=201 if created else 200)
+    def work():
+        with db.connect() as conn:
+            conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (inc["id"],))  # two resends must not both insert
+            created = not repo.get_incident(conn, inc["id"])
+            if created:
+                repo.save_incident(conn, inc, "submitted", provenance={"origin": "Alertmanager webhook"})
+                repo.add_audit(conn, inc["id"], "incident_submitted", f"Alert webhook: {built['received']} firing alert(s) grouped into {len(inc['alerts'])} line(s); {len(inc['telemetry'])} telemetry items", actor="alertmanager webhook")
+                conn.commit()
+        return JSONResponse({"created": created, "incidentId": inc["id"], "received": built["received"], "alerts": inc["alerts"], "telemetryItems": len(inc["telemetry"]), "skippedLines": built["skipped"]}, status_code=201 if created else 200)
+
+    return await _in_thread(work)
 
 
 CSV_COLUMNS = ["at", "incidentId", "action", "actor", "detail", "hypothesisIndex", "correction"]
@@ -237,7 +251,7 @@ def export_audit(incidentId: str | None = None, format: str = "json"):
         return err(400, "incidentId is required")
     if format not in ("json", "csv"):
         return err(400, "format must be json or csv")
-    with db.connect() as conn:
+    with db.read() as conn:
         if not repo.get_incident(conn, incidentId):
             return err(404, "unknown incident")
         entries = repo.audit_for(conn, incidentId)
@@ -261,7 +275,7 @@ def _state(conn, incident_id: str) -> tuple[list[dict], str]:
 def get_decisions(incidentId: str | None = None):
     if not incidentId:
         return {"entries": [], "state": None}
-    with db.connect() as conn:
+    with db.read() as conn:
         entries, state = _state(conn, incidentId)
     return {"entries": entries, "state": state}
 
@@ -286,27 +300,31 @@ async def post_decision(request: Request):
             return err(400, "A correction needs a service and a cause.")
         correction = {"service": svc, "cause": cause}
     title = str(b.get("title") or "")[:300]
-    with db.connect() as conn:
-        if not repo.get_incident(conn, str(incident_id)):
-            return err(404, "unknown incident")
-        conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (incident_id,))  # serialises decisions per incident
-        _, before = _state(conn, incident_id)
-        refusal = check_transition(before, action)
-        if refusal:
-            return err(409, refusal, state=before)
-        detail = {
-            "approve": f"Dry-run approved for: {title or 'diagnosis'} (nothing executed; no cluster credentials)",
-            "block": f"Remediation blocked for: {title or 'diagnosis'}",
-            "correct": f"Diagnosis corrected to {correction['service']}: {correction['cause']}" if correction else "",
-            "confirm": f"Diagnosis confirmed: {title}",
-            "reject": f"Diagnosis rejected: {title}",
-        }[action]
-        idx = b.get("hypothesisIndex") if isinstance(b.get("hypothesisIndex"), int) else None
-        entry = repo.add_audit(conn, incident_id, action, detail, idx, correction, actor_of(request))
-        repo.add_decision(conn, incident_id, action, detail, idx, correction, repo.latest_investigation_id(conn, incident_id), actor_of(request))
-        entries, state = _state(conn, incident_id)
-        conn.commit()
-    return {"entry": entry, "entries": entries, "state": state}
+    def work():
+        with db.connect() as conn:
+            if not repo.get_incident(conn, str(incident_id)):
+                return err(404, "unknown incident")
+            conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (incident_id,))  # serialises decisions per incident
+            earlier, before = _state(conn, incident_id)
+            refusal = check_transition(before, action)
+            if refusal:
+                return err(409, refusal, state=before)
+            detail = {
+                "approve": f"Dry-run approved for: {title or 'diagnosis'} (nothing executed; no cluster credentials)",
+                "block": f"Remediation blocked for: {title or 'diagnosis'}",
+                "correct": f"Diagnosis corrected to {correction['service']}: {correction['cause']}" if correction else "",
+                "confirm": f"Diagnosis confirmed: {title}",
+                "reject": f"Diagnosis rejected: {title}",
+            }[action]
+            idx = b.get("hypothesisIndex") if isinstance(b.get("hypothesisIndex"), int) else None
+            entry = repo.add_audit(conn, incident_id, action, detail, idx, correction, actor_of(request))
+            repo.add_decision(conn, incident_id, action, detail, idx, correction, actor_of(request))
+            conn.commit()
+        entries = [*earlier, entry]
+        state = gate_state([e["action"] for e in entries])
+        return {"entry": entry, "entries": entries, "state": state}
+
+    return await _in_thread(work)
 
 
 @app.post("/api/recovery")
@@ -321,25 +339,28 @@ async def post_recovery(request: Request):
     after_text = str(b.get("afterText") or "")
     if len([l for l in after_text.splitlines() if l.strip()]) > LIMITS["lines"]:
         return err(400, f"At most {LIMITS['lines']} telemetry lines.")
-    with db.connect() as conn:
-        incident = repo.get_incident(conn, str(b.get("incidentId")))
-        if not incident:
-            return err(404, "unknown incident")
-        conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (incident["id"],))
-        _, state = _state(conn, incident["id"])
-        refusal = check_transition(state, "recovery_check")
-        if refusal:
-            return err(409, refusal, state=state)
-        after = redact_items(parse_telemetry_text(after_text)[0])
-        report = compare_recovery(redact_items(incident["telemetry"]), after, service)
-        entry = repo.add_audit(conn, incident["id"], "recovery_check", f"Recovery check on {report['service']}: {report['verdict']}. {report['reason']}", actor=actor_of(request))
-        conn.commit()
-    return {"report": report, "entry": entry}
+    def work():
+        with db.connect() as conn:
+            incident = repo.get_incident(conn, str(b.get("incidentId")))
+            if not incident:
+                return err(404, "unknown incident")
+            conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (incident["id"],))
+            _, state = _state(conn, incident["id"])
+            refusal = check_transition(state, "recovery_check")
+            if refusal:
+                return err(409, refusal, state=state)
+            after = redact_items(parse_telemetry_text(after_text)[0])
+            report = compare_recovery(redact_items(incident["telemetry"]), after, service)
+            entry = repo.add_audit(conn, incident["id"], "recovery_check", f"Recovery check on {report['service']}: {report['verdict']}. {report['reason']}", actor=actor_of(request))
+            conn.commit()
+        return {"report": report, "entry": entry}
+
+    return await _in_thread(work)
 
 
 @app.get("/api/evaluate")
 def get_evaluation():
-    with db.connect() as conn:
+    with db.read() as conn:
         return {"results": ev.latest_eval(conn)}
 
 

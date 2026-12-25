@@ -13,6 +13,7 @@ import hmac
 import os
 import re
 import secrets
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -116,14 +117,35 @@ def user_for_token(conn, token: str | None) -> dict | None:
     if not token:
         return None
     return conn.execute(
-        """SELECT u.id,u.email,u.display_name FROM sessions s JOIN users u ON u.id = s.user_id
+        """SELECT u.id,u.email,u.display_name,s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id
            WHERE s.token_hash=%s AND s.expires_at > now()""",
         (_digest(token),),
     ).fetchone()
 
 
+# Signed-in users seen in the last minute, so that a page that makes several calls asks the database once.
+# Signing out removes the entry at once. A session deleted directly in the database can stay valid here for up to CACHE_S.
+CACHE_S = 60
+_CACHE_MAX = 1000
+_seen: dict[str, tuple[float, dict]] = {}
+
+
+def cached_user(token: str) -> dict | None:
+    hit = _seen.get(_digest(token))
+    return hit[1] if hit and time.time() < hit[0] else None
+
+
+def remember_user(token: str, user: dict | None) -> dict | None:
+    if user:
+        if len(_seen) >= _CACHE_MAX:
+            _seen.clear()
+        _seen[_digest(token)] = (min(time.time() + CACHE_S, user["expires_at"].timestamp()), user)
+    return user
+
+
 def delete_session(conn, token: str | None) -> None:
     if token:
+        _seen.pop(_digest(token), None)
         conn.execute("DELETE FROM sessions WHERE token_hash=%s", (_digest(token),))
 
 

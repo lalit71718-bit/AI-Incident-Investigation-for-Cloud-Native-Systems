@@ -245,7 +245,7 @@ Copy `.env.example` to `.env` and set `GEMINI_API_KEY` (git-ignored) to use Gemi
 |---|---|
 | `npm run typecheck`, `npm run build` | type check and production build |
 | `npm run workbench:test` | intake, approval gate, recovery, audit (Next.js side) |
-| `npm run backend:test` | 78 backend tests against a real throwaway PostgreSQL (needs the `db` container) |
+| `npm run backend:test` | 82 backend tests against a real throwaway PostgreSQL (needs the `db` container) |
 | `npm run harness:test` | fault-harness self-tests (no Docker needed) |
 | `npm run secret:scan` | fails if a file (with `-- --history`, any commit) holds something shaped like a secret |
 | `npm run backend:eval` | evaluation CLI: AEGIS vs. baseline on collected incidents |
@@ -261,7 +261,7 @@ Copy `.env.example` to `.env` and set `GEMINI_API_KEY` (git-ignored) to use Gemi
 | Path | What |
 |---|---|
 | `app/`, `components/`, `lib/` | Next.js app: landing page, `/login`, `/dashboard` (platform confidence), `/workbench`, built-in fallback handlers |
-| `backend/` | FastAPI service, Gemini and ADK integration, citation verifier, migrations, evaluation, 78 tests |
+| `backend/` | FastAPI service, Gemini and ADK integration, citation verifier, migrations, evaluation, 82 tests |
 | `harness/` | fault-injection and telemetry-collection scripts for the OpenTelemetry Demo, 12-fault catalogue |
 | `docs/` | [evaluation method](docs/EVALUATION.md), [scenarios](docs/SCENARIOS.md), [deployment](docs/DEPLOYMENT.md), [requirements status](docs/REQUIREMENTS_PROGRESS.md), [practitioner feedback plan](docs/PRACTITIONER_FEEDBACK.md), saved result files |
 | `render.yaml`, `docker-compose.yml` | Render blueprint for the API; local PostgreSQL |

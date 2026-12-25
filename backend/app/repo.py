@@ -17,10 +17,10 @@ def save_incident(conn, inc: dict, source: str, ground_truth: dict | None = None
            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (id) DO NOTHING""",
         (inc["id"], inc["title"], inc["window"], Jsonb(inc["alerts"]), inc.get("note", ""), source, Jsonb(ground_truth) if ground_truth else None, Jsonb(provenance or {}), Jsonb(inc.get("dependencies") or [])),
     )
-    for n, t in enumerate(inc["telemetry"]):
-        conn.execute(
+    with conn.cursor() as cur:  # one batch: a round trip per line would take a minute on a distant database
+        cur.executemany(
             "INSERT INTO telemetry_items (incident_id,id,kind,service,ts,text,value,seq) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
-            (inc["id"], t["id"], t["kind"], t["service"], t["ts"], t["text"], t.get("value"), n),
+            [(inc["id"], t["id"], t["kind"], t["service"], t["ts"], t["text"], t.get("value"), n) for n, t in enumerate(inc["telemetry"])],
         )
 
 
@@ -63,10 +63,13 @@ def list_incidents(conn) -> list[dict]:
 
 
 def get_incident(conn, incident_id: str) -> dict | None:
-    r = conn.execute("SELECT * FROM incidents WHERE id=%s", (incident_id,)).fetchone()
+    r = conn.execute(
+        """SELECT i.*, (SELECT coalesce(json_agg(json_build_object('id',t.id,'kind',t.kind,'service',t.service,'ts',t.ts,'text',t.text,'value',t.value) ORDER BY t.seq), '[]'::json)
+                        FROM telemetry_items t WHERE t.incident_id = i.id) AS telemetry
+           FROM incidents i WHERE i.id=%s""", (incident_id,)).fetchone()
     if not r:
         return None
-    tel = conn.execute("SELECT id,kind,service,ts,text,value FROM telemetry_items WHERE incident_id=%s ORDER BY seq", (incident_id,)).fetchall()
+    tel = r["telemetry"]
     for t in tel:
         if t["value"] is None:
             del t["value"]
@@ -93,16 +96,12 @@ def add_audit(conn, incident_id: str | None, action: str, detail: str, hypothesi
     return {"id": str(r["id"]), "at": r["created_at"].isoformat(), "incidentId": incident_id, "action": action, "detail": detail, "actor": actor, "hypothesisIndex": hypothesis_index, "correction": correction}
 
 
-def add_decision(conn, incident_id: str, action: str, detail: str, hypothesis_index: int | None, correction: dict | None, investigation_id: str | None, actor: str | None = None) -> None:
+def add_decision(conn, incident_id: str, action: str, detail: str, hypothesis_index: int | None, correction: dict | None, actor: str | None = None) -> None:
+    """Linked to the latest investigation of the incident."""
     conn.execute(
-        "INSERT INTO decisions (id,incident_id,investigation_id,action,hypothesis_index,correction,detail,actor) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
-        (str(uuid.uuid4()), incident_id, investigation_id, action, hypothesis_index, Jsonb(correction) if correction else None, detail, actor or ACTOR),
+        "INSERT INTO decisions (id,incident_id,investigation_id,action,hypothesis_index,correction,detail,actor) VALUES (%s,%s,(SELECT id FROM investigations WHERE incident_id=%s ORDER BY created_at DESC LIMIT 1),%s,%s,%s,%s,%s)",
+        (str(uuid.uuid4()), incident_id, incident_id, action, hypothesis_index, Jsonb(correction) if correction else None, detail, actor or ACTOR),
     )
-
-
-def latest_investigation_id(conn, incident_id: str) -> str | None:
-    r = conn.execute("SELECT id FROM investigations WHERE incident_id=%s ORDER BY created_at DESC LIMIT 1", (incident_id,)).fetchone()
-    return str(r["id"]) if r else None
 
 
 def audit_for(conn, incident_id: str) -> list[dict]:
