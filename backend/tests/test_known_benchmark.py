@@ -66,7 +66,7 @@ def bench(tmp_path, monkeypatch):
 
 def start(bench, fake, **kw):
     clock = kw.pop("clock", None) or Clock()
-    return kb.run(bench[0], repo=bench[1], **{"gemini": True, "paid_tier_confirmed": True, "client": fake.client, "clock": clock, "sleep": clock.sleep, **kw})
+    return kb.run(bench[0], repo=bench[1], **{"gemini": True, "tier": "free", "client": fake.client, "clock": clock, "sleep": clock.sleep, **kw})
 
 
 def stopped(bench, fake, match, error=mi.ModelIdentityError, **kw):
@@ -117,7 +117,7 @@ def test_complete_run_counts_groups_passes_and_sources_separately(bench):
     assert head["averageOfRepeats"]["gemini"] == {"top1": 1, "top3": 1} and head["sameGeminiRankInEveryPass"] == 2
     assert head["offlineRulesLiveBehaviour"]["scenarios"] == 2 and "passes" not in head["offlineRulesLiveBehaviour"]
     assert res["extra"]["scenarios"] == 1 and res["extra"]["passes"][0]["gemini"]["top1"] == 1
-    assert res["modelIdentity"]["status"] == "match" and len(res["modelIdentity"]["preflights"]) == 3 and "not verified" in res["paidTier"]
+    assert res["modelIdentity"]["status"] == "match" and len(res["modelIdentity"]["preflights"]) == 3
     free_of_answers(res, *[q.content.decode() for q in f.posts])
     assert KEY not in json.dumps([res, answers])
     assert len(answers) == 12 and answers[0]["restricted"]["truth"] == "pay" and "answers" not in json.dumps(res["rows"])
@@ -166,7 +166,7 @@ def test_miss_reasons(bench, services, truth, reason):
 
 def test_offline_run_sends_nothing(bench):
     f = Script()
-    res = start(bench, f, gemini=False, paid_tier_confirmed=False)
+    res = start(bench, f, gemini=False, tier=None)
     assert not f.posts and not f.gets and res["budget"] is None and "passes" not in res["headline"] and len(res["rows"]) == 4
 
 
@@ -378,10 +378,21 @@ def test_no_other_model_and_no_missing_key(bench, monkeypatch):
     assert not f.posts and not f.gets
 
 
-def test_paid_tier_has_to_be_confirmed(bench):
+@pytest.mark.parametrize("tier", [None, "", "Paid", "standard", True])
+def test_the_tier_has_to_be_confirmed(bench, tier):
     f = Script()
-    stopped(bench, f, "paid tier", paid_tier_confirmed=False)
+    stopped(bench, f, "free or the paid tier", tier=tier)
     assert not f.posts and not f.gets
+
+
+@pytest.mark.parametrize("tier", ["free", "paid"])
+def test_the_report_names_the_tier_and_keeps_every_limit(bench, tier):
+    b = start(bench, Script(), tier=tier)["budget"]
+    kept = stopped(bench, Script(), "limit of 5 requests", tier=tier, limits={"requests": 5})["budget"]  # a stopped run has sent content too
+    for x in (b, kept):
+        assert x["tier"].startswith(f"{tier.capitalize()} Tier, stated by the owner, not verified") and ("Google may use the content" in x["tier"]) is (tier == "free")
+    assert b["limits"] == {"requests": 123, "usd": 1.0, "minutes": 40} and b["usd"] > 0  # the money limit also holds on the free tier, in case the project is a paid one
+    stopped(bench, Script(first=body(**usage()), simple=body(**usage())), r"limit of \$1.00", tier=tier)
 
 
 # ---------- request limit ----------
@@ -574,7 +585,7 @@ def cli(bench, monkeypatch, tmp_path):
     return go
 
 
-GO = ("--gemini", "--paid-tier-confirmed-by-owner")
+GO = ("--gemini", "--free-tier-confirmed-by-owner")
 
 
 def test_command_line_complete_run(cli, capsys, tmp_path):
@@ -597,8 +608,13 @@ def test_command_line_stopped_run_shows_no_figures(cli, capsys, tmp_path, args):
     free_of_answers(printed, kept)
 
 
-def test_command_line_cannot_raise_a_limit_or_name_another_model(cli, tmp_path):
-    for args in (("--max-requests", "124"), ("--max-usd", "2"), ("--max-minutes", "60"), ("--accept-served-model", "gemini-2.5-flash")):
+def test_command_line_accepts_either_tier(cli):
+    for n, tier in enumerate(kb.TIERS):
+        assert cli(Script(), "--gemini", f"--{tier}-tier-confirmed-by-owner", out=f"{n}.json")["budget"]["tier"] == kb.TIERS[tier]
+
+
+def test_command_line_cannot_raise_a_limit_name_another_model_or_state_both_tiers(cli, tmp_path):
+    for args in (("--max-requests", "124"), ("--max-usd", "2"), ("--max-minutes", "60"), ("--accept-served-model", "gemini-2.5-flash"), ("--paid-tier-confirmed-by-owner",)):  # the last one contradicts GO
         f = Script()
         with pytest.raises(SystemExit):
             cli(f, *GO, *args)

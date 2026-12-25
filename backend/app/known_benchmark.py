@@ -1,7 +1,7 @@
 """Benchmark A: the 13 known runs of Step 1, which are kept outside this repository.
 
   python -m app.known_benchmark --bench DIR --out result.json [--answer-report FILE]                offline rules only, no request
-  python -m app.known_benchmark --bench DIR --out result.json --gemini --paid-tier-confirmed-by-owner [--answer-report FILE]
+  python -m app.known_benchmark --bench DIR --out result.json --gemini (--free-tier-confirmed-by-owner | --paid-tier-confirmed-by-owner) [--answer-report FILE]
 
 DIR holds known/runs, known/proof, known.sha256, validity.json and validity.sha256. The checksum lists are compared before and after every pass.
 Every Gemini request and every retry goes through Meter, which stops the run before a limit would be passed. The limits can be lowered, never raised.
@@ -42,6 +42,10 @@ VALIDITY_SHA256 = "0a4c3c7873fa2a1a0fc96c5614851203fe2613240a963931e7d8ac0c3ecba
 PASSES = 3
 LIMITS = {"requests": 123, "usd": 1.00, "minutes": 40}  # approved ceilings for the whole run, preflights and retries included
 FAILURES_IN_A_ROW = 3
+TIERS = {  # what the owner of the Gemini project states; no response of Google shows it, so AEGIS cannot verify it
+    "free": "Free Tier, stated by the owner, not verified by AEGIS. Google may use the content sent to improve its products. The amount is what the paid tier would charge.",
+    "paid": "Paid Tier, stated by the owner, not verified by AEGIS.",
+}
 GAP_S = 5.0
 
 # Money is counted in whole units of $0.0000001, so sums are exact. Standard paid tier of the approved model, read on 25 December 2026:
@@ -163,7 +167,8 @@ class Meter:
     Before a request is sent, its highest possible price is reserved. The reservation is replaced by the real price when Google reports it and is
     returned when Google answers with an error (4xx and 5xx are not billed). After a timeout, or without token numbers, it stays spent."""
 
-    def __init__(self, client: httpx.Client, limits: dict, signs: dict[str, re.Pattern], *, clock=time.monotonic, sleep=time.sleep):
+    def __init__(self, client: httpx.Client, limits: dict, signs: dict[str, re.Pattern], *, tier: str | None = None, clock=time.monotonic, sleep=time.sleep):
+        self.tier = tier
         self.client, self.limits, self.signs, self.clock, self.sleep = client, limits, signs, clock, sleep
         self.sent = self.units = self.reserved = self.failures = self.unknown_cost = 0
         self.paced = 0.0
@@ -240,7 +245,7 @@ class Meter:
 
     def report(self) -> dict:
         errors = {str(k): v for k, v in sorted(self.statuses.items()) if k != 200}
-        return {"limits": self.limits, "requestsSent": self.sent, "answered": self.statuses[200], "errors": errors, "noAnswer": self.sent - sum(self.statuses.values()),
+        return {"tier": TIERS.get(self.tier), "limits": self.limits, "requestsSent": self.sent, "answered": self.statuses[200], "errors": errors, "noAnswer": self.sent - sum(self.statuses.values()),
                 "usd": self.units / UNITS, "usdIsUpperBound": bool(self.unknown_cost or self.sent != sum(self.statuses.values())), "answersWithoutTokenCounts": self.unknown_cost,
                 "tokens": dict(self.tokens), "minutes": round((self.clock() - self.started) / 60, 2)}
 
@@ -387,13 +392,13 @@ def public_row(r: dict) -> dict:
     return {k: {f: r[k][f] for f in PUBLIC_LINE if f in r[k]} if isinstance(r[k], dict) else r[k] for k in PUBLIC if k in r}
 
 
-def run(bench: Path, *, gemini: bool = False, paid_tier_confirmed: bool = False, limits: dict | None = None, client: httpx.Client | None = None, repo: Path | None = None,
+def run(bench: Path, *, gemini: bool = False, tier: str | None = None, limits: dict | None = None, client: httpx.Client | None = None, repo: Path | None = None,
         answers: list | None = None, clock=time.monotonic, sleep=time.sleep) -> dict:
     """The result holds no correct answers; `answers` collects the full rows separately, after a complete run only.
     Raises ModelIdentityError or EvidenceError instead of scoring; the exception then carries the used budget as `budget`."""
     repo, limits = repo or REPO, checked_limits(limits)
-    if gemini and not paid_tier_confirmed:
-        raise Stop("Nothing was sent: the owner of the Gemini project has not confirmed that it is on the paid tier.")
+    if gemini and tier not in TIERS:
+        raise Stop("Nothing was sent: the owner of the Gemini project has not confirmed whether it is on the free or the paid tier.")
     if gemini and os.environ.get("AEGIS_AGENT"):
         raise Stop("Nothing was sent: AEGIS_AGENT is set. The agent path sends its own requests, which the limits of this scorer would not see.")
     passes, rows, checks, meter = PASSES if gemini else 1, [], [], None
@@ -405,7 +410,7 @@ def run(bench: Path, *, gemini: bool = False, paid_tier_confirmed: bool = False,
             cases = load_cases(bench, repo)
             sent = [c for c in cases if c["group"] != "excluded"]
             if gemini:
-                meter = meter or Meter(http, limits, leak_signs(cases), clock=clock, sleep=sleep)
+                meter = meter or Meter(http, limits, leak_signs(cases), tier=tier, clock=clock, sleep=sleep)
                 before = meter.sent
                 checks.append(require_preflight(config.gemini_key(), config.gemini_model(), client=http))
                 preflight_requests += meter.sent - before
@@ -422,7 +427,6 @@ def run(bench: Path, *, gemini: bool = False, paid_tier_confirmed: bool = False,
             "headline": group_report(rows, "headline", passes, gemini), "extra": group_report(rows, "extra", passes, gemini), "inconclusive": group_report(rows, "inconclusive", passes, gemini),
             "limits": ["Too few scenarios for a reliable accuracy figure.", "There are no recordings without a fault, so false alarms on a healthy system are not measured.",
                        "Some normal values were recorded while an earlier fault still had an effect."],
-            "paidTier": "stated by the owner, not verified by AEGIS" if gemini else None,
             "modelIdentity": {**summarize_identity(guard.records), "expected": guard.expected, "preflights": checks} if gemini else None,
             "budget": meter.report() if gemini else None,
             "rows": [public_row(r) for r in rows],
@@ -452,7 +456,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--bench", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--gemini", action="store_true", help=f"real Gemini requests, {PASSES} passes")
-    ap.add_argument("--paid-tier-confirmed-by-owner", action="store_true", help="the owner has seen Plan = Paid for the project of this key")
+    plan = ap.add_mutually_exclusive_group()
+    for t in TIERS:
+        plan.add_argument(f"--{t}-tier-confirmed-by-owner", dest="tier", action="store_const", const=t, help=f"the owner has seen Plan = {t.capitalize()} for the project of this key")
     for k, kind in (("requests", int), ("usd", float), ("minutes", float)):
         ap.add_argument(f"--max-{k}", type=kind, help=f"lower the limit of {LIMITS[k]}")
     ap.add_argument("--answer-report", metavar="FILE", help="write the full rows with the correct answers to FILE, outside the repository")
@@ -467,7 +473,7 @@ def main(argv: list[str] | None = None) -> None:
         write_answer_report(a.answer_report, [])  # refuse a wrong place before anything runs
     answers: list[dict] = []
     try:
-        res = run(a.bench, gemini=a.gemini, paid_tier_confirmed=a.paid_tier_confirmed_by_owner, limits=limits, answers=answers)
+        res = run(a.bench, gemini=a.gemini, tier=a.tier, limits=limits, answers=answers)
     except (Exception, KeyboardInterrupt) as e:
         out = incomplete(e)
         a.out.write_text(json.dumps(out, indent=1), encoding="utf8")
