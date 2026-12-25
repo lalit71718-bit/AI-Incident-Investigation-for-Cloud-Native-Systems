@@ -6,9 +6,10 @@ import json
 
 from .core import redact_items
 from .gemini import call_gemini
+from .model_identity import OnCall, sum_tokens
 
 
-def baseline_raw(incident: dict, key: str, model: str, gemini=call_gemini) -> dict:
+def baseline_raw(incident: dict, key: str, model: str, gemini=call_gemini, on_call: OnCall | None = None) -> dict:
     import time
 
     t0 = time.monotonic()
@@ -22,7 +23,20 @@ Telemetry:
 {lines}
 
 Which service is the root cause? Return JSON: an array of up to 3 service names, most likely first."""
-    reply = gemini(prompt, key, model)
+
+    def note_calls(records: list[dict]) -> list[dict]:
+        for r in records:
+            r["purpose"] = "raw-baseline"
+            if on_call:
+                on_call(r)
+        return records
+
+    try:
+        reply = gemini(prompt, key, model)
+    except Exception as e:
+        note_calls(getattr(e, "calls", []))
+        raise
+    calls = note_calls(reply.calls)
     parsed = json.loads(reply.text)
     services = [x for x in (parsed if isinstance(parsed, list) else []) if isinstance(x, str)][:3]
-    return {"services": services, "tokensIn": reply.tokens_in, "tokensOut": reply.tokens_out, "retries": reply.retries, "latencyMs": round((time.monotonic() - t0) * 1000)}
+    return {"services": services, "tokensIn": reply.tokens_in, "tokensOut": reply.tokens_out, "retries": reply.retries, "latencyMs": round((time.monotonic() - t0) * 1000), "geminiCalls": calls, "tokenUsage": sum_tokens(calls)}

@@ -1,4 +1,5 @@
-import { Incident, TelemetryItem, EvidenceRef, VerifiedEvidence, redactItems, verifyEvidence } from "./telemetry";
+import { type Incident, type TelemetryItem, type EvidenceRef, type VerifiedEvidence, redactItems, verifyEvidence } from "./telemetry";
+import { type CallRecord, fromRest, type IdentitySummary, ModelIdentityError, type OnCall, summarizeIdentity, sumTokens } from "./modelIdentity";
 
 export type Hypothesis = {
   title: string;
@@ -17,6 +18,9 @@ export type Investigation = {
   tokensApprox: number;
   tokensIn?: number; // real usage reported by the API
   tokensOut?: number;
+  geminiCalls?: CallRecord[]; // one per request, failed ones included; absent on older results
+  tokenUsage?: ReturnType<typeof sumTokens>;
+  modelIdentity?: IdentitySummary;
   hypotheses: Hypothesis[];
   steps: { name: string; detail: string }[];
   latencyMs: number;
@@ -100,10 +104,12 @@ function sleep(ms: number) {
 
 export type GeminiReply = { text: string; tokensIn?: number; tokensOut?: number };
 
-export async function callGemini(prompt: string, key: string, model: string): Promise<GeminiReply> {
+export async function callGemini(prompt: string, key: string, model: string, onCall?: OnCall): Promise<GeminiReply> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   let lastStatus = 0;
   for (let attempt = 0; attempt < 4; attempt++) {
+    const t0 = performance.now();
+    const ms = () => Math.round(performance.now() - t0);
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
@@ -111,14 +117,22 @@ export async function callGemini(prompt: string, key: string, model: string): Pr
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: { responseMimeType: "application/json", temperature: 0.1 },
       }),
+    }).catch((e) => {
+      onCall?.(fromRest(model, 0, ms()));
+      throw e;
     });
     if (res.ok) {
-      const data = await res.json();
+      const data = await res.json().catch((e) => {
+        onCall?.(fromRest(model, res.status, ms(), null, res.headers));
+        throw e;
+      });
+      onCall?.(fromRest(model, res.status, ms(), data, res.headers));
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!text) throw new Error("empty model response");
       return { text, tokensIn: data?.usageMetadata?.promptTokenCount, tokensOut: data?.usageMetadata?.candidatesTokenCount };
     }
     lastStatus = res.status;
+    onCall?.(fromRest(model, res.status, ms(), null, res.headers));
     if (res.status === 429 || res.status >= 500) {
       await sleep(600 * 2 ** attempt); // bounded exponential backoff
       continue;
@@ -130,7 +144,7 @@ export async function callGemini(prompt: string, key: string, model: string): Pr
 
 export type Step = { name: string; detail: string };
 
-export async function investigate(incident: Incident, onStep?: (s: Step) => void): Promise<Investigation> {
+export async function investigate(incident: Incident, onStep?: (s: Step) => void, onCall?: OnCall): Promise<Investigation> {
   const started = Date.now();
   const clean = redactItems(incident.telemetry);
   const redactions = clean.filter((c, i) => c.text !== incident.telemetry[i].text).length;
@@ -148,6 +162,9 @@ export async function investigate(incident: Incident, onStep?: (s: Step) => void
   const payload = JSON.stringify(clean.map(({ id, kind, service, ts, text, value }) => ({ id, kind, service, ts, text, value })));
   const tokensApprox = Math.round(payload.length / 4);
 
+  const calls: CallRecord[] = [];
+  const identity = () => (calls.length ? { geminiCalls: calls, tokenUsage: sumTokens(calls), modelIdentity: summarizeIdentity(calls) } : {});
+
   if (key) {
     const prompt = `You are an SRE assistant. Using ONLY the telemetry below, rank up to 3 likely root causes of the incident.
 Alerts: ${JSON.stringify(incident.alerts)}
@@ -156,7 +173,11 @@ Rules: cite evidence only by the "id" values above and include the service of ea
 Return JSON: an array of {"title": string, "service": string, "confidence": "low"|"medium"|"high", "rationale": string, "evidence": [{"id": string, "service": string}]}.`;
     push({ name: "Gemini request", detail: `sending ~${tokensApprox} tokens to ${model}` });
     try {
-      const reply = await callGemini(prompt, key, model);
+      const reply = await callGemini(prompt, key, model, (r) => {
+        const rec = { ...r, purpose: "first-answer" };
+        calls.push(rec);
+        onCall?.(rec);
+      });
       const text = reply.text;
       const parsed = JSON.parse(text) as RawHypothesis[];
       const raw = Array.isArray(parsed) ? parsed.slice(0, 3) : [];
@@ -166,13 +187,15 @@ Return JSON: an array of {"title": string, "service": string, "confidence": "low
         name: "Evidence audit",
         detail: `${hypotheses.filter((h) => h.status === "confirmed-by-verifier").length}/${hypotheses.length} hypotheses fully cited`,
       });
-      return { mode: "gemini", model, redactions, tokensApprox, tokensIn: reply.tokensIn, tokensOut: reply.tokensOut, hypotheses, steps, latencyMs: Date.now() - started };
+      return { mode: "gemini", model, redactions, tokensApprox, tokensIn: reply.tokensIn, tokensOut: reply.tokensOut, ...identity(), hypotheses, steps, latencyMs: Date.now() - started };
     } catch (e) {
+      if (e instanceof ModelIdentityError) throw e; // a benchmark must stop here, not continue with offline rules
       const hypotheses = finalize(offline(clean), clean);
       push({ name: "Gemini hypothesis", detail: "model call failed; fell back to offline rules" });
       return {
         mode: "offline-heuristic",
         note: `Gemini unavailable: ${(e as Error).message}. Showing the offline rule-based analysis instead.`,
+        ...identity(),
         redactions,
         tokensApprox,
         hypotheses,

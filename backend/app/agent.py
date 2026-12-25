@@ -5,8 +5,12 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import uuid
+from functools import cached_property
 from typing import Any, Callable
+
+from .model_identity import OnCall, from_rest, from_sdk
 
 MAX_TOOL_ITEMS = 25  # hard cap on what one tool call can return: keeps context bounded
 
@@ -80,6 +84,36 @@ def build_agent(items: list[dict], model: Any, counter: dict, service_map: dict)
     from google.adk.agents import Agent
 
     return Agent(name="aegis_investigator", model=model, instruction=INSTRUCTION, tools=build_sop_tools(items, counter, service_map))
+
+
+def recording_model(name: str, on_record: OnCall) -> Any:
+    """The model ADK would create for `name`, with an identity record of every request. ADK 1.3.0 passes on only the answer and the token counts,
+    so the record is taken one level lower, from the Google client. The request itself is not changed."""
+    from google.adk.models.google_llm import Gemini
+
+    class RecordingGemini(Gemini):
+        @cached_property
+        def api_client(self):
+            client = super().api_client
+            models = client.aio.models
+            original = models.generate_content
+
+            async def generate_content(*, model, contents, config=None):
+                t0 = time.monotonic()
+                ms = lambda: round((time.monotonic() - t0) * 1000)  # noqa: E731
+                try:
+                    response = await original(model=model, contents=contents, config=config)
+                except Exception as e:
+                    code = getattr(e, "code", None)
+                    on_record(from_rest(model, code if isinstance(code, int) else 0, ms()))
+                    raise
+                on_record(from_sdk(model, ms(), response))
+                return response
+
+            models.generate_content = generate_content
+            return client
+
+    return RecordingGemini(model=name)
 
 
 def parse_agent_json(text: str) -> list[dict]:

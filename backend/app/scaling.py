@@ -11,8 +11,10 @@ import json
 import random
 from pathlib import Path
 
+from . import config
 from .context import select_context
 from .investigate import investigate
+from .model_identity import IdentityGuard, require_preflight
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures.json"
 SERVICES = ["frontend", "cartservice", "emailservice", "currencyservice", "productcatalogservice", "shippingservice", "adservice"]
@@ -68,7 +70,11 @@ def main():
     ap.add_argument("--md")
     a = ap.parse_args()
     base = json.loads(FIXTURES.read_text(encoding="utf8"))[0]
-    rows = measure(base, [int(x) for x in a.sizes.split(",")], a.live)
+    run = investigate
+    if a.live and config.gemini_key():
+        guard = IdentityGuard(require_preflight(config.gemini_key(), config.gemini_model())["expectedServedModel"])
+        run = lambda inc: investigate(inc, on_call=guard)  # noqa: E731
+    rows = measure(base, [int(x) for x in a.sizes.split(",")], a.live, run)
     md = to_markdown(rows, a.live, "paymentservice")
     if a.md:
         Path(a.md).write_text(md, encoding="utf8")

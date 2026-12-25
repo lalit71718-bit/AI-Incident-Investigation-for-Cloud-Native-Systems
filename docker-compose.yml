@@ -21,7 +21,7 @@ services:
     environment:
       DATABASE_URL: postgresql://aegis:aegis_local_dev_only@db:5432/aegis
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}      # read from your shell or a root .env, never committed
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       AEGIS_AGENT: ${AEGIS_AGENT:-}
     volumes:
       - ./data:/data:ro          # harness output (data/incidents) is imported at start-up

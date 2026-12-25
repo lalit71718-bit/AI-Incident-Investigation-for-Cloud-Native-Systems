@@ -1,6 +1,9 @@
 """Standalone evaluation: AEGIS vs the named raw-log baseline on incidents with known root causes, same telemetry for both.
 
-  python -m app.evaluate [--fixtures] [--json out.json] [--md out.md]
+  python -m app.evaluate [--fixtures] [--json out.json] [--md out.md] [--preflight-only] [--accept-served-model NAME]
+
+With a Gemini key a preflight check runs first, and the run stops as soon as another model than the approved one answers (model_identity.py).
+A stopped run is reported as INCOMPLETE without accuracy figures and is not stored.
 
 Scored scenarios are harness-collected incidents (data/incidents, imported into PostgreSQL) that carry ground truth. Synthetic fixtures are
 only included with --fixtures and the report says so: they are a smoke test, not evidence. Every scenario is reported, misses and failures included."""
@@ -9,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -20,6 +24,7 @@ from .baseline import baseline_raw
 from .core import offline_hypotheses, redact_items
 from .gemini import call_gemini
 from .investigate import investigate
+from .model_identity import IdentityGuard, ModelIdentityError, preflight, require_preflight, summarize_identity
 from .scoring import citation_validity, cost_per_incident, rank_of, summarize
 
 FAULTS = Path(__file__).resolve().parent.parent.parent / "harness" / "faults.json"
@@ -61,29 +66,35 @@ def run_eval(conn, *, include_fixtures: bool = False, gemini=call_gemini, invest
     a_runs, b_runs, r_runs, rows, hyp_lists = [], [], [], [], []
     all_model = bool(key)
     for sc in scs:
-        inc, truth, fid = sc["inc"], sc["truth"], sc["faultId"]
+        truth, fid = sc["truth"], sc["faultId"]
+        inc = {k: v for k, v in sc["inc"].items() if k != "groundTruth"}  # the diagnosis engine never receives the answer
         a = investigate_fn(inc)
         if not a["mode"].startswith("gemini"):
             all_model = False  # any fallback or no-data taints the run, so it is labelled honestly
         pred = list(dict.fromkeys(h["service"] for h in a["hypotheses"]))[:3]
         rank = rank_of(pred, truth)
-        a_runs.append({"rank": rank, "ms": a["latencyMs"], "tokensIn": a.get("tokensIn"), "tokensOut": a.get("tokensOut"), "error": "no model result" if a.get("failed") or a["mode"] == "no-data" else None})
+        a_runs.append({"rank": rank, "ms": a["latencyMs"], "tokensIn": a.get("tokensIn"), "tokensOut": a.get("tokensOut"), "tokensThinking": (a.get("tokenUsage") or {}).get("thinking"), "error": "no model result" if a.get("failed") or a["mode"] == "no-data" else None})
         hyp_lists.append(a["hypotheses"])
         # Second baseline: the free rule-based correlation analyzer (no model), on the same redacted telemetry.
         r_pred = list(dict.fromkeys(h["service"] for h in offline_hypotheses(redact_items(inc["telemetry"]))))[:3]
         r_rank = rank_of(r_pred, truth)
         r_runs.append({"rank": r_rank, "ms": 0})
         b_pred, b_rank, b_err = None, None, None
+        calls = list((a.get("context") or {}).get("geminiCalls") or [])
         if key:
             try:
                 b = baseline_fn(inc, key, model)
                 b_pred, b_rank = b["services"], rank_of(b["services"], truth)
-                b_runs.append({"rank": b_rank, "ms": b["latencyMs"], "tokensIn": b.get("tokensIn"), "tokensOut": b.get("tokensOut")})
+                b_runs.append({"rank": b_rank, "ms": b["latencyMs"], "tokensIn": b.get("tokensIn"), "tokensOut": b.get("tokensOut"), "tokensThinking": (b.get("tokenUsage") or {}).get("thinking")})
+                calls += b.get("geminiCalls") or []
+            except ModelIdentityError:
+                raise  # stops the whole run; an ordinary failure below only counts as a miss
             except Exception as e:  # noqa: BLE001  failure counts as a miss, never silently dropped
                 b_err = str(e)
+                calls += getattr(e, "calls", [])
                 b_runs.append({"rank": None, "ms": 0, "error": b_err})
         cv = citation_validity([a["hypotheses"]])
-        rows.append({"incidentId": inc["id"], "faultId": fid, "truth": truth, "aegis": pred, "aegisMode": a["mode"], "aegisRank": rank, "baseline": b_pred, "baselineRank": b_rank, "baselineError": b_err, "rules": r_pred, "rulesRank": r_rank, "citationRate": cv["rate"], "retries": a.get("retries", 0), "dataQuality": a.get("dataQuality")})
+        rows.append({"incidentId": inc["id"], "faultId": fid, "truth": truth, "aegis": pred, "aegisMode": a["mode"], "aegisRank": rank, "baseline": b_pred, "baselineRank": b_rank, "baselineError": b_err, "rules": r_pred, "rulesRank": r_rank, "citationRate": cv["rate"], "retries": a.get("retries", 0), "dataQuality": a.get("dataQuality"), "geminiCalls": calls})
     a_sum = summarize(a_runs)
     b_sum = summarize(b_runs) if key else None
     ran = {r["faultId"] for r in rows}
@@ -95,6 +106,9 @@ def run_eval(conn, *, include_fixtures: bool = False, gemini=call_gemini, invest
         notes.append("At least one AEGIS run did not produce a model result (fallback or no data); the AEGIS label is offline.")
     if price_in is None or price_out is None:
         notes.append("Set GEMINI_PRICE_IN_PER_M and GEMINI_PRICE_OUT_PER_M to report cost; none is assumed.")
+    answered = [r for r in a_runs + b_runs if r.get("tokensIn") is not None]
+    if price_in is not None and price_out is not None and any(r.get("tokensThinking") is None for r in answered):
+        notes.append("Google did not report thinking tokens for every answer; the cost leaves out what was not reported.")
     if include_fixtures:
         notes.append("Scope includes synthetic fixtures (smoke test). These are not evidence of real-world accuracy.")
     if not any(sc["inc"]["source"] == "collected" for sc in scs):
@@ -104,7 +118,8 @@ def run_eval(conn, *, include_fixtures: bool = False, gemini=call_gemini, invest
     return {
         "at": datetime.now(timezone.utc).isoformat(),
         "scored": len(scs),
-        "model": model if key else None,
+        "model": model if key else None,  # the model that was REQUESTED; see modelIdentity for the one that answered
+        "modelIdentity": summarize_identity([c for r in rows for c in r["geminiCalls"]]) if key else None,
         "scope": "fixtures+collected" if include_fixtures else "collected",
         "aegis": {
             "mode": "gemini" if all_model and scs else "offline-heuristic",
@@ -120,6 +135,32 @@ def run_eval(conn, *, include_fixtures: bool = False, gemini=call_gemini, invest
         "rows": rows,
         "notRun": not_run,
     }
+
+
+def run_benchmark(conn, *, include_fixtures: bool = False, accept_served_model: str | None = None, client=None) -> dict:
+    """run_eval with the model-identity rules. Raises ModelIdentityError when preflight fails or another model answers; nothing is scored then.
+    Without a key only the offline rules run, so there is no model to check."""
+    key = config.gemini_key()
+    if not key or not scenarios(conn, include_fixtures):
+        return run_eval(conn, include_fixtures=include_fixtures)
+    checked = require_preflight(key, config.gemini_model(), accept=accept_served_model, client=client)
+    guard = IdentityGuard(checked["expectedServedModel"])
+    ask = (lambda p, k, m: call_gemini(p, k, m, client=client)) if client else call_gemini
+    try:
+        res = run_eval(conn, include_fixtures=include_fixtures, investigate_fn=lambda inc: investigate(inc, gemini=ask, on_call=guard),
+                       baseline_fn=lambda inc, k, m: baseline_raw(inc, k, m, gemini=ask, on_call=guard))
+    except ModelIdentityError as e:
+        e.preflight = checked
+        raise
+    res["modelIdentity"] = {**summarize_identity(guard.records), "expected": guard.expected, "override": accept_served_model, "preflight": checked}
+    if accept_served_model:
+        res["notes"].insert(0, f"MODEL OVERRIDE: the served model {accept_served_model} was accepted explicitly.")
+    return res
+
+
+def stopped_report(e: ModelIdentityError) -> dict:
+    """What is kept of a stopped run: why it stopped, never a score."""
+    return {"at": datetime.now(timezone.utc).isoformat(), "status": "INCOMPLETE", "reason": str(e), "stoppedBy": e.record, "preflight": e.preflight}
 
 
 def save_eval(conn, results: dict) -> str:
@@ -140,7 +181,10 @@ def latest_eval(conn) -> dict | None:
 def to_markdown(r: dict) -> str:
     pct = lambda v: "n/a" if v is None else f"{v * 100:.0f}%"  # noqa: E731
     a, b, ru = r["aegis"], r["baseline"], r.get("rules")
-    L = [f"# AEGIS evaluation ({r['at']})", "", f"Scope: {r['scope']}. Scenarios scored: {r['scored']}. Model: {r['model'] or 'none (offline rules)'}.", "",
+    ident = r.get("modelIdentity") or {}
+    title = f"# AEGIS evaluation ({r['at']})" + (" - MODEL OVERRIDE" if ident.get("override") else "")
+    L = [title, "", f"Scope: {r['scope']}. Scenarios scored: {r['scored']}. Model: {r['model'] or 'none (offline rules)'}.", "",
+         *([f"Requested model: {r['model']}. Served model reported by Google: {', '.join(ident.get('served') or []) or 'unavailable'}.", ""] if r["model"] else []),
          "| Metric | Rule-based (no model) | Raw-log Gemini baseline | AEGIS |", "|---|---|---|---|",
          f"| Top-1 | {pct(ru['summary']['top1']) if ru else 'n/a'} | {pct(b['summary']['top1']) if b else 'not run'} | {pct(a['summary']['top1'])} |",
          f"| Top-3 | {pct(ru['summary']['top3']) if ru else 'n/a'} | {pct(b['summary']['top3']) if b else 'not run'} | {pct(a['summary']['top3'])} |",
@@ -159,14 +203,29 @@ def to_markdown(r: dict) -> str:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--fixtures", action="store_true", help="include synthetic fixtures as a smoke test")
+    ap.add_argument("--preflight-only", action="store_true", help="check the key, API and served model with one tiny request, then stop")
+    ap.add_argument("--accept-served-model", metavar="NAME", help="allow exactly this served model instead of the approved one; shown in the report")
     ap.add_argument("--json"), ap.add_argument("--md")
     args = ap.parse_args()
+    if args.preflight_only:
+        p = preflight(config.gemini_key(), config.gemini_model(), accept=args.accept_served_model)
+        print(json.dumps(p, indent=2))
+        sys.exit(0 if p["ok"] else 2)
     db.migrate()
     with db.connect() as conn:
         repo.seed_fixtures(conn)
         data = Path(os.environ.get("AEGIS_DATA_DIR") or Path(__file__).resolve().parent.parent.parent / "data")
         repo.import_collected(conn, data / "incidents")
-        res = run_eval(conn, include_fixtures=args.fixtures)
+        try:
+            res = run_benchmark(conn, include_fixtures=args.fixtures, accept_served_model=args.accept_served_model)
+        except ModelIdentityError as e:
+            rep = stopped_report(e)
+            if args.json:
+                Path(args.json).write_text(json.dumps(rep, indent=2), encoding="utf8")
+            if args.md:
+                Path(args.md).write_text(f"# AEGIS evaluation ({rep['at']}) - INCOMPLETE\n\n{rep['reason']}\n\nNo accuracy figures: the run did not finish.\n", encoding="utf8")
+            print(f"INCOMPLETE: {rep['reason']}")
+            sys.exit(2)
         save_eval(conn, res)
         conn.commit()
     md = to_markdown(res)

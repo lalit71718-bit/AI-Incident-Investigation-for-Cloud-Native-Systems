@@ -22,6 +22,7 @@ export type RunScore = {
   ms: number;
   tokensIn?: number;
   tokensOut?: number;
+  tokensThinking?: number | null; // null or absent: not reported
   error?: string;
 };
 
@@ -33,6 +34,7 @@ export type Summary = {
   medianMs: number | null;
   tokensInPerIncident: number | null;
   tokensOutPerIncident: number | null;
+  tokensThinkingPerIncident?: number | null; // absent on older results
 };
 
 const median = (xs: number[]) => {
@@ -45,7 +47,7 @@ const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.l
 
 export function summarize(runs: RunScore[]): Summary {
   const n = runs.length;
-  if (!n) return { n: 0, failed: 0, top1: null, top3: null, medianMs: null, tokensInPerIncident: null, tokensOutPerIncident: null };
+  if (!n) return { n: 0, failed: 0, top1: null, top3: null, medianMs: null, tokensInPerIncident: null, tokensOutPerIncident: null, tokensThinkingPerIncident: null };
   return {
     n,
     failed: runs.filter((r) => r.error).length,
@@ -54,12 +56,13 @@ export function summarize(runs: RunScore[]): Summary {
     medianMs: median(runs.map((r) => r.ms)),
     tokensInPerIncident: mean(runs.flatMap((r) => (r.tokensIn !== undefined ? [r.tokensIn] : []))),
     tokensOutPerIncident: mean(runs.flatMap((r) => (r.tokensOut !== undefined ? [r.tokensOut] : []))),
+    tokensThinkingPerIncident: mean(runs.flatMap((r) => (typeof r.tokensThinking === "number" ? [r.tokensThinking] : []))),
   };
 }
 
-// Cost only when the user supplied prices (USD per million tokens); never guessed.
+// Cost only when the user supplied prices (USD per million tokens); never guessed. Thinking tokens are billed as output but are not part of tokensOut.
 export function costPerIncident(s: Summary, priceInPerM?: number, priceOutPerM?: number): number | null {
   if (priceInPerM === undefined || priceOutPerM === undefined) return null;
   if (s.tokensInPerIncident === null) return null;
-  return (s.tokensInPerIncident * priceInPerM + (s.tokensOutPerIncident ?? 0) * priceOutPerM) / 1e6;
+  return (s.tokensInPerIncident * priceInPerM + ((s.tokensOutPerIncident ?? 0) + (s.tokensThinkingPerIncident ?? 0)) * priceOutPerM) / 1e6;
 }

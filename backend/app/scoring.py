@@ -20,7 +20,7 @@ def rank_of(predicted: list[str], truth: str) -> int | None:
 def summarize(runs: list[dict]) -> dict:
     n = len(runs)
     if not n:
-        return {"n": 0, "failed": 0, "top1": None, "top3": None, "medianMs": None, "tokensInPerIncident": None, "tokensOutPerIncident": None}
+        return {"n": 0, "failed": 0, "top1": None, "top3": None, "medianMs": None, "tokensInPerIncident": None, "tokensOutPerIncident": None, "tokensThinkingPerIncident": None}
 
     def mean(xs):
         return sum(xs) / len(xs) if xs else None
@@ -34,14 +34,15 @@ def summarize(runs: list[dict]) -> dict:
         "medianMs": statistics.median([r["ms"] for r in runs]),
         "tokensInPerIncident": mean([r["tokensIn"] for r in runs if r.get("tokensIn") is not None]),
         "tokensOutPerIncident": mean([r["tokensOut"] for r in runs if r.get("tokensOut") is not None]),
+        "tokensThinkingPerIncident": mean([r["tokensThinking"] for r in runs if r.get("tokensThinking") is not None]),  # None: not reported
     }
 
 
 def cost_per_incident(s: dict, price_in: float | None, price_out: float | None) -> float | None:
-    """Only when the user supplied prices (USD per million tokens); never guessed."""
+    """Only when the user supplied prices (USD per million tokens); never guessed. Thinking tokens are billed as output; they are not part of tokensOut."""
     if price_in is None or price_out is None or s["tokensInPerIncident"] is None:
         return None
-    return (s["tokensInPerIncident"] * price_in + (s["tokensOutPerIncident"] or 0) * price_out) / 1e6
+    return (s["tokensInPerIncident"] * price_in + ((s["tokensOutPerIncident"] or 0) + (s.get("tokensThinkingPerIncident") or 0)) * price_out) / 1e6
 
 
 def citation_validity(hypothesis_lists: list[list[dict]]) -> dict:
