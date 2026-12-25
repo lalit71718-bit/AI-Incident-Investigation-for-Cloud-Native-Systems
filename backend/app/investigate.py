@@ -7,11 +7,12 @@ import time
 from typing import Callable
 
 from . import config, sop
-from .agent import adk_model_name, run_agent
+from .agent import adk_model_name, recording_model, run_agent
 from .context import select_context
 from .core import assess_data, finalize, offline_hypotheses, redact, redact_items
 from .depmap import build_map, norm
 from .gemini import GeminiError, call_gemini
+from .model_identity import ModelIdentityError, OnCall, sum_tokens, summarize_identity
 
 OnStep = Callable[[dict], None]
 
@@ -27,7 +28,8 @@ Rank causes, not symptoms: a service that fails only because a service it calls 
 {retry}Return JSON: an array of {{"title": string, "service": string, "confidence": "low"|"medium"|"high", "rationale": string, "evidence": [{{"id": string, "service": string}}]}}."""
 
 
-def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_gemini, agent_runner=run_agent, model_override=None, allow_gemini: bool = True) -> dict:
+def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_gemini, agent_runner=run_agent, model_override=None, allow_gemini: bool = True, on_call: OnCall | None = None) -> dict:
+    """`on_call` sees the identity record of every Gemini request as it happens; a benchmark uses it to stop (ModelIdentityError)."""
     started = time.monotonic()
     steps: list[dict] = []
 
@@ -67,7 +69,27 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
     if ctx["collapsed"] or ctx["dropped"]:
         push("Context control", f"sent {ctx['itemsSent']} of {ctx['itemsIn']} items ({ctx['collapsed']} repeated lines merged, {ctx['dropped']} low-signal items left out)")
 
+    calls: list[dict] = []
+
+    def note_calls(purpose: str, records: list[dict]) -> None:
+        for r in records:
+            r["purpose"] = purpose
+            calls.append(r)
+            if on_call:
+                on_call(r)
+
+    def ask(purpose: str, prompt: str):
+        try:
+            reply = gemini(prompt, key, model)
+        except Exception as e:
+            note_calls(purpose, getattr(e, "calls", []))
+            raise
+        note_calls(purpose, reply.calls)
+        return reply
+
     def done(extra: dict) -> dict:
+        if calls:  # saved in the existing "context" field, so no database change is needed
+            extra = {**extra, "context": {**base["context"], "geminiCalls": calls}, "tokenUsage": sum_tokens(calls), "modelIdentity": summarize_identity(calls)}
         if partial:
             extra = {**extra, "note": ((extra.get("note") + " ") if extra.get("note") else "") + partial}
         return {**base, **extra, "steps": steps, "latencyMs": round((time.monotonic() - started) * 1000)}
@@ -89,7 +111,7 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
             if use_agent:
                 push("ADK agent", f"{model} with log, metric, trace and change tools")
                 counter: dict = {}
-                m = model_override or adk_model_name(model)
+                m = model_override or recording_model(adk_model_name(model), lambda r: note_calls("agent-step", [r]))
                 os.environ.setdefault("GOOGLE_API_KEY", key)
                 raw, tin, tout = asyncio.run(agent_runner(sent, incident["alerts"], m, counter, service_map=service_map, findings=findings))
                 raw = raw[:3]
@@ -99,7 +121,7 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
                 return done({"mode": "gemini-adk", "model": model, "tokensIn": tin, "tokensOut": tout, "retries": 0, "toolCalls": counter.get("calls", 0), **conclude(hyps)})
             push("Gemini request", f"sending ~{tokens_approx} tokens to {model}")
             note = (partial + "\n") if partial else ""
-            reply = gemini(_prompt(incident["alerts"], payload, note, findings), key, model)
+            reply = ask("first-answer", _prompt(incident["alerts"], payload, note, findings))
             retries = reply.retries
             parsed = json.loads(reply.text)
             raw = parsed[:3] if isinstance(parsed, list) else []
@@ -114,7 +136,7 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
                 base["context"] = ctx = {**ctx, "modelCalls": 2}
                 outcome = "The model was asked to reconsider, but gave no usable new answer."
                 try:
-                    again = gemini(_prompt(incident["alerts"], payload, note, findings, f"Your previous first answer was {json.dumps(hyps[0]['service'])}: {json.dumps(hyps[0]['title'])}. A check objects: {doubt} Think again. Keep the answer if the telemetry supports it, and say why in the rationale.\n"), key, model)
+                    again = ask("second-look", _prompt(incident["alerts"], payload, note, findings, f"Your previous first answer was {json.dumps(hyps[0]['service'])}: {json.dumps(hyps[0]['title'])}. A check objects: {doubt} Think again. Keep the answer if the telemetry supports it, and say why in the rationale.\n"))
                     used.append(again)
                     parsed = json.loads(again.text)
                     second = finalize([h for h in parsed if isinstance(h, dict)][:3] if isinstance(parsed, list) else [], clean)
@@ -127,6 +149,8 @@ def investigate(incident: dict, on_step: OnStep | None = None, *, gemini=call_ge
             audit_step(hyps)
             total = lambda field: sum(getattr(r, field) or 0 for r in used) or None  # noqa: E731
             return done({"mode": "gemini", "model": model, "tokensIn": total("tokens_in"), "tokensOut": total("tokens_out"), "retries": retries + sum(r.retries for r in used[1:]), "waitedMs": round(sum(r.waited_s for r in used) * 1000), "reconsidered": outcome, **conclude(hyps)})
+        except ModelIdentityError:
+            raise  # a benchmark must stop here, not continue with offline rules
         except (GeminiError, ValueError, RuntimeError, Exception) as e:  # any model-side failure falls back, labelled honestly
             retries = getattr(e, "retries", retries)
             hyps = finalize(offline_hypotheses(clean), clean)

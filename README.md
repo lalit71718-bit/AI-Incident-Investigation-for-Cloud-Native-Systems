@@ -152,7 +152,7 @@ flowchart LR
 | `backend/app/agent.py` (set `AEGIS_AGENT=adk`) | A Google ADK agent with four **read-only** tools (`query_logs`, `query_metrics`, `query_traces`, `list_changes`), each capped at 25 items. |
 | `backend/app/baseline.py` | A plain "paste the logs, ask for the cause" prompt, used only as the evaluation baseline. |
 
-Default model: `gemini-2.5-flash` (`GEMINI_MODEL` changes it) for all three rows above. The key lives only in server settings, never in the browser or this repository.
+Development uses `gemini-3.5-flash-lite` (`GEMINI_MODEL` in `.env.example`); the live site still requests `gemini-2.5-flash`. AEGIS records both the requested model and the one Google reports as having answered ([details](docs/EVALUATION.md#which-model-really-answered)). The key lives only in server settings, never in the browser or this repository.
 
 **Data sent to Google.** Each model call carries the incident's alerts and the selected telemetry, redacted, and only the fields `id`, `kind`, `service`, `ts`, `text` and `value` of each item. We use the free tier, where Google states that content is used to improve its products (the paid tier is not), so only synthetic or demo-app data should be sent.
 
@@ -192,7 +192,7 @@ No on-call engineer has reviewed AEGIS ([questions prepared](docs/PRACTITIONER_F
 
 ## Results on real faults
 
-10 faults injected into the OpenTelemetry Demo, scored on 13 December 2026 with `gemini-2.5-flash`; every system got the same redacted telemetry. Full table: [`docs/results/eval-live-round2.md`](docs/results/eval-live-round2.md).
+10 faults injected into the OpenTelemetry Demo, scored on 13 December 2026; requested model `gemini-2.5-flash`, served model not recorded ([why](docs/results/README.md)); every system got the same redacted telemetry. Full table: [`docs/results/eval-live-round2.md`](docs/results/eval-live-round2.md).
 
 | Metric | Rule-based (no model) | Raw-log Gemini baseline | AEGIS |
 |---|---|---|---|
@@ -249,7 +249,7 @@ Copy `.env.example` to `.env` and set `GEMINI_API_KEY` (git-ignored) to use Gemi
 |---|---|
 | `npm run typecheck`, `npm run build` | type check and production build |
 | `npm run workbench:test` | intake, approval gate, recovery, audit (Next.js side) |
-| `npm run backend:test` | 112 backend tests against a real throwaway PostgreSQL (needs the `db` container) |
+| `npm run backend:test` | 152 backend tests against a real throwaway PostgreSQL (needs the `db` container) |
 | `npm run harness:test` | fault-harness self-tests (no Docker needed) |
 | `npm run secret:scan` | fails if a file (with `-- --history`, any commit) holds something shaped like a secret |
 | `npm run backend:eval` | evaluation CLI: AEGIS vs. baseline on collected incidents |

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Summary } from "./score";
+import type { CallRecord, IdentitySummary, Preflight } from "./modelIdentity";
 
 export type EvalRow = {
   incidentId: string;
@@ -11,12 +12,14 @@ export type EvalRow = {
   aegisRank: number | null; // null = miss
   baselineRank: number | null;
   baselineError?: string;
+  geminiCalls?: CallRecord[]; // absent on older results: the served model was not recorded
 };
 
 export type EvalResults = {
   at: string;
   scored: number; // incidents with ground truth
-  model: string | null;
+  model: string | null; // requested model
+  modelIdentity?: (IdentitySummary & { expected?: string; override?: string | null; preflight?: Preflight }) | null;
   aegis: {
     mode: "gemini" | "offline-heuristic";
     summary: Summary;

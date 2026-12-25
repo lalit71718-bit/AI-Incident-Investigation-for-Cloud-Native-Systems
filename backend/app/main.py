@@ -18,6 +18,7 @@ from .core import (
     LIMITS, check_transition, compare_recovery, gate_state, parse_telemetry_text, redact, redact_items, validate_intake,
 )
 from .investigate import investigate
+from .model_identity import ModelIdentityError
 from .tenancy import ORIGINAL_ORG, AccessError, Ctx, require
 from . import evaluate as ev
 
@@ -374,7 +375,10 @@ def run_evaluation(fixtures: str | None = None, ctx: Ctx = Depends(require("inve
     if guard.is_public():
         return err(403, "Running the evaluation is disabled on the public demo (it makes many model calls). Run it locally: see docs/EVALUATION.md.")
     with db.connect() as conn:
-        res = ev.run_eval(conn, include_fixtures=fixtures == "1")
+        try:
+            res = ev.run_benchmark(conn, include_fixtures=fixtures == "1")
+        except ModelIdentityError as e:
+            return err(409, str(e), stopped=ev.stopped_report(e))
         if res["scored"] == 0:
             return err(400, "No scorable incidents. Run the fault harness first (harness/README.md), or use ?fixtures=1 for a labelled smoke test.")
         ev.save_eval(conn, res)

@@ -48,6 +48,27 @@ npm run backend:eval                                                          # 
 npm run backend:scaling -- --sizes 15,150,1500 --live                          # cost vs telemetry size
 ```
 
+## Which model really answered
+
+Google can answer a request with another model than the one asked for, so every Gemini request now leaves one record: requested model, served model, `modelVersion`, `responseId`, service tier, model stage, latency, HTTP status and input, output, thinking and total tokens. The records are stored in the existing `context` field of an investigation (`geminiCalls`); there is no database migration.
+
+- A value Google does not send is `null` and listed under `unavailable`. It is never copied from the requested name, guessed or set to zero. A total over several calls is `null` when one of them did not report the value.
+- Google reports one value for the model. `servedModel` is `modelVersion` without a leading `models/`, so the two are not independent proofs.
+- Thinking tokens are billed as output but are not part of `tokensOut`. The cost per incident now includes them when they are reported.
+- The normal path, the optional ADK agent path and the built-in web version all record this. On the agent path the service tier can only come from the `x-gemini-service-tier` response header.
+
+**Benchmarks** may only use `gemini-3.5-flash-lite` (`APPROVED_MODEL` in `backend/app/model_identity.py`):
+
+1. A preflight check runs first: key present, requested model, Gemini Developer API (Vertex AI off), model reachable, then one tiny request that checks the served model and the JSON answer. If anything fails, no incident is sent.
+2. Every answer is checked before the next request. If the served model differs or is not reported, the run stops, is reported as `INCOMPLETE` without accuracy figures, and is not stored.
+3. `--accept-served-model <exact-name>` allows exactly that model instead. It has no settings-file equivalent, never accepts a missing name, and is printed in the report title.
+
+```powershell
+npm run backend:eval -- --preflight-only      # one tiny Gemini request, no incident
+```
+
+A normal investigation in the app does not stop: an engineer still gets the answer, and the mismatch is recorded.
+
 ## Results so far (synthetic only, real Gemini, gemini-2.5-flash, 2026-12-11)
 
 **Fixture smoke test** (`docs/results/eval-fixtures-smoke.md`): two tiny synthetic incidents. Baseline and AEGIS both ranked the true service first on both (100% / 100%); AEGIS citation validity 13/13 references, 5/5 hypotheses fully verified. This shows the pipeline works end to end. It does **not** show AEGIS is more accurate than the baseline: both fixtures are too easy and too few. No result on real collected faults exists.
