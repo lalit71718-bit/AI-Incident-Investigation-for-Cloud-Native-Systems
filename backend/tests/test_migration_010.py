@@ -7,6 +7,7 @@ import pytest
 from conftest import ADMIN_URL
 from psycopg.types.json import Jsonb
 from telemetry_data import log, metric, moment, put, span
+from throwaway import database
 
 from app import db, repo
 from app.intelligence import snapshots
@@ -17,13 +18,9 @@ REMOVE = db.MIGRATIONS / "rollback" / "010_remove.sql"
 
 @pytest.fixture()
 def url():
-    name = "aegis_mig_" + uuid.uuid4().hex[:8]
-    admin = psycopg.connect(ADMIN_URL, autocommit=True)
-    admin.execute(f"CREATE DATABASE {name}")
-    yield ADMIN_URL.rsplit("/", 1)[0] + "/" + name
-    db.close_pools()
-    admin.execute(f"DROP DATABASE {name} WITH (FORCE)")
-    admin.close()
+    with database(ADMIN_URL, "aegis_mig") as url:
+        yield url
+        db.close_pools()
 
 
 @pytest.fixture()
