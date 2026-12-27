@@ -1,0 +1,25 @@
+{
+  "about": "One table for both versions of the recovery check: backend/tests/test_recovery.py and harness/workbench-test.mjs. errors: number of error logs, ms: highest latency, normal: recorded normal latency, null: nothing.",
+  "cases": [
+    {"name": "design 1: errors gone, latency normal before and after", "before": {"errors": 2, "ms": 40}, "after": {"errors": 0, "ms": 45}, "verdict": "recovered"},
+    {"name": "design 2: errors gone, but latency ten times higher", "before": {"errors": 2, "ms": 40}, "after": {"errors": 0, "ms": 400}, "verdict": "not-recovered"},
+    {"name": "design 3: errors gone, latency was high and stays high", "before": {"errors": 2, "ms": 2900}, "after": {"errors": 0, "ms": 2700}, "verdict": "not-recovered"},
+    {"name": "design 4: errors stay, latency normal", "before": {"errors": 2, "ms": 40}, "after": {"errors": 2, "ms": 45}, "verdict": "not-recovered"},
+    {"name": "design 5: latency fault without errors, latency halved", "before": {"errors": 0, "ms": 2900}, "after": {"errors": 0, "ms": 90}, "verdict": "recovered"},
+    {"name": "design 6: no telemetry afterwards", "before": {"errors": 2, "ms": 40}, "after": null, "verdict": "inconclusive"},
+    {"name": "errors halved, latency normal", "before": {"errors": 4, "ms": 40}, "after": {"errors": 2, "ms": 45}, "verdict": "recovered"},
+    {"name": "errors less than halved, latency normal", "before": {"errors": 4, "ms": 40}, "after": {"errors": 3, "ms": 45}, "verdict": "not-recovered"},
+    {"name": "errors rise, latency normal", "before": {"errors": 2, "ms": 40}, "after": {"errors": 5, "ms": 40}, "verdict": "not-recovered"},
+    {"name": "latency only, not halved and never a problem: no error signal that could be gone", "before": {"errors": 0, "ms": 40}, "after": {"errors": 0, "ms": 45}, "verdict": "not-recovered"},
+    {"name": "just below 1,000 ms counts as no problem", "before": {"errors": 2, "ms": 999}, "after": {"errors": 0, "ms": 999}, "verdict": "recovered"},
+    {"name": "1,000 ms counts as a problem", "before": {"errors": 2, "ms": 1000}, "after": {"errors": 0, "ms": 999}, "verdict": "not-recovered"},
+    {"name": "was fine, is now above 1,000 ms", "before": {"errors": 2, "ms": 950}, "after": {"errors": 0, "ms": 1040}, "verdict": "not-recovered"},
+    {"name": "clearly worse than before, although below 1,000 ms", "before": {"errors": 2, "ms": 400}, "after": {"errors": 0, "ms": 601}, "verdict": "not-recovered"},
+    {"name": "a little worse, below the limit for slower", "before": {"errors": 2, "ms": 400}, "after": {"errors": 0, "ms": 600}, "verdict": "recovered"},
+    {"name": "normal value known: 900 ms is a problem for a service that needs 40 ms", "before": {"errors": 2, "ms": 900, "normal": 40}, "after": {"errors": 0, "ms": 880}, "verdict": "not-recovered"},
+    {"name": "normal value known: 1,500 ms is normal for a slow service", "before": {"errors": 2, "ms": 1500, "normal": 1450}, "after": {"errors": 0, "ms": 1520}, "verdict": "recovered"},
+    {"name": "normal value known: back near normal", "before": {"errors": 2, "ms": 60, "normal": 40}, "after": {"errors": 0, "ms": 70}, "verdict": "recovered"},
+    {"name": "the service sent nothing at all afterwards", "before": {"errors": 2, "ms": null}, "after": {"errors": 0, "ms": null}, "verdict": "inconclusive"},
+    {"name": "nothing to compare in the earlier window", "before": {"errors": 0, "ms": null}, "after": {"errors": 0, "ms": 90}, "verdict": "inconclusive"}
+  ]
+}
