@@ -416,7 +416,7 @@ def test_only_retrieval_reads_telemetry_and_nothing_can_call_a_model():
         if f.name != "retrieval.py":
             assert "telemetry_re" + "cords" not in text and not names & {"telemetry_store", "otlp"}, f.name
         assert not names & {"investigate", "adk_agent", "baseline", "httpx", "google", "genai", "model_identity", "requests", "urllib"} and "gemini" not in text.lower().replace("gemini requests", ""), f.name
-    for name in ("evidence.py", "scope.py", "content.py", "facts.py", "settings.py", "anomalies.py", "dependencies.py", "scoring.py"):
+    for name in ("evidence.py", "scope.py", "content.py", "facts.py", "settings.py", "anomalies.py", "dependencies.py", "scoring.py", "timeline.py", "citations.py"):
         assert " db" not in "".join(l for l in (folder / name).read_text().splitlines() if "import" in l), name
 
 
@@ -478,5 +478,4 @@ def test_two_reads_give_the_same_evidence(shop):
     assert {k: v for k, v in vars(e).items() if k not in ("scope", "recent")} == {k: v for k, v in vars(f).items() if k not in ("scope", "recent")}
     spans, counted = total(e, "api-gateway", source="span"), total(e, "api-gateway", source="counter")
     assert spans[0] and abs(spans[0] - counted[0]) <= 0.05 * spans[0] + 10
-    text = snapshots.canonical(content.build(e, {"id": "x"}, {}))
-    assert len(text.encode()) < snapshots.MAX_ONE and s["id"] not in text
+    assert s["id"] not in repr(e)

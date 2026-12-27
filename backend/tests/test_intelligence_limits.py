@@ -436,7 +436,7 @@ def test_the_common_limit_says_no_numbers_of_others(shop, monkeypatch):
     sizes(monkeypatch, 1000 * KB, 300 * KB)
     r = run(b, a.new(b))
     assert r.status_code == 409 and r.json()["error"].startswith("The storage of this AEGIS server is full.")
-    assert b.get("/api/telemetry/snapshots").json() == {"usedBytes": 0, "allowedBytes": 1000 * KB, "snapshots": 0, "roomForRuns": 0, "serverFull": True, "level": "full"}
+    assert b.get("/api/telemetry/snapshots").json() == {"usedBytes": 0, "allowedBytes": 1000 * KB, "snapshots": 0, "roomForRuns": 0, "serverFull": True, "usedPercent": 0, "level": "full", "message": "The storage of this AEGIS server is full. New telemetry investigations cannot be saved."}
 
 
 def test_the_store_fills_up_during_the_run(shop, monkeypatch):

@@ -13,6 +13,7 @@ from test_telemetry import connect, fresh, two  # noqa: F401
 from test_tenancy import app, join, person  # noqa: F401
 
 from app import otlp, telemetry_store
+from app.intelligence import citations
 
 LAB = Path(__file__).resolve().parents[2] / "lab" / "benchmark"
 sys.path.insert(0, str(LAB))
@@ -48,6 +49,10 @@ def checks(scenario, a) -> dict:
     status = {s["service"]: s["status"] for s in a["services"]}
     touched = {x["service"] for c in causes for x in c["impact"] if x["label"] in ("direct", "indirect", "possibly affected")} | {c["service"] for c in causes}
     out["false alarms"] = all(status[s] != "abnormal" and s not in touched for s in want["unaffected"])
+    back = a["timeline"]["recovery"]
+    out["recovery"] = (back["status"] == "recovered") == (want["recovery_s"] is not None)
+    if want["recovery_s"] is not None:  # two reading intervals of 15 seconds
+        out["recovery time"] = back["secondsAfterStart"] is not None and abs(back["secondsAfterStart"] - want["recovery_s"]) <= 30
     return out
 
 
@@ -68,5 +73,7 @@ def test_known_scenario(known, monkeypatch):
     result = r.json()
     got = checks(s, result["analysis"])
     assert all(got.values()), (got, json.dumps(result["analysis"], indent=1)[:12000])
+    saved = a.get(f"/api/incidents/{iid}/runs/{result['investigationId']}").json()["snapshot"]
+    assert saved["checksumOk"] and citations.problems(saved["content"]) == [] and saved["content"]["result"]["analysis"] == result["analysis"]
     again = run(a, iid).json()  # the same stored data gives the same result
     assert again["analysis"] == result["analysis"] and again["hypotheses"] == result["hypotheses"]

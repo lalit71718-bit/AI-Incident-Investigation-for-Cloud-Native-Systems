@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { makeApi } from "@/lib/api";
 import { ago, bar, day, mb, ms, RANGES, REASONS, short, time, toParams, type Filters, type Log, type Metric, type Overview, type Rec, type Series, type Source, type Trace, type TraceRow } from "@/lib/telemetryView";
+import { EvidenceStorage } from "./EvidenceStorage";
 import { MetricChart } from "./MetricChart";
 
 type Api = ReturnType<typeof makeApi>;
@@ -82,6 +83,7 @@ export function Telemetry({ orgId, intake }: { orgId?: string | null; intake: st
 
       {view && (
         <div role="tabpanel" id="telemetry-panel" aria-labelledby={`tab-${tab}`}>
+          {tab === "health" && <div className="mb-5"><EvidenceStorage api={api} tick={tick} /></div>}
           {tab === "health" && <Health o={view} onConnect={() => setTab("connections")} />}
           {tab === "logs" && <Logs api={api} f={f} tick={tick} onTrace={openTrace} onOpen={setOpened} />}
           {tab === "metrics" && <Metrics api={api} f={f} tick={tick} />}

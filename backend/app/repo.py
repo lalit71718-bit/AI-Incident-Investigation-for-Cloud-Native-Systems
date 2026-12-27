@@ -95,7 +95,7 @@ def get_incident(conn, org_id: str | None, incident_id: str) -> dict | None:
     for t in tel:
         if t["value"] is None:
             del t["value"]
-    return {"id": r["id"], "title": r["title"], "window": r["time_window"], "alerts": r["alerts"], "note": r["note"], "source": r["source"], "groundTruth": r["ground_truth"], "dependencies": r["dependencies"], "telemetry": tel, "scope": _scope(r)}
+    return {"id": r["id"], "title": r["title"], "window": r["time_window"], "alerts": r["alerts"], "note": r["note"], "source": r["source"], "groundTruth": r["ground_truth"], "dependencies": r["dependencies"], "telemetry": tel, "scope": (scope := _scope(r))} | ({"createdAt": r["created_at"]} if scope else {})
 
 
 def save_investigation(conn, org_id: str, incident_id: str, inv: dict) -> str:
@@ -124,13 +124,17 @@ def runs_of(conn, org_id: str, incident_id: str) -> list[dict]:
 
 def run_of(conn, org_id: str, incident_id: str, run_id: str) -> dict | None:
     r = conn.execute(f"{_RUNS} AND v.id=%s", (org_id, incident_id, run_id)).fetchone()
-    return _run(r) | {"steps": r["steps"], "hypotheses": r["hypotheses"], "context": r["context"]} if r else None
+    if not r:
+        return None
+    made = conn.execute("SELECT action,hypothesis_index,correction,detail,actor,created_at FROM decisions WHERE org_id=%s AND incident_id=%s AND investigation_id=%s ORDER BY created_at,id", (org_id, incident_id, run_id)).fetchall()
+    return _run(r) | {"steps": r["steps"], "hypotheses": r["hypotheses"], "context": r["context"],
+                      "decisions": [{"at": d["created_at"].isoformat(), "action": d["action"], "detail": d["detail"], "actor": d["actor"], "hypothesisIndex": d["hypothesis_index"], "correction": d["correction"]} for d in made]}
 
 
-def latest_findings(conn, org_id: str, incident_id: str) -> tuple[list[dict], list[dict]] | None:
-    """The named causes and the observed faults of the newest investigation. None: there was no investigation yet."""
-    r = conn.execute("SELECT hypotheses, context->'observed' AS observed FROM investigations WHERE org_id=%s AND incident_id=%s ORDER BY created_at DESC LIMIT 1", (org_id, incident_id)).fetchone()
-    return (r["hypotheses"] or [], r["observed"] or []) if r else None
+def latest_findings(conn, org_id: str, incident_id: str) -> tuple[list[dict], list[dict], str] | None:
+    """The named causes and the observed faults of the newest investigation, and its id. None: there was no investigation yet."""
+    r = conn.execute("SELECT id, hypotheses, context->'observed' AS observed FROM investigations WHERE org_id=%s AND incident_id=%s ORDER BY created_at DESC LIMIT 1", (org_id, incident_id)).fetchone()
+    return (r["hypotheses"] or [], r["observed"] or [], str(r["id"])) if r else None
 
 
 def add_audit(conn, org_id: str | None, incident_id: str | None, action: str, detail: str, hypothesis_index: int | None = None, correction: dict | None = None, actor: str | None = None) -> dict:
@@ -143,11 +147,11 @@ def add_audit(conn, org_id: str | None, incident_id: str | None, action: str, de
     return {"id": str(r["id"]), "at": r["created_at"].isoformat(), "incidentId": incident_id, "action": action, "detail": detail, "actor": actor, "hypothesisIndex": hypothesis_index, "correction": correction}
 
 
-def add_decision(conn, org_id: str, incident_id: str, action: str, detail: str, hypothesis_index: int | None, correction: dict | None, actor: str | None = None) -> None:
-    """Linked to the latest investigation of the incident."""
+def add_decision(conn, org_id: str, incident_id: str, action: str, detail: str, hypothesis_index: int | None, correction: dict | None, actor: str | None = None, investigation_id: str | None = None) -> None:
+    """Linked to the investigation that was checked before, or to the latest one of the incident."""
     conn.execute(
-        "INSERT INTO decisions (id,incident_id,investigation_id,action,hypothesis_index,correction,detail,actor,org_id) VALUES (%s,%s,(SELECT id FROM investigations WHERE org_id=%s AND incident_id=%s ORDER BY created_at DESC LIMIT 1),%s,%s,%s,%s,%s,%s)",
-        (str(uuid.uuid4()), incident_id, org_id, incident_id, action, hypothesis_index, Jsonb(correction) if correction else None, detail, actor or ACTOR, org_id),
+        "INSERT INTO decisions (id,incident_id,investigation_id,action,hypothesis_index,correction,detail,actor,org_id) VALUES (%s,%s,coalesce(%s::uuid, (SELECT id FROM investigations WHERE org_id=%s AND incident_id=%s ORDER BY created_at DESC LIMIT 1)),%s,%s,%s,%s,%s,%s)",
+        (str(uuid.uuid4()), incident_id, investigation_id, org_id, incident_id, action, hypothesis_index, Jsonb(correction) if correction else None, detail, actor or ACTOR, org_id),
     )
 
 

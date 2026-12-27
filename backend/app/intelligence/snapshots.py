@@ -11,6 +11,7 @@ from .errors import RunError
 log = logging.getLogger("aegis.snapshots")
 
 MAX_ONE = 256 * 1024      # also a rule of the table
+NOTICE, STRONG = 0.80, 0.95
 SNAPSHOT_LOCK = 22_010    # one save at a time, for all servers: the space is checked and used in one step
 
 
@@ -65,6 +66,9 @@ def save(conn, org_id: str, incident_id: str, investigation_id: str, engine: str
     u = _used(conn, org_id)  # a new statement, so it sees everything saved before the lock was free
     if e := _full(u["own"], u["shared"], len(data)):
         raise e
+    share = (u["shared"] + len(data)) / total_limit()
+    if share >= NOTICE:
+        log.warning("snapshots: %.0f%% of the common storage is used (%s of %s bytes)", share * 100, u["shared"] + len(data), total_limit())
     digest = hashlib.sha256(data).hexdigest()
     conn.execute("INSERT INTO investigation_snapshots (investigation_id,incident_id,org_id,engine,read_at,content,bytes,sha256) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
                  (investigation_id, incident_id, org_id, engine, read_at, text, len(data), digest))
@@ -86,5 +90,8 @@ def usage(conn, org_id: str) -> dict:
     shared_full = u["shared"] + MAX_ONE > total_limit()
     room = 0 if shared_full else max(0, (limit - u["own"]) // MAX_ONE)
     share = u["own"] / limit
+    level = "full" if room == 0 else "strong-warning" if share >= STRONG else "notice" if share >= NOTICE else "ok"
+    text = {"full": "The storage of this AEGIS server is full. New telemetry investigations cannot be saved." if shared_full else "The storage for saved evidence of your company is full. New telemetry investigations cannot be saved.",
+            "strong-warning": f"The storage for saved evidence is almost full. Room for at least {room} more investigation(s).", "notice": f"More than 80% of the storage for saved evidence is used. Room for at least {room} more investigation(s).", "ok": None}[level]
     return {"usedBytes": u["own"], "allowedBytes": limit, "snapshots": u["n"], "roomForRuns": room, "serverFull": shared_full,
-            "level": "full" if room == 0 else "strong-warning" if share >= 0.95 else "notice" if share >= 0.8 else "ok"}
+            "usedPercent": round(share * 100, 1), "level": level, "message": text}

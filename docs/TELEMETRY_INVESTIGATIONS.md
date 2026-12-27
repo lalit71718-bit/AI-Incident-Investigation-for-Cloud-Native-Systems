@@ -2,8 +2,8 @@
 
 Part of Stage 2.2 (in development, not deployed). The design is in [STAGE_2_2_DESIGN.md](STAGE_2_2_DESIGN.md).
 
-**What works now:** AEGIS reads the telemetry of one incident, finds abnormal signals, shows who calls whom, looks for the root cause with fixed rules, and saves everything as evidence. The same data always gives the same answer. It never calls Gemini. Incidents with pasted text are investigated as before.
-**What does not exist yet:** the timeline, recovery times, related incidents and the new pages. Everything was tested with synthetic data only; the accuracy on real systems is not known.
+**What works now:** AEGIS reads the telemetry of one incident, finds abnormal signals, shows who calls whom, looks for the root cause with fixed rules, builds the timeline with the end of the trouble, and saves everything as evidence that cannot be changed. The same data always gives the same answer. It never calls Gemini. Incidents with pasted text are investigated as before.
+**What does not exist yet:** related incidents, and the pages that show the timeline, the impact and the evidence. Until then they are only in the answer of the API; the website shows the causes and the used storage. Everything was tested with synthetic data only; the accuracy on real systems is not known.
 
 ## Answers
 
@@ -20,19 +20,83 @@ The rules are in [section 4 of the design](STAGE_2_2_DESIGN.md#4-root-cause-scor
 | `observed` | Every abnormal signal, also a single one, with its records |
 | `problems` | Failed or slow requests that belong together: causes, up to 10 candidates with all points, what speaks for and against each one, and what could not be judged |
 | `problems[].causes[].impact` | For every other service: `direct`, `indirect`, `possibly affected`, `separate problem`, `no observed fault` or `not known`, with the number of proving requests |
+| `impact` | One line per service over all causes: its label, the cause it belongs to, the number of requests and the way to the cause |
+| `timeline` | Events in order of time, the recovery, and what cannot be known |
 | `dependencies` | Calls proven by traces. `seen by caller only` means that the target sent nothing itself |
 | `missing` | Why no cause was named, and which data would help |
+
+### Rules for grouping
+
+The design left open when failing requests are one problem and when they are two. These rules were added in Step 3. The numbers are in `settings.py`; every example is also a test in `test_intelligence_scoring.py`.
+
+| Rule | Value | Example |
+|---|---|---|
+| Two services fail in the **same requests** (`group_requests`, `group_overlap`) | At least 3 shared requests, and at least 10% of the smaller one | `a` and `b` each fail in 30 requests of their own. With 3 shared requests each has 33: 3 is less than 3.3, so there are two problems. With 4 shared requests each has 34: one problem |
+| The fault of one lies **inside** the other (`group_explained`) | At least 50% | `order` fails 20 times, 10 of them because `payment` below it failed: one problem. It fails 21 times, 10 because of `payment`: two problems, because `order` also fails by itself |
+| The traces show where failures **start** (`origin_minimum`) | At least 10% of the failed requests, or of the extra time | `order` starts 4 of 50 failed requests: it cannot be named as their cause, however many other signs it has. With 5 of 50 it can |
+
+The same time, a similar name or a name in a log text never connects two services.
 
 ### Details that the design left open
 
 | Question | Rule |
 |---|---|
-| When do two origins belong to one problem? | At least half of the trouble of one contains the trouble of the other, or both fail (or are slow) in the same requests: at least 3, and a tenth of the smaller one |
-| When do the traces "show where failures start"? | At least 10% of the failed requests, or of the extra time, start in the named service |
 | How are log lines of windows with different lengths compared? | As lines per time |
 | A single line about a crash or full memory | Reported as an observed fault. It gives the points for a fault of its own, but does not count as a kind of signal |
 | A step counts as slow | Only when the response time of its service is abnormal; single slow steps are normal |
 | Failures as often as before | Neither a new fault nor "no fault found": the answer is `insufficient evidence` with the numbers |
+
+## Timeline and recovery
+
+Every time is the time of a stored record. Only two events come from AEGIS itself and say so: the start of the incident that a person entered, and the moment the incident was created.
+
+| Event | Time |
+|---|---|
+| First abnormal signal | The first record that was unusual. It can be before the reported start |
+| Errors, slow requests, failed traces | The first and the last request |
+| Error logs, CPU, memory and other metrics | The first unusual line or reading, and the first normal one after it |
+| Health changes | The first reading with the new state, with the distance to the reading before it |
+| Telemetry stops | The last record |
+| Recovered | See below |
+
+Records whose sender gave no usable time are listed under `undated` and never placed. At most 100 events are saved.
+
+**A service has recovered** when, after its last bad request, at least 5 minutes and at least 10 good requests were seen, and the counters do not report more failures. The recovery time is the first good request after the last bad one. All troubled services must have recovered before the incident counts as recovered.
+
+| Case | Answer |
+|---|---|
+| 10 good requests in exactly 5 minutes | Recovered |
+| 9 good requests, or 4 minutes 59 seconds | Not shown, with what is missing |
+| Trouble starts again | Counting starts again after it |
+| One single failure long afterwards | Still recovered: a new fault also needs at least 3 failures |
+| Reachable again, but no requests | Not shown: nobody knows whether it answers correctly |
+| Only counters, no traces | Known to one reading interval; the answer says how exact it is |
+
+"Not shown" does not mean "still broken". It means that the stored data does not prove the end.
+
+### When the traces of a service stop
+
+The timeline shows the last record, how many were expected, and what the callers recorded. It then lists what **cannot be established**: whether requests still reached the service, whether it failed or became slower, when it was normal again, and whether it caused the trouble of its callers. Missing data is never a proof of a fault.
+
+If only the caller becomes slower, its own time seems to grow, because the step of the silent service is missing. The rules can then name the caller, at most with low confidence. Its `open` field says that the trouble may lie in the silent service. If the caller recorded its calls to the silent service, no cause is named.
+
+## Saved evidence
+
+One snapshot is saved for every run, in the same transaction as the investigation and its audit entry. All three are saved, or none.
+
+| Content | Detail |
+|---|---|
+| Who and when | Company, incident, investigation, time windows, time of reading |
+| Rules | Engine version, all settings with every weight and threshold, and their checksums |
+| Originals (`evidence`) | Up to 150 records and traces that a statement names: record id, connection, time, time of arrival, trace ids, value, and the SHA-256 of what was received. Text is shortened to 500 characters, and secrets are hidden |
+| Calculated values | Steps, trace patterns, calls, log patterns, readings and points, each with a formula in words and a SHA-256 over the ids of all records that were counted |
+| Result | Exactly what was shown |
+
+Every statement has a list `evidence` with ids such as `S4` (a calculated value) or `R12` (an original). Before saving, AEGIS checks that every id is in the snapshot. If one is missing, nothing is saved. When a snapshot would be too large, items that no statement names are left out first; `leftOut` counts them.
+
+The database refuses to change, delete or empty snapshots, whichever program asks. The checksum is calculated again on every reading, and it is also in the audit log. **What this cannot prevent:** the owner of the database can switch the protection off.
+
+A new run never replaces an earlier one. Each run keeps its own snapshot and decisions. If somebody decides on a page that shows an older run, AEGIS refuses and asks to load the newer one.
 
 ## Confirming and acknowledging
 
@@ -80,7 +144,17 @@ The company is always the one of the signed-in session. There is no field for it
 | Snapshots per company | 20 MB | `AEGIS_SNAPSHOT_MAX_MB` |
 | Snapshots of all companies together | 40 MB | `AEGIS_SNAPSHOT_TOTAL_MB` |
 
-A full store refuses new runs before they start. AEGIS never deletes a saved snapshot. If the server dies, its incident is free again after 60 seconds.
+The used storage is shown on the Telemetry page (tab Health) and below the result of a telemetry investigation.
+
+| Used by the company | What is shown |
+|---|---|
+| From 80% | A notice with the number of runs that still fit for certain |
+| From 95% | A warning with the same number |
+| No room for one more snapshot of 256 KB | "Full". New runs are refused before they start |
+
+From 80% of the common storage, the log of the server has a line after every saved run. Companies see only that the server is full, never how much others use. In the tests a snapshot had about 60 to 120 KB, so 20 MB hold roughly 170 to 340 runs; at least 80 always fit.
+
+AEGIS never deletes a saved snapshot. If the server dies, its incident is free again after 60 seconds.
 
 | Code in the answer | Meaning |
 |---|---|
@@ -106,6 +180,8 @@ Removing it by hand: create a backup, stop every server, and run [`010_remove.sq
 
 - A company with saved snapshots cannot be deleted with a single database command; its snapshots must be removed first, by hand.
 - When AEGIS runs behind another server that does not pass on a closed page, the run ends normally instead of being stopped.
-- The measurements were made on one computer next to the database. A distant database adds its travel time to each of the about 31 round trips of a run (about 47 before the queries were sent together).
-- When the traces of a service stop completely and its callers only become slower, no cause is named: there is no normal time to compare with.
+- The measurements were made on one computer next to the database. A distant database adds its travel time to each of the about 35 round trips of a run (about 47 before the queries were sent together).
+- When the traces of a service stop completely, its caller can be named instead, with low confidence and a note about the silent service. See [above](#when-the-traces-of-a-service-stop).
+- If trouble ends and starts again, the timeline shows only the last end.
+- The end of the trouble is searched only inside the time window of the incident. Leave room of at least 5 minutes after it.
 - The outcome of a called service is only known if the caller names a known service or a database. Other addresses are not invented as services.

@@ -26,6 +26,12 @@ SCORING = {
     "impact_traces": 3,
     "group_requests": 3, "group_overlap": 0.10, "group_explained": 0.50,  # when do two origins belong to one problem? See scoring.problems
 }
+TIMELINE = {  # not part of the scoring: when is trouble over, and when did a service stop sending?
+    "recovery_seconds": 300, "recovery_requests": 10,  # normal for at least this long, and seen in at least so many good requests
+    "slow_share": 0.05,      # the response time is described by the slowest 5%, so fewer slow requests are normal
+    "silent_seconds": 60, "silent_records": 10,        # so long without a record, in which at least so many were to be expected
+}
+ENGINE = f"{VERSION}+timeline-1"
 SCORING_SHA = hashlib.sha256(json.dumps(SCORING, sort_keys=True).encode()).hexdigest()
 
 

@@ -12,6 +12,8 @@ UNREACHABLE = r"connecterror|connection ?(refused|reset|timeout)|connect(ion)? t
 def query(steps: str) -> str:
     """`steps` selects the spans of the run: id, trace_id, span_id, parent_span_id, service, name, kind, win, ts, dur, failed, db, peer, own_time, problem."""
     ids = f"(array_agg(id ORDER BY ts, id) FILTER (WHERE %s))[1:{EXAMPLES}]"
+    first = "(array_agg(id ORDER BY ts, id) FILTER (WHERE %s))[1]"
+    sha = "encode(sha256(convert_to(string_agg(%s, ',' ORDER BY %s), 'UTF8')), 'hex')"  # over all, so a snapshot can prove what was counted
     return f"""
 WITH RECURSIVE
 raw AS MATERIALIZED (SELECT DISTINCT ON (trace_id, span_id) * FROM ({steps}) r ORDER BY trace_id, span_id, id),
@@ -48,10 +50,10 @@ slow_owner AS MATERIALIZED (
 z AS MATERIALIZED (SELECT y.*, y.long AND o.owner IS NOT NULL AS slow, y.failed OR (y.long AND o.owner IS NOT NULL) AS bad FROM y LEFT JOIN slow_owner o USING (owner)),
 steps AS (
   SELECT owner, win, by_caller, count(*) AS total, count(*) FILTER (WHERE failed) AS failed, count(*) FILTER (WHERE slow) AS slow,
-         count(*) FILTER (WHERE failed AND problem ~* %(unreachable)s) AS unreachable, percentile_cont(0.95) WITHIN GROUP (ORDER BY dur) AS p95, {ids % 'bad'} AS ids
+         count(*) FILTER (WHERE failed AND problem ~* %(unreachable)s) AS unreachable, percentile_cont(0.95) WITHIN GROUP (ORDER BY dur) AS p95, {ids % 'bad'} AS ids, {sha % ('id::text', 'id')} AS sha
   FROM z WHERE entry GROUP BY 1, 2, 3),
 -- from here on: the requests of the incident window that failed or were slow
-hit AS MATERIALIZED (SELECT trace_id, bool_or(failed) AS failed, bool_or(slow) AS slow FROM z WHERE inside GROUP BY 1 HAVING bool_or(bad)),
+hit AS MATERIALIZED (SELECT trace_id, bool_or(failed) AS failed, bool_or(slow) AS slow, min(ts) AS at FROM z WHERE inside GROUP BY 1 HAVING bool_or(bad)),
 t AS MATERIALIZED (SELECT z.id, z.pid, z.trace_id, z.owner, z.failed, z.slow, z.bad, z.own, z.usual, p.owner AS powner FROM z JOIN hit USING (trace_id) LEFT JOIN x p ON p.id = z.pid),
 -- every step above a failed one, each once
 above AS (SELECT pid AS id FROM t WHERE failed AND pid IS NOT NULL UNION SELECT t.pid FROM above JOIN t ON t.id = above.id WHERE t.pid IS NOT NULL),
@@ -64,7 +66,7 @@ up AS (
   FROM up JOIN t ON t.id = up.id WHERE t.pid IS NOT NULL AND (t.powner = up.path[cardinality(up.path)] OR cardinality(up.path) < {MAX_CHAIN})),
 met AS MATERIALIZED (SELECT up.id, up.path, t.trace_id FROM (SELECT * FROM up LIMIT {MANY}) up JOIN t ON t.id = up.id WHERE t.bad AND cardinality(up.path) > 1),
 explained AS (SELECT DISTINCT id FROM met),
-chains AS (SELECT path, count(DISTINCT trace_id) AS n, (array_agg(DISTINCT trace_id))[1:{EXAMPLES}] AS examples FROM met GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT {MAX_PATTERNS}),
+chains AS (SELECT path, count(DISTINCT trace_id) AS n, (array_agg(DISTINCT trace_id))[1:{EXAMPLES}] AS examples, {sha % ('DISTINCT trace_id', 'trace_id')} AS sha FROM met GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT {MAX_PATTERNS}),
 share AS MATERIALIZED (
   SELECT t.trace_id, t.owner, count(*) FILTER (WHERE t.bad) AS bad, count(*) FILTER (WHERE t.bad AND e.id IS NOT NULL) AS explained,
          CASE WHEN h.slow THEN coalesce(sum(greatest(0, t.own - t.usual)), 0) ELSE 0 END AS extra, CASE WHEN h.slow THEN coalesce(sum(t.own) FILTER (WHERE t.usual IS NULL), 0) ELSE 0 END AS unknown
@@ -73,24 +75,37 @@ shape AS MATERIALIZED (
   SELECT trace_id, array_agg(owner ORDER BY owner) AS owners, array_agg(owner ORDER BY owner) FILTER (WHERE extra > 0 AND extra * 4 >= total) AS slow_by
   FROM (SELECT *, sum(extra + unknown) OVER (PARTITION BY trace_id) AS total FROM share) q GROUP BY 1),
 look AS MATERIALIZED (
-  SELECT trace_id, dense_rank() OVER (ORDER BY h.failed, h.slow, coalesce(o.owners, '{{}}'), coalesce(p.slow_by, '{{}}'), p.owners) AS k, h.failed, h.slow, coalesce(o.owners, '{{}}') AS origins, coalesce(p.slow_by, '{{}}') AS slow_by, p.owners
+  SELECT trace_id, h.at, dense_rank() OVER (ORDER BY h.failed, h.slow, coalesce(o.owners, '{{}}'), coalesce(p.slow_by, '{{}}'), p.owners) AS k, h.failed, h.slow, coalesce(o.owners, '{{}}') AS origins, coalesce(p.slow_by, '{{}}') AS slow_by, p.owners
   FROM hit h JOIN shape p USING (trace_id) LEFT JOIN origin o USING (trace_id)),
 sums AS (SELECT k, json_agg(json_build_array(owner, bad, explained, extra, unknown) ORDER BY owner) AS shares
          FROM (SELECT k, owner, sum(bad) AS bad, sum(explained) AS explained, sum(extra) AS extra, sum(unknown) AS unknown FROM share JOIN look USING (trace_id) GROUP BY 1, 2) q GROUP BY 1),
 patterns AS (
-  SELECT q.*, sums.shares FROM (SELECT k, failed, slow, origins, slow_by, owners, count(*) AS n, (array_agg(trace_id ORDER BY trace_id))[1:{EXAMPLES}] AS examples FROM look GROUP BY 1, 2, 3, 4, 5, 6) q JOIN sums USING (k)
+  SELECT q.*, sums.shares FROM (SELECT k, failed, slow, origins, slow_by, owners, count(*) AS n, (array_agg(trace_id ORDER BY trace_id))[1:{EXAMPLES}] AS examples, min(at) AS first, max(at) AS last, {sha % ('trace_id', 'trace_id')} AS sha FROM look GROUP BY 1, 2, 3, 4, 5, 6) q JOIN sums USING (k)
   ORDER BY n DESC, k LIMIT {MAX_PATTERNS + 1}),
 calls AS (
-  SELECT pservice AS caller, service AS target, win, true AS observed, count(*) AS n, count(*) FILTER (WHERE failed) AS failed, count(DISTINCT trace_id) AS requests FROM z WHERE pservice <> service GROUP BY 1, 2, 3
-  UNION ALL SELECT service, owner, win, false, count(*), count(*) FILTER (WHERE failed), count(DISTINCT trace_id) FROM z WHERE owner <> service GROUP BY 1, 2, 3
+  SELECT pservice AS caller, service AS target, win, true AS observed, count(*) AS n, count(*) FILTER (WHERE failed) AS failed, count(DISTINCT trace_id) AS requests, (array_agg(DISTINCT trace_id))[1:{EXAMPLES}] AS examples, {sha % ('id::text', 'id')} AS sha FROM z WHERE pservice <> service GROUP BY 1, 2, 3
+  UNION ALL SELECT service, owner, win, false, count(*), count(*) FILTER (WHERE failed), count(DISTINCT trace_id), (array_agg(DISTINCT trace_id))[1:{EXAMPLES}], {sha % ('id::text', 'id')} FROM z WHERE owner <> service GROUP BY 1, 2, 3
   ORDER BY 5 DESC, 1, 2, 3 LIMIT {MAX_PATTERNS}),
 -- a signal began with the first of three such steps within a minute; steps without a time of their own say nothing about who was first
 began AS (
-  SELECT owner, what, coalesce(min(ts) FILTER (WHERE third <= ts + interval '1 minute'), min(ts) FILTER (WHERE ts >= %(start)s)) AS at
-  FROM (SELECT owner, what, ts, lead(ts, 2) OVER (PARTITION BY owner, what ORDER BY ts, id) AS third
-        FROM (SELECT id, owner, ts, 'failed' AS what FROM z WHERE failed AND own_time AND ts >= %(lead)s UNION ALL SELECT id, owner, ts, 'slow' FROM z WHERE slow AND own_time AND ts >= %(lead)s) q) w GROUP BY 1, 2)
-SELECT (SELECT json_agg(json_build_array(owner, win, by_caller, total, failed, slow, unreachable, p95, coalesce(ids, '{{}}')) ORDER BY owner, win, by_caller) FROM steps) AS steps,
-       (SELECT json_agg(json_build_array(n, failed, slow, origins, slow_by, owners, shares, examples) ORDER BY n DESC, k) FROM patterns) AS patterns,
-       (SELECT json_agg(json_build_array(path, n, examples) ORDER BY n DESC, path) FROM chains) AS chains,
-       (SELECT json_agg(json_build_array(caller, target, win, observed, n, failed, requests) ORDER BY n DESC, caller, target, win) FROM calls) AS calls,
-       (SELECT json_agg(json_build_array(owner, what, at) ORDER BY owner, what) FROM began WHERE at IS NOT NULL) AS began"""
+  SELECT owner, what, coalesce(min(ts) FILTER (WHERE third <= ts + interval '1 minute'), min(ts) FILTER (WHERE ts >= %(start)s)) AS at,
+         coalesce({first % "third <= ts + interval '1 minute'"}, {first % 'ts >= %(start)s'}) AS id
+  FROM (SELECT id, owner, what, ts, lead(ts, 2) OVER (PARTITION BY owner, what ORDER BY ts, id) AS third
+        FROM (SELECT id, owner, ts, 'failed' AS what FROM z WHERE failed AND own_time AND ts >= %(lead)s UNION ALL SELECT id, owner, ts, 'slow' FROM z WHERE slow AND own_time AND ts >= %(lead)s) q) w GROUP BY 1, 2),
+-- and it ended with the last of three such steps within a minute, or with the very last one. What came after each of the two is counted here; timeline.py decides
+entries AS MATERIALIZED (SELECT id, owner, ts, failed, slow FROM z WHERE entry AND own_time AND ts >= %(lead)s),
+trouble AS (SELECT id, owner, ts, 'failed' AS what FROM entries WHERE failed UNION ALL SELECT id, owner, ts, 'slow' FROM entries WHERE slow),
+ends AS (
+  SELECT DISTINCT owner, what, at FROM (
+    SELECT owner, what, unnest(ARRAY[max(ts) FILTER (WHERE third >= ts - interval '1 minute'), max(ts)]) AS at
+    FROM (SELECT owner, what, ts, lag(ts, 2) OVER (PARTITION BY owner, what ORDER BY ts, id) AS third FROM trouble) q GROUP BY 1, 2) w WHERE at IS NOT NULL),
+ended AS (
+  SELECT owner, what, at, {first % 'ts = at AND bad'} AS id, count(*) FILTER (WHERE ts > at) AS after, count(*) FILTER (WHERE ts > at AND NOT bad) AS good, min(ts) FILTER (WHERE ts > at AND NOT bad) AS next, {first % 'ts > at AND NOT bad'} AS next_id,
+         max(ts) FILTER (WHERE ts > at AND NOT bad) AS seen
+  FROM (SELECT e.*, i.id, i.ts, CASE e.what WHEN 'failed' THEN i.failed ELSE i.slow END AS bad FROM ends e JOIN entries i USING (owner) WHERE i.ts >= e.at) q GROUP BY 1, 2, 3)
+SELECT (SELECT json_agg(json_build_array(owner, win, by_caller, total, failed, slow, unreachable, p95, coalesce(ids, '{{}}'), sha) ORDER BY owner, win, by_caller) FROM steps) AS steps,
+       (SELECT json_agg(json_build_array(n, failed, slow, origins, slow_by, owners, shares, examples, first, last, sha) ORDER BY n DESC, k) FROM patterns) AS patterns,
+       (SELECT json_agg(json_build_array(path, n, examples, sha) ORDER BY n DESC, path) FROM chains) AS chains,
+       (SELECT json_agg(json_build_array(caller, target, win, observed, n, failed, requests, examples, sha) ORDER BY n DESC, caller, target, win) FROM calls) AS calls,
+       (SELECT json_agg(json_build_array(owner, what, at, id) ORDER BY owner, what) FROM began WHERE at IS NOT NULL) AS began,
+       (SELECT json_agg(json_build_array(owner, what, at, id, after, good, next, next_id, seen) ORDER BY owner, what, at) FROM ended) AS ended"""

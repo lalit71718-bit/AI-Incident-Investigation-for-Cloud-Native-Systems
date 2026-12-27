@@ -2,6 +2,7 @@
 import json
 import time
 from datetime import timedelta
+from types import SimpleNamespace
 
 import psycopg
 import pytest
@@ -425,6 +426,42 @@ def test_fewer_than_three_shared_requests_are_only_possibly_affected(world):
     n = next(i for i, p in enumerate(r["problems"]) if p["causes"][0]["service"] == "pay")
     x = next(x for x in r["problems"][n]["causes"][0]["impact"] if x["service"] == "web")
     assert (x["label"], x["requests"]) == ("possibly affected", 2)
+
+
+# The rules for grouping that the design left open. docs/TELEMETRY_INVESTIGATIONS.md has the same examples.
+
+@pytest.mark.parametrize("both,problems", [(0, 2), (2, 2), (3, 2), (4, 1)])
+def test_two_origins_that_fail_in_the_same_requests(world, both, problems):
+    """a fails alone 30 times, b too, and both in some requests. They belong together from 3 shared requests that are a tenth of the smaller one: 4 of 34."""
+    a = world
+    a.traffic.requests(a.before, 30, ok("gate", ok("a"), ok("b"))).requests(a.start, 30, bad("gate", bad("a"), ok("b"))).requests(a.start + 70 * SEC, 30, bad("gate", ok("a"), bad("b"))).requests(a.start + 140 * SEC, both, bad("gate", bad("a"), bad("b"))).write()
+    assert len(a.answer()["problems"]) == problems
+
+
+@pytest.mark.parametrize("alone,problems", [(19, 1), (20, 1), (21, 2)])
+def test_a_fault_below_explains_at_least_half_of_the_one_above(world, alone, problems):
+    """order fails in 10 requests because of payment and in some more by itself. Only its own failures count for order as an origin: 10 of at most 20 is one problem, 10 of 21 no longer."""
+    a = world
+    a.traffic.requests(a.before, 30, ok("order", ok("payment"))).requests(a.start, 10, bad("order", bad("payment"))).requests(a.start + 30 * SEC, alone, bad("order", ok("payment"))).write()
+    r = a.answer()
+    assert len(r["problems"]) == problems
+
+
+@pytest.mark.parametrize("own,may", [(4, False), (5, True)])
+def test_a_cause_needs_a_tenth_of_the_failed_requests(world, own, may):
+    """order fails in 50 requests, nearly always because of payment. Only what starts in order itself can connect it as a cause."""
+    a = world
+    a.traffic.requests(a.before, 30, ok("order", ok("payment"))).requests(a.start, 50 - own, bad("order", bad("payment"))).requests(a.start + 200 * SEC, own, bad("order", ok("payment"))).write()
+    a.add(*(log("order", a.start + i * SEC, "out of memory", "CRITICAL") for i in range(10)))
+    e = a.look()
+    sig = anomalies.find(e)
+    p, = scoring.analyse(e, sig)["problems"]
+    order = next(c for c in p["candidates"] if c["service"] == "order")
+    assert order["originFailed"] == own / 50 and p["causes"][0]["service"] == "payment"
+    s = scoring._Scorer(e, sig, scoring.Graph(e))
+    c = scoring.Candidate("order", points=order["parts"], origin_failed=order["originFailed"])
+    wants = [m["condition"] for m in s.missing(c, SimpleNamespace(traced=True))]
+    assert ("a connection to the failed or slow requests" in wants) is not may
 
 
 def test_a_tie_shows_both_with_low_confidence(world):
