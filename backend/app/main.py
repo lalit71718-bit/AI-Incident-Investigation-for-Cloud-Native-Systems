@@ -9,16 +9,19 @@ import queue
 import threading
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from . import auth, auth_routes, config, db, guard, org_routes, platform_status, repo, telemetry_routes, webhook
+from . import auth, auth_routes, config, db, guard, org_routes, platform_status, repo, run_routes, telemetry_routes, webhook
 from .core import (
     LIMITS, check_transition, compare_recovery, gate_state, parse_telemetry_text, redact, redact_items, validate_intake,
 )
 from .investigate import investigate
+from .intelligence import scope as telemetry_scope
+from .intelligence.errors import RunError
 from .model_identity import ModelIdentityError
 from .tenancy import ORIGINAL_ORG, AccessError, Ctx, require
 from . import evaluate as ev
@@ -46,6 +49,7 @@ app = FastAPI(title="AEGIS backend", lifespan=lifespan)
 app.include_router(auth_routes.router)
 app.include_router(org_routes.router)
 app.include_router(telemetry_routes.router)
+app.include_router(run_routes.router)
 
 
 @app.exception_handler(AccessError)
@@ -191,6 +195,8 @@ async def run_investigation(request: Request, stream: str | None = None, ctx: Ct
     incident = await _in_thread(load)  # never wait for the database on the event loop: it would freeze every other visitor
     if not incident:
         return err(404, "unknown incident")
+    if incident["scope"]:  # stored telemetry; everything else is investigated as before
+        return await run_routes.start(request, ctx, incident, stream == "1")
     if stream != "1":
         return await _in_thread(lambda: _run_and_store(ctx, incident))
 
@@ -229,17 +235,26 @@ async def submit_incident(request: Request, ctx: Ctx = Depends(require("incident
     v = validate_intake(body.get("title"), body.get("alerts"), body.get("telemetryText"), body.get("window"))
     if not v["ok"]:
         return err(400, v["error"])
+    scope = None
+    if body.get("telemetryScope") is not None:
+        if v["telemetry"] or v["skipped"]:
+            return err(400, "Use either stored telemetry or pasted text for one incident, not both.", code="invalid_scope")
+        try:
+            scope = telemetry_scope.parse(body["telemetryScope"], datetime.now(timezone.utc))
+        except RunError as e:
+            return run_routes.refusal(e)
+        v["window"] = f"{scope['startedAt']:%Y-%m-%d %H:%M} to {f'{scope['endedAt']:%Y-%m-%d %H:%M}' if scope['endedAt'] else 'now'} UTC"
     inc = {"id": f"sub-{uuid.uuid4().hex[:16]}", "title": redact(v["title"]), "window": v["window"], "alerts": [redact(a) for a in v["alerts"]], "telemetry": v["telemetry"], "note": "Submitted by a user through the intake form; no ground truth."}
     def work():
         with db.connect() as conn:
-            repo.save_incident(conn, inc, "submitted", provenance={"origin": "user-submitted through the intake form"}, org_id=ctx.org_id)
-            repo.add_audit(conn, ctx.org_id, inc["id"], "incident_submitted", f"Alert submitted: {inc['title']} ({len(inc['telemetry'])} telemetry items)", actor=ctx.email)
+            repo.save_incident(conn, inc, "submitted", provenance={"origin": "user-submitted through the intake form"}, org_id=ctx.org_id, scope=scope)
+            repo.add_audit(conn, ctx.org_id, inc["id"], "incident_submitted", f"Alert submitted: {inc['title']} ({f'stored telemetry of {scope["environment"]}, {scope["source"]}' if scope else f'{len(inc["telemetry"])} telemetry items'})", actor=ctx.email)
             conn.commit()
         return {
-            "incident": {"id": inc["id"], "title": inc["title"], "window": inc["window"], "alerts": inc["alerts"], "source": "submitted"},
+            "incident": {"id": inc["id"], "title": inc["title"], "window": inc["window"], "alerts": inc["alerts"], "source": "submitted"} | ({"scope": repo.scope_json(scope)} if scope else {}),
             "parsedItems": len(inc["telemetry"]),
             "skippedLines": v["skipped"],
-            "warning": "No telemetry parsed: the investigation will have nothing to cite." if not inc["telemetry"] else None,
+            "warning": "No telemetry parsed: the investigation will have nothing to cite." if not inc["telemetry"] and not scope else None,
         }
 
     return await _in_thread(work)
