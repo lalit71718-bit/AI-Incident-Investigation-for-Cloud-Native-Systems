@@ -25,6 +25,16 @@ def _one_line(v) -> str:
     return re.sub(r"\s+", " ", str(v or "")).strip()
 
 
+SEVERITIES = ("critical", "high", "medium", "low")  # as reported by a person or by the alert, never calculated by AEGIS
+_WORDS = {"critical": "critical", "page": "critical", "high": "high", "error": "high", "major": "high", "medium": "medium", "warning": "medium", "minor": "medium", "low": "low", "info": "low"}
+
+
+def severity(alerts: list[dict]) -> str | None:
+    """The highest `severity` label of the firing alerts. None: no alert has one that is known."""
+    found = {_WORDS.get(_one_line((a.get("labels") or {}).get("severity")).lower()) for a in alerts}
+    return next((s for s in SEVERITIES if s in found), None)
+
+
 def _service(labels: dict) -> str:
     return _one_line(labels.get("service") or labels.get("service_name") or labels.get("job") or "unknown")
 
@@ -73,4 +83,4 @@ def build_incident(payload, org_id: str = "") -> dict:
         "telemetry": redact_items(items),
         "note": "Received from an Alertmanager webhook; no ground truth.",
     }
-    return {"ok": True, "incident": incident, "received": len(firing), "skipped": skipped}
+    return {"ok": True, "incident": incident, "received": len(firing), "skipped": skipped, "severity": severity(firing)}

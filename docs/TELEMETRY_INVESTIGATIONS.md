@@ -4,7 +4,9 @@ Part of Stage 2.2 (in development, not deployed). The design is in [STAGE_2_2_DE
 
 **What works now:** AEGIS reads the telemetry of one incident, finds abnormal signals, shows who calls whom, looks for the root cause with fixed rules, builds the timeline with the end of the trouble, and saves everything as evidence that cannot be changed. The same data always gives the same answer. It never calls Gemini. Incidents with pasted text are investigated as before.
 It also suggests related incidents; a person decides about them.
-**What does not exist yet:** the pages that show the timeline, the impact, the evidence and the related incidents. Until then they are only in the answer of the API; the website shows the causes and the used storage. Everything was tested with synthetic data only; the accuracy on real systems is not known.
+All of it is on the existing [Workbench page](#on-the-workbench-page).
+
+**What is not proven yet:** the accuracy on real systems. Everything was tested with synthetic data only.
 
 ## Answers
 
@@ -161,9 +163,32 @@ The numbers are in `RELATED` in `settings.py`, with their own version. They are 
 | Enter the cause yourself | Always | The same, with the engineer's own cause |
 | Acknowledge | The newest run observed this fault | A line in the audit log: "I have seen it". It confirms no cause and opens nothing |
 
+## On the Workbench page
+
+There is no second application. An incident of stored telemetry opens on the same page as every other one, with more sections. The page shows the newest **saved** run, so everybody in the company sees the same evidence.
+
+| Section | Shows |
+|---|---|
+| Incidents | Choose or report an incident, start a run, the used storage with its warnings |
+| Overview | Company, environment, severity, status, time, recovery, the telemetry that arrived per service, what is missing, all runs |
+| Investigation | Four separate boxes: observed facts, suspected cause, confirmed by a person, acknowledged faults. Then every possible cause with its points, what speaks for and against it, and why the others are not named |
+| Approvals | Confirm, correct, reject, acknowledge, as before |
+| Service map | Proven calls; suspected cause, direct and indirect impact, separate problems, not known |
+| Timeline | Events with the time of the telemetry, in UTC, and the distance from the reported start |
+| Evidence | The checksum, and every saved item. An item leads to the original record and to the full trace |
+| Related | Suggestions with reasons, accept, reject, reopen, and a comparison of any two incidents |
+
+- Small labels such as `R1` open the saved evidence behind a sentence.
+- **Severity** is what a person or the `severity` label of an alert reported. AEGIS never calculates it. Unknown is shown as "Not reported".
+- **Status** is put together from the newest run and the decisions. AEGIS never says that an incident is solved.
+- An earlier run can be opened from the history, only to read. Decisions belong to the newest run. If somebody started a newer one meanwhile, the server refuses the decision and the page offers the newest.
+- If the checksum is wrong, the result is not shown and nothing can be confirmed.
+- The buttons follow the role, but only the server decides. The browser check sends forbidden requests past the page and expects them to be refused.
+- The browser check is in [`harness/browser`](../harness/browser/README.md).
+
 ## Use
 
-`POST /api/incidents` takes a new optional field. Without it, nothing changes.
+`POST /api/incidents` takes two new optional fields, `telemetryScope` and `severity` (`critical`, `high`, `medium` or `low`). Without them, nothing changes.
 
 ```json
 {"title": "Orders fail", "alerts": "orders: many errors",
@@ -177,7 +202,7 @@ The numbers are in `RELATED` in `settings.py`, with their own version. They are 
 | `environment` | Exactly one |
 | `source` | Exactly one: `live`, `synthetic` or `historical`. They are never mixed |
 
-The company is always the one of the signed-in session. There is no field for it. The intake form on the website does not have these fields yet.
+The company is always the one of the signed-in session. There is no field for it. The intake form of the Workbench has these fields; its times are in your local time.
 
 | Address | Use | Permission |
 |---|---|---|

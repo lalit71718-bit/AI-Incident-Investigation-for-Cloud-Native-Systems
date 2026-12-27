@@ -235,6 +235,9 @@ async def submit_incident(request: Request, ctx: Ctx = Depends(require("incident
     v = validate_intake(body.get("title"), body.get("alerts"), body.get("telemetryText"), body.get("window"))
     if not v["ok"]:
         return err(400, v["error"])
+    severity = body.get("severity") or None
+    if severity is not None and severity not in list(webhook.SEVERITIES):
+        return err(400, "severity must be critical, high, medium or low")
     scope = None
     if body.get("telemetryScope") is not None:
         if v["telemetry"] or v["skipped"]:
@@ -247,11 +250,11 @@ async def submit_incident(request: Request, ctx: Ctx = Depends(require("incident
     inc = {"id": f"sub-{uuid.uuid4().hex[:16]}", "title": redact(v["title"]), "window": v["window"], "alerts": [redact(a) for a in v["alerts"]], "telemetry": v["telemetry"], "note": "Submitted by a user through the intake form; no ground truth."}
     def work():
         with db.connect() as conn:
-            repo.save_incident(conn, inc, "submitted", provenance={"origin": "user-submitted through the intake form"}, org_id=ctx.org_id, scope=scope)
+            repo.save_incident(conn, inc, "submitted", provenance={"origin": "user-submitted through the intake form"} | ({"severity": severity} if severity else {}), org_id=ctx.org_id, scope=scope)
             repo.add_audit(conn, ctx.org_id, inc["id"], "incident_submitted", f"Alert submitted: {inc['title']} ({f'stored telemetry of {scope["environment"]}, {scope["source"]}' if scope else f'{len(inc["telemetry"])} telemetry items'})", actor=ctx.email)
             conn.commit()
         return {
-            "incident": {"id": inc["id"], "title": inc["title"], "window": inc["window"], "alerts": inc["alerts"], "source": "submitted"} | ({"scope": repo.scope_json(scope)} if scope else {}),
+            "incident": {"id": inc["id"], "title": inc["title"], "window": inc["window"], "alerts": inc["alerts"], "source": "submitted", "severity": severity} | ({"scope": repo.scope_json(scope)} if scope else {}),
             "parsedItems": len(inc["telemetry"]),
             "skippedLines": v["skipped"],
             "warning": "No telemetry parsed: the investigation will have nothing to cite." if not inc["telemetry"] and not scope else None,
@@ -285,7 +288,7 @@ async def alertmanager_webhook(request: Request):
             conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (inc["id"],))  # two resends must not both insert
             created = not repo.get_incident(conn, ORIGINAL_ORG, inc["id"])
             if created:
-                repo.save_incident(conn, inc, "submitted", provenance={"origin": "Alertmanager webhook"}, org_id=ORIGINAL_ORG)
+                repo.save_incident(conn, inc, "submitted", provenance={"origin": "Alertmanager webhook"} | ({"severity": built["severity"]} if built["severity"] else {}), org_id=ORIGINAL_ORG)
                 repo.add_audit(conn, ORIGINAL_ORG, inc["id"], "incident_submitted", f"Alert webhook: {built['received']} firing alert(s) grouped into {len(inc['alerts'])} line(s); {len(inc['telemetry'])} telemetry items", actor="alertmanager webhook")
                 conn.commit()
         return JSONResponse({"created": created, "incidentId": inc["id"], "received": built["received"], "alerts": inc["alerts"], "telemetryItems": len(inc["telemetry"]), "skippedLines": built["skipped"]}, status_code=201 if created else 200)

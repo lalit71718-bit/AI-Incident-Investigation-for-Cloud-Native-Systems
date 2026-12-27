@@ -202,7 +202,7 @@ def look(conn, org: str, incident_id: str, other: str) -> dict:
     if whys := [f"{i}: {why_not(None)}" for i in sorted((incident_id, other)) if i not in got]:
         a, b = sorted((incident_id, other))
         return {"a": a, "b": b, "comparable": False, "relation": None, "points": 0, "same": [], "different": [], "why": whys}
-    return compare(got[incident_id], got[other])
+    return compare(got[incident_id], got[other]) | {"investigations": {i: p["run"] for i, p in got.items()}}
 
 
 # ---------- suggestions ----------

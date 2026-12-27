@@ -129,3 +129,22 @@ def test_index_migration_applied(client, test_db_url):
     with psycopg.connect(test_db_url) as c:
         names = {r[0] for r in c.execute("select indexname from pg_indexes where schemaname='public'")}
     assert {"investigations_incident_idx", "investigations_created_idx", "decisions_incident_idx", "eval_runs_at_idx"} <= names
+
+
+def test_severity_is_reported_and_never_calculated(client, monkeypatch):
+    listed = lambda: {i["id"]: i for i in client.get("/api/investigate").json()["incidents"]}
+    send = lambda **k: client.post("/api/incidents", json={"title": "t", "alerts": "pay: every request fails"} | k)
+    said, silent = send(severity="high").json()["incident"], send().json()["incident"]
+    assert (said["severity"], silent["severity"]) == ("high", None)
+    assert (listed()[said["id"]]["severity"], listed()[silent["id"]]["severity"]) == ("high", None)
+    assert "severity" not in listed()["inc-checkout-latency"]  # a sample has no reporter
+    for bad in ("urgent", "HIGH", 1, ["high"], {"a": 1}, True):
+        r = send(severity=bad)
+        assert r.status_code == 400 and "severity must be" in r.json()["error"], bad
+    monkeypatch.setenv("AEGIS_WEBHOOK_TOKEN", "hook-test-token")
+    alert = lambda name, **k: {"status": "firing", "labels": {"alertname": name, "service": "pay"} | k, "annotations": {}}
+    for n, (alerts, want) in enumerate([([alert("a", severity="warning"), alert("b", severity="page")], "critical"), ([alert("c", severity="purple")], None), ([alert("d")], None), ([alert("e", severity="Info")], "low"),
+                                        ([alert("f", severity="info"), alert("g", severity="critical") | {"status": "resolved"}], "low")]):
+        r = client.post(HOOK, json={"groupKey": f"severity-{n}", "alerts": alerts}, headers={"authorization": "Bearer hook-test-token"})
+        assert r.status_code == 201, r.text
+        assert listed()[r.json()["incidentId"]]["severity"] == want, alerts

@@ -509,3 +509,14 @@ def test_the_database_refuses_wrong_links(pair, shop):  # noqa: F811
         with pytest.raises(psycopg.errors.RaiseException), psycopg.connect(a.url) as c:
             c.execute(q)
     assert [(r["state"], r["revision"], r["points"]) for r in links(a)] == [("rejected", 2, 90)]
+
+
+def test_a_comparison_names_the_runs_it_read(world):
+    """The page opens the evidence of both incidents through these runs. Every run in the history says its outcome."""
+    a = world
+    event(a, a.start)
+    x, y = looked(a, a.start), looked(a, a.start)
+    seen = one(a, x, y).json()
+    runs = {i: a.get(f"/api/incidents/{i}/runs").json()["runs"] for i in (x, y)}
+    assert seen["investigations"] == {i: r[0]["id"] for i, r in runs.items()}
+    assert [r[0]["outcome"] for r in runs.values()] == ["diagnosis", "diagnosis"]
