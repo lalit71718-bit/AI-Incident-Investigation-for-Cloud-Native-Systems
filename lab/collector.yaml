@@ -1,0 +1,61 @@
+# Receives logs and traces from the services, reads their Prometheus metrics, and sends everything to AEGIS. Traces also go to Jaeger.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+  prometheus:
+    config:
+      scrape_configs: # the job name becomes the service name
+        - job_name: api-gateway
+          scrape_interval: 10s
+          static_configs: [{ targets: ["api-gateway:8080"] }]
+          metric_relabel_configs: &keep # only the metrics that are used
+            - source_labels: [__name__]
+              regex: up|http_requests_total|http_request_duration_seconds(_bucket|_sum|_count)|process_cpu_seconds_total|process_resident_memory_bytes|process_memory_utilization_ratio|db_client_connections
+              action: keep
+        - job_name: order-service
+          scrape_interval: 10s
+          static_configs: [{ targets: ["order-service:8080"] }]
+          metric_relabel_configs: *keep
+        - job_name: inventory-service
+          scrape_interval: 10s
+          static_configs: [{ targets: ["inventory-service:8080"] }]
+          metric_relabel_configs: *keep
+        - job_name: payment-service
+          scrape_interval: 10s
+          static_configs: [{ targets: ["payment-service:8080"] }]
+          metric_relabel_configs: *keep
+
+processors:
+  filter/scrape: # the receiver's own bookkeeping
+    metric_conditions: ['IsMatch(metric.name, "^scrape_")']
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 200
+  resource: # scraped metrics do not carry an environment by themselves
+    attributes:
+      - key: deployment.environment.name
+        value: ${env:LAB_ENVIRONMENT}
+        action: insert
+
+exporters:
+  otlp_http/aegis:
+    endpoint: ${env:AEGIS_OTLP_ENDPOINT}
+    headers:
+      authorization: Bearer ${env:AEGIS_CONNECTION_KEY}
+    sending_queue: # small batches: AEGIS accepts at most 10,000 records per request
+      batch:
+        flush_timeout: 2s
+        min_size: 500
+        max_size: 2000
+  otlp_http/jaeger:
+    endpoint: http://jaeger:4318
+
+service:
+  telemetry:
+    metrics: { level: none }
+  pipelines:
+    logs: { receivers: [otlp], processors: [memory_limiter, resource], exporters: [otlp_http/aegis] }
+    metrics: { receivers: [prometheus], processors: [memory_limiter, filter/scrape, resource], exporters: [otlp_http/aegis] }
+    traces: { receivers: [otlp], processors: [memory_limiter, resource], exporters: [otlp_http/aegis, otlp_http/jaeger] }

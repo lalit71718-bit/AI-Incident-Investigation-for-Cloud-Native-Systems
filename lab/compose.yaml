@@ -1,0 +1,52 @@
+# Telemetry test shop. Reachable only from this computer. See README.md.
+name: aegis-lab
+
+x-service: &service
+  build: .
+  image: aegis-lab-shop
+  mem_limit: 256m
+  depends_on: { collector: { condition: service_started } }
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8080/healthz')"]
+    interval: 3s
+    timeout: 3s
+    retries: 20
+
+x-env: &env
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+  OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=${LAB_ENVIRONMENT:-lab}
+
+services:
+  api-gateway:
+    <<: *service
+    environment: { <<: *env, OTEL_SERVICE_NAME: api-gateway }
+    ports: ["127.0.0.1:8088:8080"]
+  order-service:
+    <<: *service
+    environment: { <<: *env, OTEL_SERVICE_NAME: order-service }
+  payment-service:
+    <<: *service
+    environment: { <<: *env, OTEL_SERVICE_NAME: payment-service }
+  inventory-service:
+    <<: *service
+    environment: { <<: *env, OTEL_SERVICE_NAME: inventory-service, DATABASE_URL: "postgresql://shop:shop_lab_only@stock-db:5432/shop" }
+    depends_on: { collector: { condition: service_started }, stock-db: { condition: service_healthy } }
+
+  stock-db: # the shop's own database, not the one of AEGIS
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: shop, POSTGRES_PASSWORD: shop_lab_only, POSTGRES_DB: shop }
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U shop"], interval: 2s, timeout: 3s, retries: 20 }
+
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    volumes: ["./collector.yaml:/etc/otelcol-contrib/config.yaml:ro"]
+    environment:
+      LAB_ENVIRONMENT: ${LAB_ENVIRONMENT:-lab}
+      AEGIS_OTLP_ENDPOINT: ${AEGIS_OTLP_ENDPOINT:-http://host.docker.internal:8000/api/otlp}
+      AEGIS_CONNECTION_KEY: ${AEGIS_CONNECTION_KEY:?create a connection on the Telemetry page of AEGIS and set its key}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports: ["127.0.0.1:16686:16686"]
