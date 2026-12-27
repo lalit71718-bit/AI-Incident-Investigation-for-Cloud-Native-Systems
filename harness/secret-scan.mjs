@@ -8,8 +8,8 @@ const RULES = [
   ["GitHub token", /\bgh[pousr]_[A-Za-z0-9]{36}/],
   ["private key block", /-----BEGIN [A-Z ]*PRIVATE KEY-----\s*[A-Za-z0-9+/]{40}/],
   ["live payment key", /\b[sr]k_live_[0-9A-Za-z]{24,}/],
-  // a real password in a database URL (the documented local development password is allowed)
-  ["database URL with password", /postgres(?:ql)?:\/\/[^\s/:@"'`<>$]+:(?!aegis_local_dev_only@|password@|\*+@)[^\s/@"'`<>$\[\\{]{8,}@(?!localhost|127\.0\.0\.1|db[:\/])/i],
+  // a real password in a database URL (two documented throwaway passwords are allowed: local development and the test shop in lab/)
+  ["database URL with password", /postgres(?:ql)?:\/\/[^\s/:@"'`<>$]+:(?!aegis_local_dev_only@|shop_lab_only@|password@|\*+@)[^\s/@"'`<>$\[\\{]{8,}@(?!localhost|127\.0\.0\.1|db[:\/])/i],
   ["env file with a value", /^[ \t]*(?:GEMINI|GOOGLE)_API_KEY=(?!\$|<|\s|$|["']?$)[A-Za-z0-9_-]{20,}/m],
 ];
 
