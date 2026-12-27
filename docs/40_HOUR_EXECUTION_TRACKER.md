@@ -22,10 +22,23 @@ Status words: **Done** = built and checked, with the check named. **Open** = not
 | Intake of logs, metrics and traces | Done | `test_otlp.py`, `test_telemetry.py` | |
 | Company separation and connection keys | Done | `test_telemetry.py`, `test_tenancy.py`, browser check with two companies | |
 | Four-service test shop with Collector and Jaeger | Done | `lab/check.py`: 23 of 23 checks | |
-| Telemetry page | Done | Browser check: 15 of 15 | |
+| Telemetry page | Done | Browser check: 18 of 18 | |
 | AEGIS stopped while data is sent | Done | One order sent during the stop arrived complete after the restart | |
 | Documentation | Done | [TELEMETRY.md](TELEMETRY.md), [lab/README.md](../lab/README.md) | |
+| Four faults found by the audit before deployment | Done | Table below | |
 | Deploy to staging | Open | Needs approval | |
+
+### Faults found before deployment
+
+| Fault | Before | Now | Test |
+|---|---|---|---|
+| A small request could use up the memory | A 51 KB request stopped the API in a 512 MB container | Refused; the worst request tried needs 252 MB | `test_telemetry_limits.py`, container test |
+| Storage limits did not hold | Limit 1,000, stored 40,001; bytes were not limited | Exact, in records and bytes, also with 8 writers at once | `test_telemetry_limits.py` |
+| A full company stayed full | Expired records were deleted only when another company sent data | Deleted without incoming data, and first of all when a company is full | `test_telemetry_limits.py` |
+| Invented keys blocked real senders | 1,200 invented keys: real sender refused | 3,000 invented keys: every request of the real sender accepted | `test_telemetry_limits.py`, container test |
+| Hiding secrets was slow for some texts (found while fixing) | 30,000 letters took over a second, growing with the square of the length | 200,000 letters take under 0.1 seconds | `test_redaction_speed.py` |
+| One request could keep the API busy for minutes (found while fixing) | A large part shared by 10,000 records was worked on 10,000 times: about 9 minutes, estimated from 100 records | Refused within a second | `test_telemetry_limits.py` |
+| Requests without a stated length had no size limit (found while fixing; sign-in too) | Read without end | 413 after 256 KB | `test_public.py` |
 
 ### The ten acceptance criteria
 
@@ -40,7 +53,7 @@ Status words: **Done** = built and checked, with the check named. **Open** = not
 | 7 | Data can be explored | Pass | Telemetry page and API |
 | 8 | Invalid data is handled safely | Pass | Tests; bad requests to the running system |
 | 9 | Failures are visible | Pass | "Refused in the last 24 hours" on the page |
-| 10 | Stage 1 still works | Pass, one known test issue | 606 backend tests on PostgreSQL 16; on 18.7, 605 pass and the already known `test_connections_are_reused` fails ([details](STAGING_ACCEPTANCE.md)) |
+| 10 | Stage 1 still works | Pass, one known test issue | 690 backend tests on PostgreSQL 16; on 18.7, 689 pass and the already known `test_connections_are_reused` fails ([details](STAGING_ACCEPTANCE.md)) |
 
 All of this ran on one development machine with synthetic traffic. Nothing here shows how AEGIS behaves with a real company's traffic.
 

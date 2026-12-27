@@ -8,8 +8,12 @@ const RULES = [
   ["GitHub token", /\bgh[pousr]_[A-Za-z0-9]{36}/],
   ["private key block", /-----BEGIN [A-Z ]*PRIVATE KEY-----\s*[A-Za-z0-9+/]{40}/],
   ["live payment key", /\b[sr]k_live_[0-9A-Za-z]{24,}/],
-  // a real password in a database URL (two documented throwaway passwords are allowed: local development and the test shop in lab/)
-  ["database URL with password", /postgres(?:ql)?:\/\/[^\s/:@"'`<>$]+:(?!aegis_local_dev_only@|shop_lab_only@|password@|\*+@)[^\s/@"'`<>$\[\\{]{8,}@(?!localhost|127\.0\.0\.1|db[:\/])/i],
+  // a password in a database URL. Allowed are only exact pairs of documented throwaway password and host, and obvious placeholders.
+  ["database URL with password", /postgres(?:ql)?(?:\+\w+)?:\/\/[^\s/:@"'`<>$]+:(?!aegis_local_dev_only@(?:localhost|127\.0\.0\.1|db)[:\/]|shop_lab_only@stock-db[:\/]|s3cretpw@db[:\/]|(?:password|pw|x|s3cret|postgres)@|\*+@|\.\.\.@)[^\s/@"'`<>$[\\{]+@/i],
+  ["AEGIS connection key", /\baegis_it_(?!(.)\1{20})[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/],
+  ["Neon key or password", /\b(?:npg_[A-Za-z0-9]{10,}|napi_[A-Za-z0-9]{30,})/],
+  ["Render key", /\brnd_[A-Za-z0-9]{24,}/],
+  ["Vercel token", /\bvc[pkir]_[A-Za-z0-9]{24,}/],
   ["env file with a value", /^[ \t]*(?:GEMINI|GOOGLE)_API_KEY=(?!\$|<|\s|$|["']?$)[A-Za-z0-9_-]{20,}/m],
 ];
 

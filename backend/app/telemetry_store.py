@@ -13,7 +13,10 @@ from .otlp import hide
 
 ROW = "kind text, service text, ts timestamptz, trace_id text, span_id text, parent_span_id text, name text, body text, severity text, status text, value float8, duration_ms float8, series text, detail jsonb, attributes jsonb, issues text[], resource jsonb, raw jsonb, fingerprint uuid"
 COLS = ", ".join(c.split()[0] for c in ROW.split(", "))
-MAX_POINTS, MAX_CHART_SERIES, MAX_TRACE = 20_000, 20, 2000
+# What a record needs on disk, measured before compression. 600 stands for the row itself and its entries in the indexes.
+SIZE = "600 + pg_column_size(x.raw) + pg_column_size(x.resource) + pg_column_size(x.attributes) + coalesce(pg_column_size(x.detail), 0) + octet_length(x.body) + octet_length(x.name)"
+MAX_POINTS, MAX_CHART_SERIES, MAX_TRACE, MAX_SERVICES, PURGE_ROWS = 20_000, 20, 2000, 300, 5000
+STORAGE_LOCK = 21_009  # one writer or cleaner at a time, for all servers: the limits are checked and used in one step
 
 
 def _env(name: str, default: int) -> int:
@@ -28,12 +31,23 @@ def retention_days() -> int:
 
 
 def max_records() -> int:
-    """Per company. A record takes about 2 KB, so this is about 200 MB."""
+    """Per company."""
     return _env("AEGIS_TELEMETRY_MAX_RECORDS", 100_000)
 
 
+def max_bytes() -> int:
+    """Per company."""
+    return _env("AEGIS_TELEMETRY_MAX_MB", 100) * 1_000_000
+
+
+def total_bytes() -> int:
+    """All companies together: the database is shared with everything else that AEGIS stores."""
+    return _env("AEGIS_TELEMETRY_TOTAL_MB", 400) * 1_000_000
+
+
 def max_series() -> int:
-    return _env("AEGIS_TELEMETRY_MAX_SERIES", 1000)
+    """Per company."""
+    return _env("AEGIS_TELEMETRY_MAX_SERIES", 2000)
 
 
 def digest(token: str) -> str:
@@ -65,72 +79,118 @@ def write_failures(conn, org_id: str, connection_id: str | None = None, kind: st
         first.setdefault(reason, sample)
     rows += [(org_id, connection_id, kind, r, n, first[r]) for r, n in sorted(counts.items())]
     if rows:
+        rows.sort(key=lambda r: r[1:4])  # always the same order, so that two writers cannot block each other
         with conn.cursor() as cur:
             cur.executemany(
                 """INSERT INTO telemetry_failures (org_id,connection_id,hour,kind,reason,count,sample) VALUES (%s,%s,date_trunc('hour', now()),%s,%s,%s,%s)
                    ON CONFLICT (connection_id,hour,kind,reason) DO UPDATE SET count=telemetry_failures.count+EXCLUDED.count, last_at=now()""", rows)
 
 
-# ---------- writing ----------
-_sizes: dict[str, tuple[float, int]] = {}
+# ---------- keys ----------
+
+def all_keys(conn) -> dict[str, dict]:
+    """hash of the key -> connection, for all keys in use and those revoked lately."""
+    rows = conn.execute("SELECT token_hash,id,org_id,name,environment,data_class,revoked_at FROM telemetry_connections WHERE revoked_at IS NULL OR revoked_at > now() - interval '7 days'").fetchall()
+    return {r.pop("token_hash"): {**r, "id": str(r["id"]), "org_id": str(r["org_id"])} for r in rows}
 
 
-def is_full(conn, org_id: str) -> bool:
-    """Counted at most once a minute per company."""
-    at, n = _sizes.get(org_id, (0.0, 0))
-    if not at or time.monotonic() - at > 60:
-        n = conn.execute("SELECT count(*) AS n FROM (SELECT 1 FROM telemetry_records WHERE org_id=%s LIMIT %s) x", (org_id, max_records())).fetchone()["n"]
-        _sizes[org_id] = (time.monotonic(), n)
-    return n >= max_records()
-
-
-def connection_for(conn, token: str, lock: bool = False) -> dict | None:
-    r = conn.execute(f"SELECT id,org_id,name,environment,data_class,revoked_at FROM telemetry_connections WHERE token_hash=%s{' FOR UPDATE' if lock else ''}", (digest(token),)).fetchone()
+def lock_connection(conn, token: str) -> dict | None:
+    """The connection of this key as it is now. It cannot be revoked or get another key until the transaction ends."""
+    r = conn.execute("SELECT id,org_id,name,environment,data_class,revoked_at FROM telemetry_connections WHERE token_hash=%s FOR UPDATE", (digest(token),)).fetchone()
     return r and {**r, "id": str(r["id"]), "org_id": str(r["org_id"])}
 
 
-def _limit_series(conn, c: dict, rows: list[dict]) -> tuple[list[dict], list[tuple[str, str]]]:
-    known = {r["series"] for r in conn.execute("SELECT series FROM telemetry_series WHERE connection_id=%s", (c["id"],)).fetchall()}
-    kept, refused, seen = [], [], {}
+# ---------- writing ----------
+
+def _state(conn, org_id: str, kind: str) -> dict:
+    """Takes the storage lock, then reads what the limits are compared with."""
+    conn.execute("SELECT pg_advisory_xact_lock(%s)", (STORAGE_LOCK,))
+    series = "(SELECT array_agg(connection_id || ' ' || series) FROM telemetry_series WHERE org_id=%(o)s)" if kind == "metric" else "NULL"
+    return conn.execute(f"""SELECT (SELECT array_agg(DISTINCT connection_id || ' ' || service) FROM telemetry_sources WHERE org_id=%(o)s) AS services, {series} AS series""", {"o": org_id}).fetchone()
+
+
+def _limit_names(conn, c: dict, kind: str, rows: list[dict], refused: list) -> list[dict]:
+    """Refuses new services and new metric series above the limits. Their names stay in side tables that the storage limits do not count."""
+    state = _state(conn, c["org_id"], kind)
+    services, known, kept, seen = set(state["services"] or ()), set(state["series"] or ()), [], {}
     for r in rows:
-        if r["series"] not in known and r["series"] not in seen and len(known | seen.keys()) >= max_series():
-            refused.append(("too_many_series", f"{r['name']} {json.dumps(r['attributes'])}"[:600]))
-            continue
-        seen[r["series"]] = r
+        s = f"{c['id']} {r['service']}"
+        if s not in services:
+            if len(services) >= MAX_SERVICES:
+                refused.append(("too_many_services", r["service"]))
+                continue
+            services.add(s)
+        if kind == "metric":
+            s = f"{c['id']} {r['series']}"
+            if s not in known:
+                if len(known) >= max_series():
+                    refused.append(("too_many_series", f"{r['name']} {json.dumps(r['attributes'])}"[:600]))
+                    continue
+                known.add(s)
+            seen[r["series"]] = r
         kept.append(r)
     if seen:
         with conn.cursor() as cur:
             cur.executemany(
                 """INSERT INTO telemetry_series (connection_id,series,org_id,service,name,type,unit,labels) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
                    ON CONFLICT (connection_id,series) DO UPDATE SET last_seen=now()""",
-                [(c["id"], s, c["org_id"], r["service"], r["name"], r["type"], r["unit"], json.dumps(r["attributes"])) for s, r in seen.items()])
-    return kept, refused
+                [(c["id"], s, c["org_id"], r["service"], r["name"], r["type"], r["unit"], json.dumps(r["attributes"])) for s, r in sorted(seen.items())])
+    return kept
+
+
+def _insert(conn, c: dict, rows: list[dict]) -> dict:
+    """Stores the records that are new and still fit, in the order they came. One statement, under the storage lock: the limits cannot be passed."""
+    data = json.dumps([r | {"n": n} for n, r in enumerate(rows)], default=lambda d: d.isoformat(), ensure_ascii=False)
+    cols = ", ".join(f"x.{k}" for k in COLS.split(", "))
+    return conn.execute(
+        f"""WITH sent AS (SELECT DISTINCT ON (x.fingerprint) x.n, {cols}, {SIZE} AS size_bytes FROM jsonb_to_recordset(%(data)s::jsonb) AS x(n int, {ROW}) ORDER BY x.fingerprint, x.n),
+            new AS (SELECT s.*, count(*) OVER w AS records, sum(size_bytes) OVER w AS bytes FROM sent s
+                    WHERE NOT EXISTS (SELECT 1 FROM telemetry_records t WHERE t.connection_id=%(id)s AND t.fingerprint=s.fingerprint) WINDOW w AS (ORDER BY n)),
+            room AS (SELECT %(max_records)s - coalesce(max(records) FILTER (WHERE org_id=%(org)s), 0) AS records, %(max_bytes)s - coalesce(max(bytes) FILTER (WHERE org_id=%(org)s), 0) AS bytes,
+                            %(total)s - coalesce(sum(bytes), 0) AS shared FROM telemetry_usage),
+            done AS (INSERT INTO telemetry_records (org_id,connection_id,environment,data_class,size_bytes,{COLS})
+                     SELECT %(org)s,%(id)s,%(env)s,%(cls)s,size_bytes,{COLS} FROM new WHERE records <= (SELECT records FROM room) AND bytes <= (SELECT least(bytes, shared) FROM room) ORDER BY n
+                     RETURNING service)
+            SELECT coalesce((SELECT array_agg(service) FROM done), '{{}}') AS stored,
+                   coalesce((SELECT array_agg(n) FROM new WHERE records > (SELECT records FROM room) OR bytes > (SELECT bytes FROM room)), '{{}}') AS over,
+                   coalesce((SELECT array_agg(n) FROM new WHERE records <= (SELECT records FROM room) AND bytes <= (SELECT bytes FROM room) AND bytes > (SELECT shared FROM room)), '{{}}') AS over_shared""",
+        {"data": data, "id": c["id"], "org": c["org_id"], "env": c["environment"], "cls": c["data_class"], "max_records": max_records(), "max_bytes": max_bytes(), "total": total_bytes()}).fetchone()
 
 
 def save(conn, c: dict, kind: str, rows: list[dict], refused: list[tuple[str, str]]) -> dict:
     """`c` must be the locked connection row. Returns how many records were stored, repeated and refused."""
-    if kind == "metric" and rows:
-        rows, extra = _limit_series(conn, c, rows)
-        refused = refused + extra
-    stored = conn.execute(
-        f"""INSERT INTO telemetry_records (org_id,connection_id,environment,data_class,{COLS})
-            SELECT %s,%s,%s,%s,{COLS} FROM jsonb_to_recordset(%s::jsonb) AS x({ROW})
-            ON CONFLICT (connection_id,fingerprint) DO NOTHING RETURNING service""",
-        (c["org_id"], c["id"], c["environment"], c["data_class"], json.dumps(rows, default=lambda d: d.isoformat(), ensure_ascii=False))).fetchall() if rows else []
-    sent, new = defaultdict(list), Counter(r["service"] for r in stored)
+    refused = list(refused)
+    rows = _limit_names(conn, c, kind, rows, refused) if rows else []
+    stored: Counter = Counter()
+    late: list[tuple[str, str]] = []
+    if rows:
+        got = _insert(conn, c, rows)
+        stored.update(got["stored"])
+        if (out := got["over"] + got["over_shared"]) and purge(conn, c["org_id"] if got["over"] else None):  # expired records must not keep new ones out
+            got = _insert(conn, c, [rows[n] for n in sorted(out)]) | {"tried": sorted(out)}
+            stored.update(got["stored"])
+        tried = got.get("tried")
+        over = [(tried[n] if tried else n, reason) for reason, ns in (("storage_full", got["over"]), ("storage_shared_full", got["over_shared"])) for n in ns]
+        late = [(reason, "") for _, reason in over]
+        gone = {n for n, _ in over}
+        rows = [r for n, r in enumerate(rows) if n not in gone]
+    sent = defaultdict(list)
     for r in rows:
         sent[r["service"]].append(r["ts"])
     if sent:
+        conn.execute("UPDATE telemetry_connections SET last_received_at=now() WHERE id=%s", (c["id"],))
         with conn.cursor() as cur:
             cur.executemany(
                 """INSERT INTO telemetry_sources (connection_id,service,kind,org_id,accepted,duplicates,last_event_at) VALUES (%s,%s,%s,%s,%s,%s,%s)
                    ON CONFLICT (connection_id,service,kind) DO UPDATE SET accepted=telemetry_sources.accepted+EXCLUDED.accepted, duplicates=telemetry_sources.duplicates+EXCLUDED.duplicates,
                      last_received_at=now(), last_event_at=greatest(telemetry_sources.last_event_at, EXCLUDED.last_event_at)""",
-                [(c["id"], s, kind, c["org_id"], new[s], len(ts) - new[s], max(ts)) for s, ts in sorted(sent.items())])
-    write_failures(conn, c["org_id"], c["id"], kind, refused)
-    return {"stored": len(stored), "duplicates": len(rows) - len(stored), "refused": len(refused), "reasons": sorted({r for r, _ in refused})}
+                [(c["id"], s, kind, c["org_id"], stored[s], len(ts) - stored[s], max(ts)) for s, ts in sorted(sent.items())])
+    write_failures(conn, c["org_id"], c["id"], kind, refused + late)
+    n = stored.total()
+    return {"stored": n, "duplicates": len(rows) - n, "refused": len(refused) + len(late), "full": len(late), "reasons": sorted({r for r, _ in refused + late})}
 
 
+# ---------- cleaning ----------
 _last_purge = 0.0
 
 
@@ -143,14 +203,18 @@ def purge_due() -> bool:
         return True
 
 
-def purge(conn) -> int:
-    """Deletes telemetry received longer ago than the retention time, a part at a time. Touches only the telemetry tables."""
+def purge(conn, org_id: str | None = None) -> int:
+    """Deletes telemetry received longer ago than the retention time, at most PURGE_ROWS records at once. Touches only the telemetry tables.
+    What it frees is subtracted from the company's usage in the same transaction."""
     old = datetime.now(timezone.utc) - timedelta(days=retention_days())
+    conn.execute("SELECT pg_advisory_xact_lock(%s)", (STORAGE_LOCK,))
     n = conn.execute(
-        """WITH gone AS (DELETE FROM telemetry_records WHERE id IN (SELECT id FROM telemetry_records WHERE received_at < %s ORDER BY received_at LIMIT 20000) RETURNING 1)
-           SELECT count(*) AS n FROM gone""", (old,)).fetchone()["n"]
-    conn.execute("DELETE FROM telemetry_series WHERE last_seen < %s", (old,))
-    conn.execute("DELETE FROM telemetry_failures WHERE hour < %s", (old,))
+        """WITH gone AS (DELETE FROM telemetry_records WHERE id IN (SELECT id FROM telemetry_records WHERE received_at < %s AND (%s::uuid IS NULL OR org_id=%s) ORDER BY received_at LIMIT %s) RETURNING 1)
+           SELECT count(*) AS n FROM gone""", (old, org_id, org_id, PURGE_ROWS)).fetchone()["n"]
+    if org_id is None:
+        conn.execute("DELETE FROM telemetry_series WHERE last_seen < %s", (old,))
+        conn.execute("DELETE FROM telemetry_sources WHERE last_received_at < %s", (old,))
+        conn.execute("DELETE FROM telemetry_failures WHERE hour < %s", (old,))
     return n
 
 
@@ -199,13 +263,13 @@ def logs(conn, org_id: str, f: dict, limit: int, before: tuple[datetime, int] | 
 
 
 def record(conn, org_id: str, record_id: int) -> dict | None:
-    """One record with what was received. Secrets are hidden in the answer; the stored original is not changed."""
+    """One record with what was received. Secrets were replaced before it was stored; hiding them again covers rules added later."""
     r = conn.execute(f"SELECT {_LIST},resource,raw,fingerprint FROM telemetry_records WHERE org_id=%s AND id=%s", (org_id, record_id)).fetchone()
     if not r:
         return None
     received = {"resource": r["resource"], **r["raw"]}
     shown = hide(received)
-    return {**public(r), "received": shown, "secretsHidden": shown != received}
+    return {**public(r), "received": shown, "secretsHidden": "secrets_hidden" in r["issues"] or shown != received}
 
 
 def metric_names(conn, org_id: str, f: dict) -> list[dict]:
@@ -335,7 +399,7 @@ def tree(spans: list[dict]) -> list[dict]:
 
 def overview(conn, org_id: str) -> dict:
     write_failures(conn, org_id)
-    conns = conn.execute("SELECT id,name,environment,data_class,token_hint,created_by,created_at,revoked_at FROM telemetry_connections WHERE org_id=%s ORDER BY created_at DESC", (org_id,)).fetchall()
+    conns = conn.execute("SELECT id,name,environment,data_class,token_hint,created_by,created_at,key_changed_at,last_received_at,revoked_at FROM telemetry_connections WHERE org_id=%s ORDER BY created_at DESC", (org_id,)).fetchall()
     src = conn.execute("SELECT connection_id,service,kind,accepted,duplicates,last_received_at,last_event_at FROM telemetry_sources WHERE org_id=%s ORDER BY service,kind", (org_id,)).fetchall()
     fail = conn.execute(
         """SELECT connection_id,kind,reason,sum(count)::bigint AS count,max(last_at) AS last_at,(array_agg(sample ORDER BY hour DESC))[1] AS sample
@@ -343,11 +407,10 @@ def overview(conn, org_id: str) -> dict:
     up = conn.execute(
         """SELECT DISTINCT ON (connection_id,service) connection_id,service,value,ts FROM telemetry_records
            WHERE org_id=%s AND kind='metric' AND name='up' AND ts > now() - interval '15 minutes' ORDER BY connection_id,service,ts DESC""", (org_id,)).fetchall()
+    use = conn.execute("SELECT coalesce(max(records) FILTER (WHERE org_id=%s), 0) AS records, coalesce(max(bytes) FILTER (WHERE org_id=%s), 0) AS bytes, coalesce(sum(bytes), 0) AS shared FROM telemetry_usage", (org_id, org_id)).fetchone()
     now = datetime.now(timezone.utc)
     health = {(r["connection_id"], r["service"]): r for r in up}
-    last: dict = {}
-    for r in src:
-        last[r["connection_id"]] = max(last.get(r["connection_id"], r["last_received_at"]), r["last_received_at"])
+    last = {c["id"]: c["last_received_at"] for c in conns if c["last_received_at"]}
 
     def state(c: dict) -> str:
         if c["revoked_at"]:
@@ -362,10 +425,12 @@ def overview(conn, org_id: str) -> dict:
         u = health.get((r["connection_id"], r["service"]))
         s["up"] = None if u is None else u["value"] == 1
     return {
-        "connections": [{"id": str(c["id"]), "name": c["name"], "environment": c["environment"], "source": c["data_class"], "keyHint": c["token_hint"], "createdBy": c["created_by"], "createdAt": c["created_at"].isoformat(),
+        "connections": [{"id": str(c["id"]), "name": c["name"], "environment": c["environment"], "source": c["data_class"], "keyHint": c["token_hint"], "createdBy": c["created_by"], "createdAt": c["created_at"].isoformat(), "keyChangedAt": c["key_changed_at"].isoformat(),
                          "status": state(c), "lastReceivedAt": last[c["id"]].isoformat() if c["id"] in last else None} for c in conns],
         "services": list(services.values()),
         "failures": [{"connectionId": str(r["connection_id"]), "kind": r["kind"], "reason": r["reason"], "count": r["count"], "lastAt": r["last_at"].isoformat(), "example": r["sample"]} for r in fail],
-        "limits": {"days": retention_days(), "records": max_records(), "series": max_series()},
-        "full": is_full(conn, org_id),
+        "limits": {"days": retention_days(), "records": max_records(), "bytes": max_bytes(), "series": max_series()},
+        "usage": {"records": use["records"], "bytes": use["bytes"]},
+        "full": use["records"] >= max_records() or use["bytes"] >= 0.99 * max_bytes(),
+        "sharedFull": use["shared"] >= 0.99 * total_bytes(),
     }

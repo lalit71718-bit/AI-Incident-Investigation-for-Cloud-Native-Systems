@@ -87,3 +87,23 @@ def test_not_public_means_no_limits(test_db_url, monkeypatch, tmp_path):
     monkeypatch.setattr(main, "DATA_DIR", tmp_path)
     with TestClient(main.app) as c:
         assert all(c.post("/api/investigate", json={"incidentId": "inc-checkout-latency"}).status_code == 200 for _ in range(10))
+
+
+@pytest.mark.parametrize("path", ["/api/auth/login", "/api/auth/signup", "/api/webhooks/alertmanager"])
+def test_a_body_without_a_stated_length_is_limited_too(path):
+    """A request sent in pieces has no Content-Length. The bytes themselves are counted, so it cannot fill the memory."""
+    import asyncio
+
+    from app.main import app
+    given, sent = [], []
+
+    async def receive():
+        given.append(1)
+        return {"type": "http.request", "body": b" " * 65536, "more_body": len(given) < 200}
+
+    async def send(m):
+        sent.append(m)
+
+    asyncio.run(app({"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "path": path, "raw_path": path.encode(), "query_string": b"", "scheme": "http",
+                     "server": ("t", 80), "client": ("t", 1), "headers": [(b"content-type", b"application/json"), (b"transfer-encoding", b"chunked")]}, receive, send))
+    assert len(given) <= 6 and sent[0]["status"] == (413 if "auth" in path else 404)  # the webhook is switched off here

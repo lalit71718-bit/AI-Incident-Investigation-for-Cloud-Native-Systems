@@ -12,13 +12,15 @@ export type Metric = { name: string; type: string; unit: string; series: number;
 export type Point = { at: string; value: number | null; p95?: number | null };
 export type Series = { service: string; environment: string; source: Source; labels: Record<string, unknown>; type: string; unit: string; shownAs: string; readings: number; lastAt: string; points: Point[] };
 export type Kind = { stored: number; duplicates: number; lastReceivedAt: string; lastEventAt: string | null };
-export type Connection = { id: string; name: string; environment: string; source: Source; keyHint: string; createdBy: string; createdAt: string; status: "waiting" | "receiving" | "silent" | "revoked"; lastReceivedAt: string | null };
+export type Connection = { id: string; name: string; environment: string; source: Source; keyHint: string; createdBy: string; createdAt: string; keyChangedAt: string; status: "waiting" | "receiving" | "silent" | "revoked"; lastReceivedAt: string | null };
 export type Overview = {
   connections: Connection[];
   services: { connectionId: string; service: string; up: boolean | null; kinds: Partial<Record<Rec["kind"], Kind>> }[];
   failures: { connectionId: string; kind: string; reason: string; count: number; lastAt: string; example: string }[];
-  limits: { days: number; records: number; series: number };
-  full: boolean; canManage: boolean; classes: Record<Source, string>;
+  limits: { days: number; records: number; bytes: number; series: number };
+  usage: { records: number; bytes: number };
+  cleaning: { lastAt: string | null; failed: boolean };
+  full: boolean; sharedFull: boolean; canManage: boolean; classes: Record<Source, string>;
 };
 
 export const REASONS: Record<string, string> = {
@@ -34,12 +36,13 @@ export const REASONS: Record<string, string> = {
   no_recorded_value: "The sender reported that a metric stopped",
   value_missing: "Metric without a value", value_invalid: "Metric value is not a number", value_not_finite: "Metric value is not a finite number",
   histogram_invalid: "Histogram with inconsistent buckets",
-  too_many_labels: "Metric with too many labels", label_too_long: "Metric label too long",
-  too_many_series: "Too many different label values",
-  key_revoked: "Sent with a revoked key", too_many_requests: "Requests sent too fast",
+  too_many_labels: "Metric with too many labels", label_too_long: "Metric label too long", labels_too_large: "Metric labels too large together",
+  too_many_series: "Too many different label values", too_many_services: "Too many different service names",
+  key_revoked: "Sent with a revoked key", too_many_requests: "Requests sent too fast", too_many_at_once: "Too many requests at the same time", request_too_slow: "Request arrived too slowly", server_busy: "The server was busy (the sender tries again)",
   request_malformed: "Request could not be read", request_too_large: "Request too large", too_many_records: "Too many records in one request",
+  request_too_complex: "Too many small parts in one request", request_expands_too_much: "Records too large together, each counted with its resource",
   content_type_not_supported: "Wrong content type", content_encoding_not_supported: "Wrong compression",
-  storage_full: "Storage is full", storage_not_available: "The database did not answer (the sender tries again)", storage_refused: "The database refused the records",
+  storage_full: "The storage of this company is full", storage_shared_full: "The storage that all companies share is full", storage_not_available: "The database did not answer (the sender tries again)", storage_refused: "The database refused the records",
 };
 
 export const RANGES: [string, string][] = [["15", "Last 15 minutes"], ["60", "Last hour"], ["360", "Last 6 hours"], ["1440", "Last 24 hours"], ["10080", "Last 7 days"], ["custom", "Choose times"]];
@@ -73,6 +76,7 @@ export function short(v: number | null | undefined): string {
   return String(+v.toPrecision(3));
 }
 
+export const mb = (v: number) => (v > 0 && v < 1e5 ? "less than 0.1 MB" : `${(v / 1e6).toFixed(1)} MB`);
 export const ms = (v: number | null) => (v === null ? "unknown" : v >= 1000 ? `${(v / 1000).toFixed(2)} s` : `${v < 10 ? v.toFixed(1) : Math.round(v)} ms`);
 export const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour12: false }) + "." + iso.slice(20, 23).padEnd(3, "0");
 export const day = (iso: string) => new Date(iso).toLocaleString([], { hour12: false });
