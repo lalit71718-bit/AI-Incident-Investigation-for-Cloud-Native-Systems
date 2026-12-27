@@ -165,6 +165,7 @@ def test_evaluation_never_uses_company_incidents(two, test_db_url):
 NO_COMPANY = {
     "/api/health", "/api/auth/signup", "/api/auth/login", "/api/auth/logout", "/api/auth/me", "/api/webhooks/alertmanager",
     "/api/orgs", "/api/orgs/switch", "/api/invitations/preview", "/api/invitations/{answer}",
+    "/api/otlp/v1/{signal}",  # for machines: the connection key names the company (test_telemetry.py)
 }
 
 
@@ -185,7 +186,7 @@ def test_every_company_endpoint_refuses_strangers(app):
     for r in app.routes:
         if not r.path.startswith("/api") or r.path in NO_COMPANY:
             continue
-        path = r.path.replace("{user_id}", nobody_id).replace("{invitation_id}", nobody_id)
+        path = r.path.replace("{user_id}", nobody_id).replace("{invitation_id}", nobody_id).replace("{connection_id}", nobody_id).replace("{trace_id}", "a" * 32).replace("{record_id}", "1")
         for m in r.methods - {"HEAD"}:
             assert nobody.request(m, path, json={} if m != "GET" else None).status_code == 401, path
             res = homeless.request(m, path, json={} if m != "GET" else None)
