@@ -121,4 +121,4 @@ COMMIT;
 - Exponential histograms are refused with a reason.
 - Investigations do not use this telemetry yet. That belongs to Stage 2.2.
 - AEGIS does not send telemetry about itself.
-- Verified with the test shop in [`lab/`](../lab/README.md) and with overload tests in a 512 MB container on one machine. Not verified with a real company's systems.
+- Verified with the test shop in [`lab/`](../lab/README.md), locally and on staging, and with overload tests in a 512 MB container on one machine. The limits and the deletion of expired records were not tested on staging. Not verified with a real company's systems. Full record: [Stage 2.1 milestone](milestones/STAGE_2_1_FINAL_VERIFICATION.md).

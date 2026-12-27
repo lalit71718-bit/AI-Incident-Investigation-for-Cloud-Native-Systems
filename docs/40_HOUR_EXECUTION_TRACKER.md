@@ -15,6 +15,8 @@ Status words: **Done** = built and checked, with the check named. **Open** = not
 
 ## Stage 2.1: Better Data Collection
 
+**Passed staging validation on 27 December 2026**, commit `797153c`. Results, limits and open points: [milestone record](milestones/STAGE_2_1_FINAL_VERIFICATION.md).
+
 | Work | Status | Proof | Hours (team) |
 |---|---|---|---|
 | Audit of what existed | Done | No live telemetry intake existed: only pasted text, an alert webhook and a local collector script | |
@@ -26,7 +28,9 @@ Status words: **Done** = built and checked, with the check named. **Open** = not
 | AEGIS stopped while data is sent | Done | One order sent during the stop arrived complete after the restart | |
 | Documentation | Done | [TELEMETRY.md](TELEMETRY.md), [lab/README.md](../lab/README.md) | |
 | Four faults found by the audit before deployment | Done | Table below | |
-| Deploy to staging | Open | Needs approval | |
+| Deploy to staging | Done | API on Render, migrations 008 and 009 on Neon, website as a protected Vercel Preview | |
+| Verify on staging | Done | 110 of 110 checks, [milestone record](milestones/STAGE_2_1_FINAL_VERIFICATION.md) | |
+| Main staging address on the new version | Open | It still shows the previous version `6d612da`; needs approval | |
 
 ### Faults found before deployment
 
@@ -55,7 +59,7 @@ Status words: **Done** = built and checked, with the check named. **Open** = not
 | 9 | Failures are visible | Pass | "Refused in the last 24 hours" on the page |
 | 10 | Stage 1 still works | Pass, one known test issue | 690 backend tests on PostgreSQL 16; on 18.7, 689 pass and the already known `test_connections_are_reused` fails ([details](STAGING_ACCEPTANCE.md)) |
 
-All of this ran on one development machine with synthetic traffic. Nothing here shows how AEGIS behaves with a real company's traffic.
+The proofs in this table come from one development machine. The main functions were then checked on staging; the backend, overload and limit tests were not repeated there. All traffic was synthetic. Nothing here shows how AEGIS behaves with a real company's traffic.
 
 ## Stages 2.2, 2.3, 3 and 4
 
