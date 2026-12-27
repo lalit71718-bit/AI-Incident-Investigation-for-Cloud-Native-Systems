@@ -1,0 +1,10 @@
+# Adds fault injection to the test shop. Use it together with compose.yaml; a normal start does not need it. See README.md.
+x-faults: &faults
+  cpus: 0.5
+  environment: { LAB_FAULTS: "1" }
+
+services:
+  api-gateway: *faults
+  order-service: *faults
+  payment-service: *faults
+  inventory-service: *faults

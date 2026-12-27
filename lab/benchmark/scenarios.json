@@ -1,0 +1,895 @@
+{
+ "about": "The ten known benchmark scenarios. They may be used while the rules are developed. 'expected' follows from the injected fault, never from a result of AEGIS. Everything here is synthetic. See README.md.",
+ "format": 1,
+ "scenarios": [
+  {
+   "id": "S01",
+   "title": "Healthy system",
+   "based_on": 1,
+   "before_s": 1800,
+   "incident_s": 300,
+   "enough_data": true,
+   "own_ms": {
+    "api-gateway": 3,
+    "order-service": 5,
+    "inventory-service": 2,
+    "payment-service": 1.5,
+    "db:postgresql": 1
+   },
+   "routes": {
+    "/orders": {
+     "every_s": 2.0,
+     "tree": {
+      "api-gateway": {
+       "order-service": {
+        "inventory-service": {
+         "db:postgresql": {}
+        },
+        "payment-service": {}
+       }
+      }
+     }
+    }
+   },
+   "faults": [],
+   "noise": {
+    "client_errors": 0.03,
+    "slow_requests": 0.01,
+    "warnings": 0.02
+   },
+   "gaps": [],
+   "expected": {
+    "answer": "no fault found",
+    "observed": [],
+    "causes": [],
+    "unaffected": [
+     "api-gateway",
+     "db:postgresql",
+     "inventory-service",
+     "order-service",
+     "payment-service"
+    ],
+    "recovery_s": null
+   },
+   "live": {
+    "runs": 3,
+    "fault": null,
+    "fault_seconds": 0,
+    "after_seconds": 0,
+    "orders_per_s": 2,
+    "stock_per_s": 1
+   }
+  },
+  {
+   "id": "S02",
+   "title": "High latency in one service",
+   "based_on": 2,
+   "before_s": 1800,
+   "incident_s": 300,
+   "enough_data": true,
+   "own_ms": {
+    "api-gateway": 3,
+    "order-service": 5,
+    "inventory-service": 2,
+    "payment-service": 1.5,
+    "db:postgresql": 1
+   },
+   "routes": {
+    "/orders": {
+     "every_s": 2.0,
+     "tree": {
+      "api-gateway": {
+       "order-service": {
+        "inventory-service": {
+         "db:postgresql": {}
+        },
+        "payment-service": {}
+       }
+      }
+     }
+    }
+   },
+   "faults": [
+    {
+     "service": "order-service",
+     "kind": "slow",
+     "from_s": 0,
+     "to_s": 300,
+     "extra_ms": 600
+    }
+   ],
+   "noise": {
+    "client_errors": 0.03,
+    "slow_requests": 0.01,
+    "warnings": 0.02
+   },
+   "gaps": [],
+   "expected": {
+    "answer": "suspected cause",
+    "observed": [
+     {
+      "service": "order-service",
+      "signal": "latency"
+     }
+    ],
+    "causes": [
+     {
+      "service": "order-service",
+      "failure": "slow",
+      "direct": [
+       "api-gateway"
+      ],
+      "indirect": []
+     }
+    ],
+    "unaffected": [
+     "db:postgresql",
+     "inventory-service",
+     "payment-service"
+    ],
+    "recovery_s": null
+   },
+   "live": {
+    "runs": 3,
+    "fault": {
+     "name": "slow",
+     "service": "order-service",
+     "share": 1.0,
+     "ms": 600
+    },
+    "fault_seconds": 120,
+    "after_seconds": 0,
+    "orders_per_s": 2,
+    "stock_per_s": 1
+   }
+  },
+  {
+   "id": "S03",
+   "title": "Higher error rate",
+   "based_on": 3,
+   "before_s": 1800,
+   "incident_s": 300,
+   "enough_data": true,
+   "own_ms": {
+    "api-gateway": 3,
+    "order-service": 5,
+    "inventory-service": 2,
+    "payment-service": 1.5,
+    "db:postgresql": 1
+   },
+   "routes": {
+    "/orders": {
+     "every_s": 2.0,
+     "tree": {
+      "api-gateway": {
+       "order-service": {
+        "inventory-service": {
+         "db:postgresql": {}
+        },
+        "payment-service": {}
+       }
+      }
+     }
+    }
+   },
+   "faults": [
+    {
+     "service": "payment-service",
+     "kind": "errors",
+     "from_s": 0,
+     "to_s": 300,
+     "share": 0.3
+    }
+   ],
+   "noise": {
+    "client_errors": 0.03,
+    "slow_requests": 0.01,
+    "warnings": 0.02
+   },
+   "gaps": [],
+   "expected": {
+    "answer": "suspected cause",
+    "observed": [
+     {
+      "service": "payment-service",
+      "signal": "errors"
+     }
+    ],
+    "causes": [
+     {
+      "service": "payment-service",
+      "failure": "errors",
+      "direct": [
+       "order-service"
+      ],
+      "indirect": [
+       "api-gateway"
+      ]
+     }
+    ],
+    "unaffected": [
+     "db:postgresql",
+     "inventory-service"
+    ],
+    "recovery_s": null
+   },
+   "live": {
+    "runs": 3,
+    "fault": {
+     "name": "errors",
+     "service": "payment-service",
+     "share": 0.3
+    },
+    "fault_seconds": 120,
+    "after_seconds": 0,
+    "orders_per_s": 2,
+    "stock_per_s": 1
+   }
+  },
+  {
+   "id": "S04",
+   "title": "Failed dependency: a service is stopped",
+   "based_on": 4,
+   "before_s": 1800,
+   "incident_s": 300,
+   "enough_data": true,
+   "own_ms": {
+    "api-gateway": 3,
+    "order-service": 5,
+    "inventory-service": 2,
+    "payment-service": 1.5,
+    "db:postgresql": 1
+   },
+   "routes": {
+    "/orders": {
+     "every_s": 2.0,
+     "tree": {
+      "api-gateway": {
+       "order-service": {
+        "inventory-service": {
+         "db:postgresql": {}
+        },
+        "payment-service": {}
+       }
+      }
+     }
+    }
+   },
+   "faults": [
+    {
+     "service": "payment-service",
+     "kind": "down",
+     "from_s": 0,
+     "to_s": 300
+    }
+   ],
+   "noise": {
+    "client_errors": 0.03,
+    "slow_requests": 0.01,
+    "warnings": 0.02
+   },
+   "gaps": [],
+   "expected": {
+    "answer": "suspected cause",
+    "observed": [
+     {
+      "service": "payment-service",
+      "signal": "health"
+     }
+    ],
+    "causes": [
+     {
+      "service": "payment-service",
+      "failure": "not reachable",
+      "direct": [
+       "order-service"
+      ],
+      "indirect": [
+       "api-gateway"
+      ]
+     }
+    ],
+    "unaffected": [
+     "db:postgresql",
+     "inventory-service"
+    ],
+    "recovery_s": null
+   },
+   "live": {
+    "runs": 3,
+    "fault": {
+     "name": "down",
+     "service": "payment-service"
+    },
+    "fault_seconds": 120,
+    "after_seconds": 0,
+    "orders_per_s": 2,
+    "stock_per_s": 1
+   }
+  },
+  {
+   "id": "S05",
+   "title": "Database failure",
+   "based_on": 5,
+   "before_s": 1800,
+   "incident_s": 300,
+   "enough_data": true,
+   "own_ms": {
+    "api-gateway": 3,
+    "order-service": 5,
+    "inventory-service": 2,
+    "payment-service": 1.5,
+    "db:postgresql": 1
+   },
+   "routes": {
+    "/orders": {
+     "every_s": 2.0,
+     "tree": {
+      "api-gateway": {
+       "order-service": {
+        "inventory-service": {
+         "db:postgresql": {}
+        },
+        "payment-service": {}
+       }
+      }
+     }
+    }
+   },
+   "faults": [
+    {
+     "service": "db:postgresql",
+     "kind": "down",
+     "from_s": 0,
+     "to_s": 300
+    }
+   ],
+   "noise": {
+    "client_errors": 0.03,
+    "slow_requests": 0.01,
+    "warnings": 0.02
+   },
+   "gaps": [],
+   "expected": {
+    "answer": "suspected cause",
+    "observed": [
+     {
+      "service": "db:postgresql",
+      "signal": "database"
+     }
+    ],
+    "causes": [
+     {
+      "service": "db:postgresql",
+      "failure": "not reachable",
+      "direct": [
+       "inventory-service"
+      ],
+      "indirect": [
+       "api-gateway",
+       "order-service"
+      ]
+     }
+    ],
+    "unaffected": [
+     "payment-service"
+    ],
+    "recovery_s": null
+   },
+   "live": {
+    "runs": 3,
+    "fault": {
+     "name": "db-down",
+     "service": "inventory-service"
+    },
+    "fault_seconds": 120,
+    "after_seconds": 0,
+    "orders_per_s": 2,
+    "stock_per_s": 1
+   }
+  },
+  {
+   "id": "S06a",
+   "title": "CPU anomaly with slow requests",
+   "based_on": 6,
+   "before_s": 1800,
+   "incident_s": 300,
+   "enough_data": true,
+   "own_ms": {
+    "api-gateway": 3,
+    "order-service": 5,
+    "inventory-service": 2,
+    "payment-service": 1.5,
+    "db:postgresql": 1
+   },
+   "routes": {
+    "/orders": {
+     "every_s": 2.0,
+     "tree": {
+      "api-gateway": {
+       "order-service": {
+        "inventory-service": {
+         "db:postgresql": {}
+        },
+        "payment-service": {}
+       }
+      }
+     }
+    }
+   },
+   "faults": [
+    {
+     "service": "payment-service",
+     "kind": "cpu",
+     "from_s": 0,
+     "to_s": 300,
+     "level": 0.5,
+     "extra_ms": 250
+    }
+   ],
+   "noise": {
+    "client_errors": 0.03,
+    "slow_requests": 0.01,
+    "warnings": 0.02
+   },
+   "gaps": [],
+   "expected": {
+    "answer": "suspected cause",
+    "observed": [
+     {
+      "service": "payment-service",
+      "signal": "cpu"
+     }
+    ],
+    "causes": [
+     {
+      "service": "payment-service",
+      "failure": "cpu",
+      "direct": [
+       "order-service"
+      ],
+      "indirect": [
+       "api-gateway"
+      ]
+     }
+    ],
+    "unaffected": [
+     "db:postgresql",
+     "inventory-service"
+    ],
+    "recovery_s": null
+   },
+   "live": {
+    "runs": 2,
+    "fault": {
+     "name": "cpu",
+     "service": "payment-service"
+    },
+    "fault_seconds": 120,
+    "after_seconds": 0,
+    "orders_per_s": 2,
+    "stock_per_s": 1
+   }
+  },
+  {
+   "id": "S06b",
+   "title": "Memory anomaly, requests normal",
+   "based_on": 6,
+   "note": "An observed anomaly without a cause: nothing in the requests changes.",
+   "before_s": 1800,
+   "incident_s": 300,
+   "enough_data": true,
+   "own_ms": {
+    "api-gateway": 3,
+    "order-service": 5,
+    "inventory-service": 2,
+    "payment-service": 1.5,
+    "db:postgresql": 1
+   },
+   "routes": {
+    "/orders": {
+     "every_s": 2.0,
+     "tree": {
+      "api-gateway": {
+       "order-service": {
+        "inventory-service": {
+         "db:postgresql": {}
+        },
+        "payment-service": {}
+       }
+      }
+     }
+    }
+   },
+   "faults": [
+    {
+     "service": "order-service",
+     "kind": "memory",
+     "from_s": 0,
+     "to_s": 300,
+     "level": 0.9
+    }
+   ],
+   "noise": {
+    "client_errors": 0.03,
+    "slow_requests": 0.01,
+    "warnings": 0.02
+   },
+   "gaps": [],
+   "expected": {
+    "answer": "insufficient evidence",
+    "observed": [
+     {
+      "service": "order-service",
+      "signal": "memory"
+     }
+    ],
+    "causes": [],
+    "unaffected": [
+     "api-gateway",
+     "db:postgresql",
+     "inventory-service",
+     "payment-service"
+    ],
+    "recovery_s": null
+   },
+   "live": {
+    "runs": 1,
+    "fault": {
+     "name": "memory",
+     "service": "order-service"
+    },
+    "fault_seconds": 120,
+    "after_seconds": 0,
+    "orders_per_s": 2,
+    "stock_per_s": 1
+   }
+  },
+  {
+   "id": "S07",
+   "title": "Cascading failure: a very slow service lets its callers run into time limits",
+   "based_on": 7,
+   "note": "payment-service itself reports no error. The callers fail because they stop waiting after 5 seconds.",
+   "before_s": 1800,
+   "incident_s": 300,
+   "enough_data": true,
+   "own_ms": {
+    "api-gateway": 3,
+    "order-service": 5,
+    "inventory-service": 2,
+    "payment-service": 1.5,
+    "db:postgresql": 1
+   },
+   "routes": {
+    "/orders": {
+     "every_s": 2.0,
+     "tree": {
+      "api-gateway": {
+       "order-service": {
+        "inventory-service": {
+         "db:postgresql": {}
+        },
+        "payment-service": {}
+       }
+      }
+     }
+    }
+   },
+   "faults": [
+    {
+     "service": "payment-service",
+     "kind": "slow",
+     "from_s": 0,
+     "to_s": 300,
+     "extra_ms": 5500
+    }
+   ],
+   "noise": {
+    "client_errors": 0.03,
+    "slow_requests": 0.01,
+    "warnings": 0.02
+   },
+   "gaps": [],
+   "expected": {
+    "answer": "suspected cause",
+    "observed": [
+     {
+      "service": "payment-service",
+      "signal": "latency"
+     }
+    ],
+    "causes": [
+     {
+      "service": "payment-service",
+      "failure": "slow",
+      "direct": [
+       "order-service"
+      ],
+      "indirect": [
+       "api-gateway"
+      ]
+     }
+    ],
+    "unaffected": [
+     "db:postgresql",
+     "inventory-service"
+    ],
+    "recovery_s": null
+   },
+   "live": {
+    "runs": 3,
+    "fault": {
+     "name": "slow",
+     "service": "payment-service",
+     "share": 1.0,
+     "ms": 5500
+    },
+    "fault_seconds": 120,
+    "after_seconds": 0,
+    "orders_per_s": 2,
+    "stock_per_s": 1
+   }
+  },
+  {
+   "id": "S08",
+   "title": "Two unrelated problems at the same time",
+   "based_on": 8,
+   "before_s": 1800,
+   "incident_s": 300,
+   "enough_data": true,
+   "own_ms": {
+    "api-gateway": 3,
+    "order-service": 5,
+    "inventory-service": 2,
+    "payment-service": 1.5,
+    "db:postgresql": 1
+   },
+   "routes": {
+    "/orders": {
+     "every_s": 2.0,
+     "tree": {
+      "api-gateway": {
+       "order-service": {
+        "inventory-service": {
+         "db:postgresql": {}
+        },
+        "payment-service": {}
+       }
+      }
+     }
+    },
+    "/stock": {
+     "every_s": 3.0,
+     "tree": {
+      "api-gateway": {
+       "inventory-service": {
+        "db:postgresql": {}
+       }
+      }
+     }
+    }
+   },
+   "faults": [
+    {
+     "service": "payment-service",
+     "kind": "errors",
+     "from_s": 0,
+     "to_s": 300,
+     "share": 0.5
+    },
+    {
+     "service": "inventory-service",
+     "kind": "slow",
+     "from_s": 0,
+     "to_s": 300,
+     "extra_ms": 600,
+     "route": "/stock"
+    }
+   ],
+   "noise": {
+    "client_errors": 0.03,
+    "slow_requests": 0.01,
+    "warnings": 0.02
+   },
+   "gaps": [],
+   "expected": {
+    "answer": "suspected cause",
+    "observed": [
+     {
+      "service": "payment-service",
+      "signal": "errors"
+     },
+     {
+      "service": "inventory-service",
+      "signal": "latency"
+     }
+    ],
+    "causes": [
+     {
+      "service": "payment-service",
+      "failure": "errors",
+      "direct": [
+       "order-service"
+      ],
+      "indirect": [
+       "api-gateway"
+      ]
+     },
+     {
+      "service": "inventory-service",
+      "failure": "slow",
+      "direct": [
+       "api-gateway"
+      ],
+      "indirect": []
+     }
+    ],
+    "unaffected": [
+     "db:postgresql"
+    ],
+    "recovery_s": null
+   },
+   "live": {
+    "runs": 3,
+    "fault": {
+     "name": "two",
+     "service": "payment-service",
+     "share": 0.5,
+     "ms": 600
+    },
+    "fault_seconds": 120,
+    "after_seconds": 0,
+    "orders_per_s": 2,
+    "stock_per_s": 1
+   }
+  },
+  {
+   "id": "S09",
+   "title": "Too little data",
+   "based_on": 9,
+   "note": "One of a few requests fails. That is too little to name a cause.",
+   "before_s": 1800,
+   "incident_s": 300,
+   "enough_data": false,
+   "own_ms": {
+    "api-gateway": 3,
+    "order-service": 5,
+    "inventory-service": 2,
+    "payment-service": 1.5,
+    "db:postgresql": 1
+   },
+   "routes": {
+    "/orders": {
+     "every_s": 100.0,
+     "tree": {
+      "api-gateway": {
+       "order-service": {
+        "inventory-service": {
+         "db:postgresql": {}
+        },
+        "payment-service": {}
+       }
+      }
+     }
+    }
+   },
+   "faults": [
+    {
+     "service": "payment-service",
+     "kind": "errors",
+     "from_s": 0,
+     "to_s": 300,
+     "share": 0.34
+    }
+   ],
+   "noise": {
+    "client_errors": 0.03,
+    "slow_requests": 0.01,
+    "warnings": 0.02
+   },
+   "gaps": [],
+   "expected": {
+    "answer": "insufficient evidence",
+    "observed": [],
+    "causes": [],
+    "unaffected": [],
+    "recovery_s": null
+   },
+   "live": {
+    "runs": 3,
+    "fault": {
+     "name": "errors",
+     "service": "payment-service",
+     "share": 0.34
+    },
+    "fault_seconds": 120,
+    "after_seconds": 0,
+    "orders_per_s": 0.05,
+    "stock_per_s": 0
+   }
+  },
+  {
+   "id": "S10",
+   "title": "Recovery after an incident",
+   "based_on": 10,
+   "before_s": 1800,
+   "incident_s": 720,
+   "enough_data": true,
+   "own_ms": {
+    "api-gateway": 3,
+    "order-service": 5,
+    "inventory-service": 2,
+    "payment-service": 1.5,
+    "db:postgresql": 1
+   },
+   "routes": {
+    "/orders": {
+     "every_s": 2.0,
+     "tree": {
+      "api-gateway": {
+       "order-service": {
+        "inventory-service": {
+         "db:postgresql": {}
+        },
+        "payment-service": {}
+       }
+      }
+     }
+    }
+   },
+   "faults": [
+    {
+     "service": "payment-service",
+     "kind": "errors",
+     "from_s": 0,
+     "to_s": 120,
+     "share": 0.8
+    }
+   ],
+   "noise": {
+    "client_errors": 0.03,
+    "slow_requests": 0.01,
+    "warnings": 0.02
+   },
+   "gaps": [],
+   "expected": {
+    "answer": "suspected cause",
+    "observed": [
+     {
+      "service": "payment-service",
+      "signal": "errors"
+     }
+    ],
+    "causes": [
+     {
+      "service": "payment-service",
+      "failure": "errors",
+      "direct": [
+       "order-service"
+      ],
+      "indirect": [
+       "api-gateway"
+      ]
+     }
+    ],
+    "unaffected": [
+     "db:postgresql",
+     "inventory-service"
+    ],
+    "recovery_s": 120
+   },
+   "live": {
+    "runs": 3,
+    "fault": {
+     "name": "errors",
+     "service": "payment-service",
+     "share": 0.8
+    },
+    "fault_seconds": 120,
+    "after_seconds": 600,
+    "orders_per_s": 2,
+    "stock_per_s": 1
+   }
+  }
+ ]
+}

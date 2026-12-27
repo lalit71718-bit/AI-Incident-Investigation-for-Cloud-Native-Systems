@@ -40,3 +40,45 @@ docker compose -f lab/compose.yaml down -v
 | unknown item | 404 |
 
 Settings: `AEGIS_OTLP_ENDPOINT` (default `http://host.docker.internal:8000/api/otlp`), `LAB_ENVIRONMENT` (default `lab`), and for the check `AEGIS_URL`, `SHOP_URL`, `JAEGER_URL`.
+
+## Inject a known fault
+
+For testing investigations. The normal start above has no fault switches. Start the shop with a second file instead:
+
+```bash
+AEGIS_CONNECTION_KEY=<key> docker compose -f lab/compose.yaml -f lab/compose.faults.yaml up -d --build --wait
+```
+
+Then inject one fault. The script waits until it is over:
+
+```bash
+python lab/fault.py errors payment-service --share 0.5 --seconds 60
+```
+
+| Fault | What happens | Where |
+|---|---|---|
+| `slow` | A share of the requests takes longer (`--share`, `--ms`) | any service |
+| `errors` | A share of the requests fails with an exception (`--share`) | any service |
+| `cpu` | Calculates in a loop, up to the limit of half a core | any service |
+| `memory` | Memory filled up to 90% of the limit of 256 MB | any service |
+| `down` | Container stopped, then started again | any service |
+| `db-down` | Database paused, then resumed | database of inventory-service |
+| `db-busy` | Other queries use all 5 database connections (`--ms` each) | database of inventory-service |
+| `two` | `payment-service` fails, and separately the stock question at `inventory-service` is slow | both |
+
+Rules:
+
+- Every fault ends by itself after at most 120 seconds, also when the script is closed.
+- The switch listens inside the container only. The script knows this fixed list, chooses only shop containers, and accepts no commands.
+- The real start and end go to `lab/truth.jsonl`. AEGIS never receives that file, and no log line or span names the fault.
+- With this start, each service is limited to half a core, a database call is given up after 2 seconds, and `POST /stock` asks for the stock without `order-service`.
+
+Check all faults against the telemetry stored in AEGIS (about 6 minutes, or name single faults):
+
+```bash
+AEGIS_EMAIL=<email> AEGIS_PASSWORD=<password> python lab/check_faults.py
+```
+
+After a fault that stops a container, "Nothing was refused" in `lab/check.py` fails for this company: the collector marks the end of the stopped metrics with empty records, and AEGIS counts them as refused (`no_recorded_value`). Nothing is lost.
+
+The benchmark scenarios are in [benchmark/README.md](benchmark/README.md).
