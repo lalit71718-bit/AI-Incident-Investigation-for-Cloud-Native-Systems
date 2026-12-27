@@ -213,7 +213,7 @@ def test_fingerprints():
 def test_secrets_are_hidden_in_the_derived_fields_and_examples():
     r = one("logs", log(body={"stringValue": "login password=hunter2222 for ana@example.com"}, attributes=attr(db__password="hunter2222", note="Bearer abc.def")))
     assert "hunter2222" not in json.dumps([r["body"], r["attributes"]]) and "ana@" not in r["body"] and "abc.def" not in r["attributes"]["note"]
-    assert "hunter2222" not in json.dumps(otlp.hide(r["raw"])) and "hunter2222" in json.dumps(r["raw"])
+    assert "hunter2222" not in json.dumps(r["raw"]) and "ana@" not in json.dumps(r["raw"]) and "secrets_hidden" in r["issues"]  # nor in the original that is stored
     _, refused = run("traces", span(spanId="", attributes=attr(api_key="hunter2222")))
     assert "hunter2222" not in refused[0][1]
 

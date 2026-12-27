@@ -16,7 +16,8 @@ JSON = "application/json"
 @pytest.fixture(autouse=True)
 def fresh():
     telemetry_store._waiting.clear()
-    telemetry_store._sizes.clear()
+    telemetry_routes.keys.forget()
+    telemetry_routes.strangers.reset()
     telemetry_store._last_purge = time.monotonic()
     guard.limiter.reset()
 
@@ -257,7 +258,6 @@ def test_limits(two, monkeypatch):
     assert r["rejectedDataPoints"] == "2" and "too_many_series" in r["errorMessage"]
     assert send(a, a.conn["key"], "metrics", body("metrics", gauge(2, user="0"))).json() == {}  # a known series goes on
     monkeypatch.setenv("AEGIS_TELEMETRY_MAX_RECORDS", "4")
-    telemetry_store._sizes.clear()
     assert send(a, a.conn["key"], "logs", body("logs", log())).status_code == 507
     assert a.get("/api/telemetry/overview").json()["full"] and send(b, b.conn["key"], "logs", body("logs", log())).status_code == 200
     monkeypatch.setattr(telemetry_routes, "PER_CONNECTION", 1)
@@ -312,12 +312,15 @@ def test_trace_filters(two):
     assert sorted(ids()) == ["a", "d"] and ids("errors=true") == ids("min_ms=500") == ids("service=payments") == ["d"] and ids("q=nothing") == []
 
 
-def test_the_original_is_available_with_secrets_hidden(two, test_db_url):
+def test_secrets_are_hidden_before_anything_is_stored(two, test_db_url):
     a, _ = two
-    send(a, a.conn["key"], "logs", body("logs", log("password=hunter2222", attributes=attrs(token="hunter2222"))))
-    rid = a.get("/api/telemetry/logs").json()["logs"][0]["id"]
-    r = a.get(f"/api/telemetry/records/{rid}")
-    assert r.json()["secretsHidden"] and r.json()["received"]["record"]["severityNumber"] == 9 and "hunter2222" not in r.text
-    assert a.get("/api/telemetry/logs?q=hunter").json()["logs"] == []  # a search must not reveal it either
+    send(a, a.conn["key"], "logs", body("logs", log("password=hunter2222", attributes=attrs(token="hunter2222")), api_key="hunter2222"))
+    send(a, a.conn["key"], "logs", body("logs", log("nothing secret")))
+    plain, hidden = a.get("/api/telemetry/logs").json()["logs"]
+    r = a.get(f"/api/telemetry/records/{hidden['id']}")
+    assert r.json()["secretsHidden"] and "secrets_hidden" in hidden["issues"] and r.json()["received"]["record"]["severityNumber"] == 9
+    assert not a.get(f"/api/telemetry/records/{plain['id']}").json()["secretsHidden"] and plain["issues"] == []
+    assert a.get("/api/telemetry/logs?q=hunter").json()["logs"] == []
     with psycopg.connect(test_db_url) as conn:
-        assert "hunter2222" in str(conn.execute("SELECT raw FROM telemetry_records WHERE id=%s", (rid,)).fetchone())
+        for t in ("records", "sources", "series", "failures"):
+            assert "hunter2222" not in str(conn.execute(f"SELECT * FROM telemetry_{t}").fetchall())

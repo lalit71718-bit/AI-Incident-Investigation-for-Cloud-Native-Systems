@@ -10,26 +10,60 @@ from .depmap import OWN_FAULT, blamed, build_map, names_other, norm, normal_valu
 Item = dict[str, Any]  # {id, kind, service, ts, text, value?}
 
 # ---------- redaction ----------
+# Every rule must need time in proportion to the length of the text: the text comes from outside and can be made to be slow.
+# tests/test_core.py checks that. A rule such as \w+@ is not: without an "@" it starts again at every letter.
+_KEY_BEGIN = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
+_KEY_END = re.compile(r"-----END [A-Z ]*PRIVATE KEY-----")
+_JWT = re.compile(r"\beyJ([\w-]*+)(\.[\w-]{8,}\.[\w-]{8,})?")
+_DOMAIN = re.compile(r"@[\w-]+\.[\w.-]+")
+_MAILBOX = re.compile(r"[\w.+-]")
 _RULES = [
-    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----)?"), "[REDACTED_PRIVATE_KEY]"),
-    (re.compile(r"\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}"), "[REDACTED_JWT]"),
     (re.compile(r"Bearer\s+[A-Za-z0-9._\-]+"), "Bearer [REDACTED]"),
     # credentials inside a connection string; must run before the email rule, which would otherwise eat "password@host"
-    (re.compile(r"\b([a-z][a-z0-9+.\-]*://)[^\s/:@]+:[^\s/@]+@", re.I), r"\1[REDACTED]@"),
+    (re.compile(r"(?<=[a-z0-9+.\-]://)[^\s/:@]+:[^\s/@]+@", re.I), "[REDACTED]@"),
     (re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), "[REDACTED_KEY]"),
     (re.compile(r"\bAIza[0-9A-Za-z_\-]{30,}"), "[REDACTED_KEY]"),
     (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}"), "[REDACTED_KEY]"),
     (re.compile(r"\baegis_it_[A-Za-z0-9_\-]{20,}"), "[REDACTED_KEY]"),  # our own telemetry keys
     (re.compile(r"""(?<![A-Za-z])((?:password|passwd|pwd|secret|token|api[_-]?key)["']?\s*[=:]\s*["']?)(?!\[REDACTED)[^\s"',;&]{4,}""", re.I), r"\1[REDACTED]"),
     (re.compile(r"\b(?:sk|pk|api|key)_[A-Za-z0-9_]{8,}", re.I), "[REDACTED_KEY]"),
-    (re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), "[REDACTED_EMAIL]"),
 ]
 
 
+def _private_keys(text: str) -> str:
+    """From BEGIN to the next END. Without an END only the BEGIN line is replaced."""
+    out, done, ends = [], 0, True
+    for m in _KEY_BEGIN.finditer(text):
+        if m.start() < done:
+            continue
+        end = _KEY_END.search(text, m.end()) if ends else None
+        ends = end is not None
+        out += [text[done:m.start()], "[REDACTED_PRIVATE_KEY]"]
+        done = end.end() if end else m.end()
+    return "".join(out) + text[done:]
+
+
+def _emails(text: str) -> str:
+    """Looks for the domain first and then goes back over the name in front of it."""
+    out, done = [], 0
+    for m in _DOMAIN.finditer(text):
+        start = m.start()
+        while start > done and _MAILBOX.match(text, start - 1):
+            start -= 1
+        if start < m.start():
+            out += [text[done:start], "[REDACTED_EMAIL]"]
+            done = m.end()
+    return "".join(out) + text[done:]
+
+
 def redact(text: str) -> str:
+    if "-----BEGIN " in text:
+        text = _private_keys(text)
+    if "eyJ" in text:
+        text = _JWT.sub(lambda m: "[REDACTED_JWT]" if m[2] and len(m[1]) >= 8 else m[0], text)
     for rx, rep in _RULES:
         text = rx.sub(rep, text)
-    return text
+    return _emails(text) if "@" in text else text
 
 
 def redact_items(items: list[Item]) -> list[Item]:

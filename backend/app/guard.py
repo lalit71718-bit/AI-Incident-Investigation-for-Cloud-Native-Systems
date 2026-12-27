@@ -41,23 +41,36 @@ def max_body_bytes() -> int:
 class RateLimiter:
     """Sliding window. check() returns 0 when allowed, else the seconds to wait."""
 
+    MAX_KEYS = 20_000  # visitor addresses can be invented, so the memory for them is limited
+
     def __init__(self) -> None:
         self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._ends: dict[str, float] = {}  # when the newest hit of a key stops counting
+        self._tidied = 0.0
         self._lock = threading.Lock()
 
     def reset(self) -> None:
         with self._lock:
             self._hits.clear()
+            self._ends.clear()
 
     def check(self, key: str, limit: int, window_s: float = 60.0) -> int:
         now = time.monotonic()
         with self._lock:
+            if key not in self._hits and len(self._hits) >= self.MAX_KEYS:
+                if now - self._tidied >= 1:
+                    self._tidied = now
+                    for k in [k for k, end in self._ends.items() if end <= now]:
+                        del self._hits[k], self._ends[k]
+                if len(self._hits) >= self.MAX_KEYS:
+                    key, limit = "overflow:" + key.split(":")[0], limit * 20  # new visitors share one limit until there is room; never no limit
             q = self._hits[key]
             while q and now - q[0] >= window_s:
                 q.popleft()
             if limit and len(q) >= limit:
                 return max(1, int(window_s - (now - q[0])) + 1)
             q.append(now)
+            self._ends[key] = now + window_s
             return 0
 
 

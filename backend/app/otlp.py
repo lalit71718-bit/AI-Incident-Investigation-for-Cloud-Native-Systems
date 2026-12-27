@@ -2,7 +2,7 @@
 
 Pure functions, no I/O. Protobuf and JSON requests become the same OTLP JSON structure first, so there is one set of rules. A bad record is
 refused with a reason and never stops the good ones. A record that can be used after filling a gap is kept, and the gap is listed in `issues`.
-What was received is kept next to the derived fields."""
+What was received is kept next to the derived fields, with secrets replaced before it is stored."""
 from __future__ import annotations
 
 import base64
@@ -12,8 +12,10 @@ import math
 import re
 from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from typing import Any
 
+from google.protobuf.descriptor import FieldDescriptor as FD
 from google.protobuf.json_format import MessageToDict
 from google.protobuf.message import DecodeError
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest, ExportLogsServiceResponse
@@ -28,7 +30,10 @@ SIGNALS = {  # address -> kind, request, response, field that counts refused rec
     "traces": ("span", ExportTraceServiceRequest, ExportTraceServiceResponse, "rejectedSpans"),
 }
 LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL", "UNSET")
-MAX_BODY, MAX_RAW, MAX_LABELS, MAX_BUCKETS, MAX_DEPTH = 8000, 64_000, 20, 200, 30
+MAX_BODY, MAX_RAW, MAX_LABELS, MAX_LABEL_BYTES, MAX_BUCKETS, MAX_DEPTH = 8000, 64_000, 20, 2000, 200, 30
+MAX_PARTS = 200_000         # objects, lists and numbers in lists in one request: small in the request, large in memory
+MAX_EXPANDED = 16_000_000   # bytes of all records together, each with its own copy of the resource, as they are stored
+BATCH_ROWS, BATCH_BYTES = 2000, 3_000_000  # so much is held and stored at a time
 FUTURE = timedelta(minutes=10)
 OLDEST = datetime(2000, 1, 1, tzinfo=timezone.utc)
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
@@ -41,14 +46,78 @@ class Malformed(Exception):
     """The whole request cannot be read."""
 
 
+class TooLarge(Exception):
+    """The request would need too much memory or storage. The text is a short reason code."""
+
+
 class Refused(Exception):
     """One record cannot be used. The text is a short reason code."""
 
 
 # ---------- reading the request ----------
 
+def _parts(desc, body: bytes) -> int:
+    """Counts the messages and the numbers in lists of a protobuf request without building them: two bytes can become an object of several hundred."""
+    todo, n = [(*_children(desc), 0, len(body))], 0
+
+    def count(more: int) -> None:
+        nonlocal n
+        n += more
+        if n > MAX_PARTS:
+            raise TooLarge("request_too_complex")
+
+    def varint(i: int, end: int) -> tuple[int, int]:
+        value = shift = 0
+        while i < end and shift < 70:
+            b = body[i]
+            i += 1
+            value |= (b & 127) << shift
+            if b < 128:
+                return value, i
+            shift += 7
+        raise Malformed("The body is not a valid OTLP protobuf message.")
+
+    while todo:
+        kids, lists, i, end = todo.pop()
+        while i < end:
+            tag, i = varint(i, end)
+            wire, width = tag & 7, lists.get(tag >> 3)
+            if width and wire != 2:
+                count(1)
+            if wire == 0:
+                _, i = varint(i, end)
+            elif wire == 1:
+                i += 8
+            elif wire == 5:
+                i += 4
+            elif wire == 2:
+                size, i = varint(i, end)
+                sub = kids.get(tag >> 3)
+                if width:
+                    count(size // width)
+                if sub is not None:
+                    count(1)
+                    if size:
+                        todo.append((*_children(sub), i, i + size))
+                i += size
+            else:
+                raise Malformed("The body is not a valid OTLP protobuf message.")
+            if i > end:
+                raise Malformed("The body is not a valid OTLP protobuf message.")
+    return n
+
+
+@lru_cache(maxsize=None)
+def _children(desc) -> tuple[dict, dict]:
+    """Field numbers of the messages inside this one, and of its lists of numbers with the fewest bytes that one entry needs."""
+    fixed = {FD.TYPE_DOUBLE: 8, FD.TYPE_FIXED64: 8, FD.TYPE_SFIXED64: 8, FD.TYPE_FLOAT: 4, FD.TYPE_FIXED32: 4, FD.TYPE_SFIXED32: 4}
+    return {f.number: f.message_type for f in desc.fields if f.message_type is not None}, {f.number: fixed.get(f.type, 1) for f in desc.fields if f.message_type is None and f.is_repeated}
+
+
 def decode(signal: str, body: bytes, as_json: bool) -> dict:
     if as_json:
+        if body.count(b"{") + body.count(b"[") > MAX_PARTS:
+            raise TooLarge("request_too_complex")
         try:
             data = json.loads(body)
         except (ValueError, RecursionError) as e:
@@ -57,6 +126,7 @@ def decode(signal: str, body: bytes, as_json: bool) -> dict:
             raise Malformed("The body must be a JSON object.")
         return data
     msg = SIGNALS[signal][1]()
+    _parts(msg.DESCRIPTOR, body)
     try:
         msg.ParseFromString(body)
         data = MessageToDict(msg, use_integers_for_enums=True)
@@ -341,6 +411,8 @@ def _metric(rec: dict, now: datetime, issues: set[str]) -> dict:
         raise Refused("too_many_labels")
     if any(len(str(v)) > 300 for v in labels.values()):
         raise Refused("label_too_long")
+    if len(json.dumps(labels, ensure_ascii=False).encode()) > MAX_LABEL_BYTES:
+        raise Refused("labels_too_large")
     delta = head.get("aggregationTemporality") in (1, "AGGREGATION_TEMPORALITY_DELTA")
     detail = None
     if kind in ("gauge", "sum"):
@@ -356,52 +428,111 @@ def _metric(rec: dict, now: datetime, issues: set[str]) -> dict:
                 raise Refused("histogram_invalid")
             detail |= {"bounds": [_number(b) for b in bounds], "buckets": [_number(c) for c in counts]}
     unit = head.get("unit") if isinstance(head.get("unit"), str) else ""
-    return {"ts": event_time(p, ("timeUnixNano",), now, issues), "name": name, "value": value, "detail": detail, "attributes": hide(labels), "type": type_, "unit": unit[:40]}
+    return {"ts": event_time(p, ("timeUnixNano",), now, issues), "name": name, "value": value, "detail": detail, "attributes": hide(labels), "type": type_, "unit": redact(unit[:40])}
 
 
-def normalize(signal: str, resource: dict, scope: dict, rec: dict | None, conn: dict, now: datetime) -> dict:
+def _length(x: Any) -> int:
+    try:
+        return len(json.dumps(x, ensure_ascii=False).encode(errors="replace"))
+    except RecursionError:
+        raise Refused("too_deep") from None
+
+
+def _head(resource: dict, conn: dict) -> dict:
+    """What all records of one resource have in common. It is worked out once, because one resource can belong to thousands of records."""
+    issues: set[str] = set()
+    try:
+        resource = clean(resource, issues)
+        text = json.dumps(resource, sort_keys=True, ensure_ascii=False)
+        size = len(text.encode())
+        if size > MAX_RAW:
+            raise Refused("record_too_large")
+        res = attributes(resource.get("attributes"), issues)
+        claimed = res.get("aegis.org_id")
+        if claimed is not None and str(claimed) != str(conn["org_id"]):
+            raise Refused("organization_mismatch")
+        env = res.get("deployment.environment.name", res.get("deployment.environment"))
+        if env not in (None, "") and str(env).strip().lower() != conn["environment"]:
+            raise Refused("environment_mismatch")
+        service = str(res.get("service.name") or "").strip().lower()
+        if not service or service.startswith("unknown_service"):
+            issues.add("service_missing")
+            service = service or "unknown"
+        shown = hide(resource)
+        if shown != resource:
+            issues.add("secrets_hidden")
+        return {"issues": issues, "text": text, "size": size, "service": service, "resource": shown}
+    except Refused as e:
+        return {"refused": str(e)}
+    except (TypeError, ValueError, KeyError, AttributeError, OverflowError, RecursionError):
+        return {"refused": "malformed_record"}
+
+
+def normalize(signal: str, resource: dict, scope: dict, rec: dict | None, conn: dict, now: datetime, head: dict | None = None, size: int | None = None) -> dict:
     """One row of telemetry_records without id, org and connection, or Refused. `conn` is the sender's connection: it alone decides the owner."""
     if rec is None:
         raise Refused("malformed_record")
-    issues: set[str] = set()
-    resource, raw = clean(resource, issues), clean({"scope": scope, "record": rec} if scope else {"record": rec}, issues)
-    text = json.dumps([resource, raw], sort_keys=True, ensure_ascii=False)
-    if len(text) > MAX_RAW:
+    head = head or _head(resource, conn)
+    if "refused" in head:
+        raise Refused(head["refused"])
+    issues, service = set(head["issues"]), head["service"]
+    if head["size"] + (_length([scope, rec]) if size is None else size) > MAX_RAW:  # known before any more work is done
         raise Refused("record_too_large")
-    res = attributes(resource.get("attributes"), issues)
-    claimed = res.get("aegis.org_id")
-    if claimed is not None and str(claimed) != str(conn["org_id"]):
-        raise Refused("organization_mismatch")
-    env = res.get("deployment.environment.name", res.get("deployment.environment"))
-    if env not in (None, "") and str(env).strip().lower() != conn["environment"]:
-        raise Refused("environment_mismatch")
-    service = str(res.get("service.name") or "").strip().lower()
-    if not service or service.startswith("unknown_service"):
-        issues.add("service_missing")
-        service = service or "unknown"
+    raw = clean({"scope": scope, "record": rec} if scope else {"record": rec}, issues)
+    text = f"[{head['text']}, {json.dumps(raw, sort_keys=True, ensure_ascii=False)}]"
+    size = len(text.encode())
+    if size > MAX_RAW:
+        raise Refused("record_too_large")
     out = {"log": _log, "span": _span, "metric": _metric}[SIGNALS[signal][0]](raw["record"], now, issues)
     if out.get("type"):
         out["series"] = hashlib.sha256(json.dumps([service, out["name"], out["type"], attributes(raw["record"]["point"].get("attributes"), set())], sort_keys=True).encode()).hexdigest()[:32]
     # Without its own time, a repeated line cannot be told from a second event, so it is never treated as a duplicate.
     salt = str(now.timestamp()) if "timestamp_is_arrival_time" in issues else ""
-    out = {"name": "", "body": ""} | out | {"kind": SIGNALS[signal][0], "service": redact(service[:120]), "resource": resource, "raw": raw, "issues": sorted(issues),
-            "fingerprint": hashlib.sha256((text + salt).encode()).hexdigest()[:32], "salted": bool(salt)}
-    return out
+    # Secrets are replaced before anything is stored, and the record says so. The fingerprint is made from what arrived.
+    shown = hide(raw)
+    if shown != raw:
+        issues.add("secrets_hidden")
+    return {"name": "", "body": ""} | out | {"kind": SIGNALS[signal][0], "service": redact(service[:120]), "resource": head["resource"], "raw": shown, "issues": sorted(issues),
+            "fingerprint": hashlib.sha256((text + salt).encode()).hexdigest()[:32], "salted": bool(salt), "size": size}
 
 
-def normalize_all(signal: str, data: dict, conn: dict, now: datetime) -> tuple[list[dict], list[tuple[str, str]]]:
-    """(rows, refused); refused holds (reason, redacted example)."""
-    rows, refused = [], []
+def batches(signal: str, data: dict, conn: dict, now: datetime) -> Iterator[tuple[list[dict], list[tuple[str, str]]]]:
+    """(rows, refused) a part at a time; refused holds (reason, redacted example). TooLarge when all records together exceed MAX_EXPANDED."""
+    rows, refused, held, total, last, head = [], [], 0, 0, None, {}
+    shown: set[str] = set()  # one example per reason is enough
     for n, (resource, scope, rec) in enumerate(records(signal, data)):
         try:
-            row = normalize(signal, resource, scope, rec, conn, now)
+            if resource is not last:
+                last, head = resource, _head(resource, conn)
+            # Counted before the record is worked on, so that refused records count too: a large scope can belong to thousands of them.
+            size = _length([scope, rec]) if rec is not None and "refused" not in head else 0
+            total += head.get("size", 0) + size
+            if total > MAX_EXPANDED:
+                raise TooLarge("request_expands_too_much")
+            row = normalize(signal, resource, scope, rec, conn, now, head, size)
+            held += row.pop("size")
             if row.pop("salted"):
                 row["fingerprint"] = hashlib.sha256(f"{row['fingerprint']}{n}".encode()).hexdigest()[:32]
             rows.append(row)
         except Refused as e:
-            refused.append((str(e), example(rec)))
+            reason = str(e)
+            refused.append((reason, "" if reason in shown else example(rec)))
+            shown.add(reason)
         except (TypeError, ValueError, KeyError, AttributeError, OverflowError, RecursionError):
-            refused.append(("malformed_record", example(rec)))
+            refused.append(("malformed_record", "" if "malformed_record" in shown else example(rec)))
+            shown.add("malformed_record")
+        if len(rows) >= BATCH_ROWS or held >= BATCH_BYTES:
+            yield rows, refused
+            rows, refused, held = [], [], 0
+    if rows or refused:
+        yield rows, refused
+
+
+def normalize_all(signal: str, data: dict, conn: dict, now: datetime) -> tuple[list[dict], list[tuple[str, str]]]:
+    rows, refused = [], []
+    for a, b in batches(signal, data, conn, now):
+        rows += a
+        refused += b
     return rows, refused
 
 

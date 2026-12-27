@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { makeApi } from "@/lib/api";
-import { ago, bar, day, ms, RANGES, REASONS, short, time, toParams, type Filters, type Log, type Metric, type Overview, type Rec, type Series, type Source, type Trace, type TraceRow } from "@/lib/telemetryView";
+import { ago, bar, day, mb, ms, RANGES, REASONS, short, time, toParams, type Filters, type Log, type Metric, type Overview, type Rec, type Series, type Source, type Trace, type TraceRow } from "@/lib/telemetryView";
 import { MetricChart } from "./MetricChart";
 
 type Api = ReturnType<typeof makeApi>;
@@ -108,7 +108,9 @@ function Health({ o, onConnect }: { o: Overview; onConnect: () => void }) {
   const text = { receiving: "Receiving", silent: "Silent for more than 5 minutes", waiting: "Waiting for first data", revoked: "Key revoked" };
   return (
     <div className="space-y-5">
-      {o.full && <p role="alert" className="panel border-[#e048c4] px-4 py-3 text-sm font-semibold">The storage of this company is full ({o.limits.records.toLocaleString("en")} records). New telemetry is refused until older records reach {o.limits.days} days and are deleted.</p>}
+      {o.full && <p role="alert" className="panel border-[#e048c4] px-4 py-3 text-sm font-semibold">The storage of this company is full. New telemetry is refused until the oldest records are {o.limits.days} days old and make room.</p>}
+      {!o.full && o.sharedFull && <p role="alert" className="panel border-[#e048c4] px-4 py-3 text-sm font-semibold">The telemetry storage of this AEGIS installation is full. New telemetry is refused until old records make room.</p>}
+      {o.cleaning.failed && <p role="alert" className="panel border-[#e048c4] px-4 py-3 text-sm font-semibold">Old telemetry could not be deleted at the last try. AEGIS tries again by itself.</p>}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Connections">
         {o.connections.filter((c) => c.status !== "revoked" || c.lastReceivedAt).map((c) => (
           <div key={c.id} className="panel p-5 text-sm">
@@ -136,7 +138,7 @@ function Health({ o, onConnect }: { o: Overview; onConnect: () => void }) {
             {x.example && <details className="mt-1 text-xs"><summary className="cursor-pointer font-semibold">Example</summary><pre className="telemetry-viewer mt-2 overflow-x-auto whitespace-pre-wrap break-all p-3">{x.example}</pre></details>}</li>
         ))}</ul>
       </section>
-      <p className={`text-xs ${muted}`}>Telemetry is kept for {o.limits.days} days, at most {o.limits.records.toLocaleString("en")} records per company.</p>
+      <p className={`text-xs ${muted}`}>Stored: {o.usage.records.toLocaleString("en")} of {o.limits.records.toLocaleString("en")} records, {mb(o.usage.bytes)} of {mb(o.limits.bytes)}. Telemetry is deleted {o.limits.days} days after it arrived.</p>
     </div>
   );
 }
@@ -158,7 +160,7 @@ function LogLine({ r, onTrace, onOpen }: { r: Log; onTrace?: (id: string) => voi
         {r.traceId && onTrace && <button type="button" className="underline" onClick={() => onTrace(r.traceId!)}>trace</button>}
         <button type="button" className="underline" onClick={() => onOpen(r.id)}>original</button>
       </div>
-      {r.issues.length > 0 && <p className="mt-1 opacity-70">Repaired: {r.issues.join(", ").replaceAll("_", " ")}</p>}
+      {r.issues.length > 0 && <p className="mt-1 opacity-70">Changed on arrival: {r.issues.join(", ").replaceAll("_", " ")}</p>}
       {typeof stack === "string" && <details className="mt-1"><summary className="cursor-pointer">Exception: {String(r.attributes["exception.type"] ?? "")}</summary><pre className="mt-1 overflow-x-auto whitespace-pre-wrap">{stack}</pre></details>}
     </li>
   );
@@ -303,7 +305,7 @@ function Original({ api, id, onClose }: { api: Api; id: number; onClose: () => v
     <section role="region" aria-label="Original record" className="panel fixed inset-x-4 bottom-4 z-40 mx-auto max-h-[60vh] max-w-[900px] overflow-auto p-5 shadow-2xl">
       <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg">Original record</h2><button type="button" autoFocus onClick={onClose} className={`btn-ink ${small}`}>Close</button></div>
       <Status loading={loading} error={error} />
-      {data && <><p className={`mt-2 text-xs ${muted}`}>Happened {day(data.at)}, arrived {day(data.receivedAt)}. {data.secretsHidden ? "Secrets are hidden in this view; the stored original is unchanged." : "Shown as received."}</p>
+      {data && <><p className={`mt-2 text-xs ${muted}`}>Happened {day(data.at)}, arrived {day(data.receivedAt)}. {data.secretsHidden ? "Secrets were replaced before this record was stored." : "Shown as received."}</p>
         <pre className="telemetry-viewer mt-3 overflow-x-auto whitespace-pre-wrap break-all p-4 text-xs">{JSON.stringify(data.received, null, 2)}</pre></>}
     </section>
   );
@@ -317,7 +319,8 @@ function Connections({ api, o, intake, onChange }: { api: Api; o: Overview; inta
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState("");
-  const [asking, setAsking] = useState<string | null>(null);
+  const [asking, setAsking] = useState<{ id: string; what: "revoke" | "replace" } | null>(null);
+  const [now] = useState(() => Date.now());
   async function act(work: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -342,16 +345,19 @@ function Connections({ api, o, intake, onChange }: { api: Api; o: Overview; inta
           <input readOnly aria-label="Connection key" value={made.key} onFocus={(e) => e.target.select()} className={`${field} font-mono-ui mt-2 w-full !text-xs`} />
           <div className="mt-3 flex items-center gap-3"><button type="button" className={`btn-ink ${small}`} onClick={() => navigator.clipboard.writeText(made.key).then(() => setCopied("Copied."), () => setCopied("Could not copy. Select the key and copy it."))}>Copy key</button><span aria-live="polite">{copied}</span></div>
         </div>}
-      </section> : <p className="panel px-4 py-3 text-sm">Owners and admins create and revoke connections.</p>}
+      </section> : <p className="panel px-4 py-3 text-sm">Owners and admins create and revoke connections and replace keys.</p>}
       <section className="panel p-6" aria-labelledby="list">
         <h2 id="list" className="font-display text-xl">Connections ({o.connections.length})</h2>
         {!o.connections.length && <p className={`mt-2 text-sm ${muted}`}>None yet.</p>}
         <ul className="mt-2 divide-y divide-[rgba(5,5,5,0.09)] text-sm">{o.connections.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <span className="min-w-0 break-words"><b>{c.name}</b> <SourceBadge s={c.source} /><br /><span className={`text-xs ${muted}`}>{c.environment} · key …{c.keyHint} · created {day(c.createdAt)} by {c.createdBy}</span></span>
-            {c.status === "revoked" ? <span className="badge">REVOKED</span> : o.canManage && (asking === c.id
-              ? <span className="flex gap-2"><button type="button" disabled={busy} className={`btn-ink ${small}`} onClick={() => { setAsking(null); act(async () => { await api.send("DELETE", `/api/telemetry/connections/${c.id}`); }); }}>Yes, revoke the key</button><button type="button" className={`btn-secondary ${small}`} onClick={() => setAsking(null)}>Cancel</button></span>
-              : <button type="button" disabled={busy} className={`btn-secondary ${small}`} onClick={() => setAsking(c.id)}>Revoke</button>)}
+            <span className="min-w-0 break-words"><b>{c.name}</b> <SourceBadge s={c.source} /><br /><span className={`text-xs ${muted}`}>{c.environment} · key …{c.keyHint} · created {day(c.createdAt)} by {c.createdBy}{c.keyChangedAt > c.createdAt && ` · key replaced ${day(c.keyChangedAt)}`}</span>
+              {c.status !== "revoked" && now - Date.parse(c.keyChangedAt) > 90 * 86400_000 && <span className="block text-xs font-semibold">This key is older than 90 days. Consider a new one.</span>}</span>
+            {c.status === "revoked" ? <span className="badge">REVOKED</span> : o.canManage && (asking?.id === c.id
+              ? asking.what === "replace"
+              ? <span className="flex flex-wrap items-center gap-2"><span className="text-xs">The old key stops at once.</span><button type="button" disabled={busy} className={`btn-ink ${small}`} onClick={() => { setAsking(null); setCopied(""); setMade(null); act(async () => { setMade(await api.send("POST", `/api/telemetry/connections/${c.id}/key`)); }); }}>Yes, make a new key</button><button type="button" className={`btn-secondary ${small}`} onClick={() => setAsking(null)}>Cancel</button></span>
+              : <span className="flex gap-2"><button type="button" disabled={busy} className={`btn-ink ${small}`} onClick={() => { setAsking(null); act(async () => { await api.send("DELETE", `/api/telemetry/connections/${c.id}`); }); }}>Yes, revoke the key</button><button type="button" className={`btn-secondary ${small}`} onClick={() => setAsking(null)}>Cancel</button></span>
+              : <span className="flex gap-2"><button type="button" disabled={busy} className={`btn-secondary ${small}`} onClick={() => setAsking({ id: c.id, what: "replace" })}>New key</button><button type="button" disabled={busy} className={`btn-secondary ${small}`} onClick={() => setAsking({ id: c.id, what: "revoke" })}>Revoke</button></span>)}
           </li>
         ))}</ul>
       </section>

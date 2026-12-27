@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import json
@@ -10,7 +11,7 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from . import auth, auth_routes, config, db, guard, org_routes, platform_status, repo, telemetry_routes, webhook
@@ -33,7 +34,9 @@ async def lifespan(app: FastAPI):
         repo.import_collected(conn, DATA_DIR / "incidents")
         auth.seed_demo_user(conn)
         conn.commit()
+    cleaner = asyncio.create_task(telemetry_routes.clean_forever())
     yield
+    cleaner.cancel()
     db.close_pools()
 
 
@@ -62,7 +65,7 @@ async def session_gate(request: Request, call_next):
     """Resolves the signed-in user for every API call; when login is required, refuses API calls without a valid session."""
     path = request.url.path
     user = None
-    if path.startswith("/api/") and (token := auth.request_token(request)):
+    if path.startswith("/api/") and not path.startswith(telemetry_routes.OTLP_PREFIX) and (token := auth.request_token(request)):
         user = await _in_thread(lambda: _lookup_user(token, request.method != "GET"))  # changes are always checked against the current session, membership and role
     request.state.user = user
     # The webhook and the telemetry intake are called by machines: they have no session and check their own bearer token.
@@ -81,6 +84,42 @@ async def limit_body(request: Request, call_next):
         if size > guard.max_body_bytes():
             return JSONResponse({"error": f"request too large (max {guard.max_body_bytes()} bytes)"}, status_code=413)
     return await call_next(request)
+
+
+class CountBody:
+    """Content-Length can be missing or wrong, so the bytes that arrive are counted as well."""
+
+    def __init__(self, inner) -> None:
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http" or scope["path"].startswith(telemetry_routes.OTLP_PREFIX):  # the intake has its own limits
+            return await self.inner(scope, receive, send)
+        size, over, started = 0, False, False
+
+        async def counted():
+            nonlocal size, over
+            message = await receive()
+            size += len(message.get("body") or b"")
+            if size > guard.max_body_bytes():
+                over = True
+                raise HTTPException(413)
+            return message
+
+        async def answer(message):
+            nonlocal started
+            started = True
+            await send(message)
+
+        try:
+            await self.inner(scope, counted, answer)
+        except Exception:
+            if not over or started:
+                raise
+            await JSONResponse({"error": f"request too large (max {guard.max_body_bytes()} bytes)"}, status_code=413)(scope, receive, send)
+
+
+app.add_middleware(CountBody)
 
 
 def too_many(wait: int):
