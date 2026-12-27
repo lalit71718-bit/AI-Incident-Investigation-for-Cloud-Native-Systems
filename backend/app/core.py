@@ -19,6 +19,7 @@ _RULES = [
     (re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), "[REDACTED_KEY]"),
     (re.compile(r"\bAIza[0-9A-Za-z_\-]{30,}"), "[REDACTED_KEY]"),
     (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}"), "[REDACTED_KEY]"),
+    (re.compile(r"\baegis_it_[A-Za-z0-9_\-]{20,}"), "[REDACTED_KEY]"),  # our own telemetry keys
     (re.compile(r"""(?<![A-Za-z])((?:password|passwd|pwd|secret|token|api[_-]?key)["']?\s*[=:]\s*["']?)(?!\[REDACTED)[^\s"',;&]{4,}""", re.I), r"\1[REDACTED]"),
     (re.compile(r"\b(?:sk|pk|api|key)_[A-Za-z0-9_]{8,}", re.I), "[REDACTED_KEY]"),
     (re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), "[REDACTED_EMAIL]"),

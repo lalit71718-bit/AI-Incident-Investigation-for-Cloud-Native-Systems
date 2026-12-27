@@ -13,7 +13,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from . import auth, auth_routes, config, db, guard, org_routes, platform_status, repo, webhook
+from . import auth, auth_routes, config, db, guard, org_routes, platform_status, repo, telemetry_routes, webhook
 from .core import (
     LIMITS, check_transition, compare_recovery, gate_state, parse_telemetry_text, redact, redact_items, validate_intake,
 )
@@ -42,6 +42,7 @@ WEBHOOK_PATH = "/api/webhooks/alertmanager"
 app = FastAPI(title="AEGIS backend", lifespan=lifespan)
 app.include_router(auth_routes.router)
 app.include_router(org_routes.router)
+app.include_router(telemetry_routes.router)
 
 
 @app.exception_handler(AccessError)
@@ -64,15 +65,15 @@ async def session_gate(request: Request, call_next):
     if path.startswith("/api/") and (token := auth.request_token(request)):
         user = await _in_thread(lambda: _lookup_user(token, request.method != "GET"))  # changes are always checked against the current session, membership and role
     request.state.user = user
-    # The webhook is called by a machine: it has no session and checks its own bearer token.
-    if auth.required() and path.startswith("/api/") and path not in auth.OPEN_PATHS and path != WEBHOOK_PATH and request.method != "OPTIONS" and not user:
+    # The webhook and the telemetry intake are called by machines: they have no session and check their own bearer token.
+    if auth.required() and path.startswith("/api/") and path not in auth.OPEN_PATHS and path != WEBHOOK_PATH and not path.startswith(telemetry_routes.OTLP_PREFIX) and request.method != "OPTIONS" and not user:
         return JSONResponse({"error": "Sign in required"}, status_code=401)
     return await call_next(request)
 
 
 @app.middleware("http")
 async def limit_body(request: Request, call_next):
-    if request.method in ("POST", "PATCH", "PUT", "DELETE"):
+    if request.method in ("POST", "PATCH", "PUT", "DELETE") and not request.url.path.startswith(telemetry_routes.OTLP_PREFIX):  # the intake has its own limits
         try:
             size = int(request.headers.get("content-length") or 0)
         except ValueError:

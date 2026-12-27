@@ -5,3 +5,4 @@ httpx==0.28.1
 pytest==8.3.4
 google-adk==1.3.0
 google-genai==1.75.0  # used by google-adk, which accepts any newer version; model_identity.py was tested with this one
+opentelemetry-proto>=1.30,<2  # reads incoming OpenTelemetry requests; google-adk already installs it, and decides the exact version

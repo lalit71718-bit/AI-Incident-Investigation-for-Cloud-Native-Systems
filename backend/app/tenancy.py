@@ -34,6 +34,7 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "remediation:approve": frozenset({"owner", "admin", "manager", "sre"}),  # approve or block a fix, check recovery
     "members:manage": frozenset({"owner", "admin"}),
     "org:update": frozenset({"owner", "admin"}),
+    "telemetry:manage": frozenset({"owner", "admin"}),            # create and revoke the keys that send telemetry
 }
 
 
