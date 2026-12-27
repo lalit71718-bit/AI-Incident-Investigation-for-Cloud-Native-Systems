@@ -11,6 +11,7 @@ def url(test_db_url):
 
 
 def test_connections_are_reused(url):
+    db._pool(url).wait()  # its first 3 connections; asked earlier, the pool rightly opens a 4th one, and the count would depend on the speed of the computer
     pids = set()
     for _ in range(12):
         with db.read(url) as c:

@@ -4,6 +4,7 @@ import json
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from throwaway import database
 
 from app import auth, config, guard, tenancy
 
@@ -309,11 +310,7 @@ def test_old_data_moves_into_the_original_workspace(test_db_url, monkeypatch, tm
     import uuid
     from app import db
 
-    name = "aegis_old_" + uuid.uuid4().hex[:8]
-    url = test_db_url.rsplit("/", 1)[0] + "/" + name
-    with psycopg.connect(test_db_url, autocommit=True) as admin:
-        admin.execute(f"CREATE DATABASE {name}")
-    try:
+    with database(test_db_url, "aegis_old") as url:
         old = tmp_path / "old"
         old.mkdir()
         for f in db.MIGRATIONS.glob("00[1-6]*.sql"):
@@ -339,6 +336,3 @@ def test_old_data_moves_into_the_original_workspace(test_db_url, monkeypatch, tm
             assert c.execute("select action,org_id is null from audit_log order by action").fetchall() == [("a", False), ("a", False), ("login", True)]
             with pytest.raises(psycopg.errors.RaiseException):  # still append-only afterwards
                 c.execute("delete from audit_log")
-    finally:
-        with psycopg.connect(test_db_url, autocommit=True) as admin:
-            admin.execute(f"DROP DATABASE {name} WITH (FORCE)")
