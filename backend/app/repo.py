@@ -76,11 +76,11 @@ def scope_json(s: dict) -> dict:
 def list_incidents(conn, org_id: str | None) -> list[dict]:
     """The company's incidents, newest first, then the samples. org_id None: samples only."""
     rows = conn.execute(
-        """SELECT i.id,i.title,i.time_window,i.alerts,i.source,i.started_at,i.ended_at,i.environment,i.data_class
+        """SELECT i.id,i.title,i.time_window,i.alerts,i.source,i.started_at,i.ended_at,i.environment,i.data_class,i.created_at,i.org_id,i.provenance->>'severity' AS severity
            FROM incidents i
            WHERE i.org_id=%s OR i.org_id IS NULL
            ORDER BY i.org_id IS NULL, CASE WHEN i.org_id IS NOT NULL THEN i.created_at END DESC, i.source='fixture' DESC, i.created_at""", (org_id,)).fetchall()
-    return [{"id": r["id"], "title": r["title"], "window": r["time_window"], "alerts": r["alerts"], "source": r["source"]} | ({"scope": scope_json(s)} if (s := _scope(r)) else {}) for r in rows]
+    return [{"id": r["id"], "title": r["title"], "window": r["time_window"], "alerts": r["alerts"], "source": r["source"]} | ({"createdAt": r["created_at"].isoformat(), "severity": r["severity"]} if r["org_id"] else {}) | ({"scope": scope_json(s)} if (s := _scope(r)) else {}) for r in rows]
 
 
 def get_incident(conn, org_id: str | None, incident_id: str) -> dict | None:
@@ -109,7 +109,7 @@ def save_investigation(conn, org_id: str, incident_id: str, inv: dict) -> str:
 
 
 def _run(r: dict) -> dict:
-    return {"id": str(r["id"]), "at": r["created_at"].isoformat(), "mode": r["mode"], "model": r["model"], "note": r["note"], "failed": r["failed"], "latencyMs": r["latency_ms"], "diagnoses": len(r["hypotheses"]),
+    return {"id": str(r["id"]), "at": r["created_at"].isoformat(), "mode": r["mode"], "model": r["model"], "note": r["note"], "failed": r["failed"], "latencyMs": r["latency_ms"], "diagnoses": len(r["hypotheses"]), "outcome": (r["context"] or {}).get("outcome"),
             "engine": r["engine"], "snapshotBytes": r["bytes"], "snapshotSha256": r["sha256"]}
 
 

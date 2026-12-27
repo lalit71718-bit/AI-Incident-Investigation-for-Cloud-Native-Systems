@@ -1,12 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import type { Tone } from "@/lib/workbenchView";
 
-type Node = { service: string; status: "trouble" | "ok" | "no-data"; reasons: string[]; evidence: string[]; changed: boolean };
-type Edge = { from: string; to: string; calls: number; errors: number; maxMs: number | null };
+type Node = { service: string; status: "trouble" | "ok" | "no-data"; reasons: string[]; evidence: string[]; changed: boolean; role?: string; tone?: Tone }; // role and tone: the impact found in stored telemetry
+type Edge = { from: string; to: string; calls: number; errors: number; maxMs: number | null; evidence?: string[] };
 export type ServiceMapData = { source: "measured" | "inferred" | "none"; nodes: Node[]; edges: Edge[]; deepest: string[] };
 type Item = { id: string; kind: string; service: string; ts: string; text: string; value?: number };
 
+// Never by colour alone: every box also carries its label.
+const LOOK: Record<Tone, { fill: string; stroke: string; dash?: string; dark?: boolean }> = {
+  cause: { fill: "#050505", stroke: "#050505", dark: true }, direct: { fill: "#f1b3e1", stroke: "#b3207f" }, indirect: { fill: "#f6d3ec", stroke: "#b3207f" }, possible: { fill: "#fffdf6", stroke: "#b3207f", dash: "5 4" },
+  separate: { fill: "#fffdf6", stroke: "#050505", dash: "2 3" }, ok: { fill: "#fffdf6", stroke: "#b9b4a6" }, unknown: { fill: "#ece8dc", stroke: "#77736a", dash: "5 4" },
+};
 const W = 172, H = 56, GAP_X = 96, GAP_Y = 22;
 
 // Columns run from callers (left) to the services they call (right). The pass limit keeps call cycles from looping forever.
@@ -36,7 +42,8 @@ function layout(nodes: Node[], edges: Edge[]) {
   return { pos, lanes, head, width: columns.length * (W + GAP_X) - GAP_X + 16, height: tallest * (H + GAP_Y) - GAP_Y + 16 + head };
 }
 
-export function ServiceMap({ map, diagnosed, items, hasResult }: { map?: ServiceMapData; diagnosed?: string; items: Item[]; hasResult: boolean }) {
+/** `details` and `cite` are given for stored telemetry: what is known about the selected service, and links to saved evidence. */
+export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: { map?: ServiceMapData; diagnosed?: string; items: Item[]; hasResult: boolean; details?: (service: string) => ReactNode; cite?: (ids: string[]) => ReactNode }) {
   const [picked, setPicked] = useState<string | null>(null);
   const linked = useMemo(() => new Set((map?.edges ?? []).flatMap((e) => [e.from, e.to])), [map]);
   const drawn = useMemo(() => (map?.nodes ?? []).filter((n) => linked.has(n.service)), [map, linked]);
@@ -48,7 +55,7 @@ export function ServiceMap({ map, diagnosed, items, hasResult }: { map?: Service
     <>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="panel-header font-display text-xl">Service map</h2>
-        {map && map.source !== "none" && <span className="badge">{map.source === "measured" ? "CALLS RECORDED WITH THE INCIDENT" : "CALLS INFERRED · INCOMPLETE"}</span>}
+        {map && map.source !== "none" && <span className="badge">{map.source === "measured" ? details ? "CALLS PROVEN BY TRACES" : "CALLS RECORDED WITH THE INCIDENT" : "CALLS INFERRED · INCOMPLETE"}</span>}
       </div>
       {!hasResult && <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">Run an investigation to see which services call each other and where the failures are.</p>}
       {hasResult && !map && <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">The service map needs the AEGIS backend.</p>}
@@ -56,7 +63,7 @@ export function ServiceMap({ map, diagnosed, items, hasResult }: { map?: Service
       {map && map.edges.length > 0 && (
         <>
           <p className="mt-2 text-sm">
-            {map.source === "inferred" ? (
+            {details ? <>The labels show what the stored requests prove. Failures travel from the called service back to its callers.</> : map.source === "inferred" ? (
               <>This incident was collected before service calls were recorded. These links come from request names only, so some are missing.</>
             ) : map.deepest.length > 0 ? (
               <>The trouble goes as deep as <b>{map.deepest.join(", ")}</b>: problems show there, but not in anything it calls. This is a hint, not a diagnosis.</>
@@ -91,28 +98,30 @@ export function ServiceMap({ map, diagnosed, items, hasResult }: { map?: Service
               })}
               {drawn.map((n) => {
                 const p = pos.get(n.service)!;
-                const bad = n.status === "trouble", deep = map.deepest.includes(n.service);
+                const bad = n.status === "trouble", look = n.tone && LOOK[n.tone], deep = look ? !!look.dark : map.deepest.includes(n.service);
+                const word = n.role ?? (deep ? "Deepest trouble" : bad ? "Trouble" : n.status === "ok" ? "No trouble seen" : "No telemetry");
                 return (
                   <g
                     key={n.service}
                     role="button"
                     tabIndex={0}
                     aria-pressed={picked === n.service}
-                    aria-label={`${n.service}: ${bad ? `trouble, ${n.reasons.join(", ")}` : n.status === "ok" ? "no sign of trouble" : "no telemetry"}`}
+                    aria-label={n.role ? `${n.service}: ${n.role}` : `${n.service}: ${bad ? `trouble, ${n.reasons.join(", ")}` : n.status === "ok" ? "no sign of trouble" : "no telemetry"}`}
                     onClick={() => setPicked(picked === n.service ? null : n.service)}
                     onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setPicked(picked === n.service ? null : n.service); } }}
                     className="cursor-pointer outline-none [&:focus-visible>rect]:stroke-[4]"
                   >
-                    <rect x={p.x} y={p.y} width={W} height={H} rx={14} fill={deep ? "#050505" : bad ? "#f6d3ec" : "#fffdf6"} stroke={picked === n.service ? "#e048c4" : bad ? "#b3207f" : "#b9b4a6"} strokeWidth={picked === n.service ? 3 : 1.5} strokeDasharray={n.status === "no-data" ? "5 4" : undefined} />
+                    <rect x={p.x} y={p.y} width={W} height={H} rx={14} fill={look?.fill ?? (deep ? "#050505" : bad ? "#f6d3ec" : "#fffdf6")} stroke={picked === n.service ? "#e048c4" : look?.stroke ?? (bad ? "#b3207f" : "#b9b4a6")} strokeWidth={picked === n.service ? 3 : 1.5} strokeDasharray={look ? look.dash : n.status === "no-data" ? "5 4" : undefined} />
                     <text x={p.x + 14} y={p.y + 24} fontSize={13} fontWeight={700} fill={deep ? "#ece8dc" : "#050505"}>{n.service.length > 20 ? `${n.service.slice(0, 19)}…` : n.service}</text>
-                    <text x={p.x + 14} y={p.y + 42} fontSize={11} fill={deep ? "#ece8dc" : "#4a4740"}>{deep ? "Deepest trouble" : bad ? "Trouble" : n.status === "ok" ? "No trouble seen" : "No telemetry"}{n.changed ? " · changed" : ""}</text>
+                    <text x={p.x + 14} y={p.y + 42} fontSize={11} fill={deep ? "#ece8dc" : "#4a4740"}>{word}{n.changed ? " · changed" : ""}</text>
                   </g>
                 );
               })}
             </svg>
           </div>
           <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Arrows point from the caller to the service it calls. Thick pink arrows had failed calls. Select a service for details.</p>
-          {node && (
+          {node && details && <div className="mt-3 rounded-2xl border border-[rgba(5,5,5,0.09)] p-4 text-sm" role="status">{details(node.service)}</div>}
+          {node && !details && (
             <div className="mt-3 rounded-2xl border border-[rgba(5,5,5,0.09)] p-4 text-sm" role="status">
               <p className="font-bold">{node.service}{node.service === diagnosed ? " (the selected diagnosis)" : ""}</p>
               <p className="mt-1">{node.reasons.length ? `Signs of trouble: ${node.reasons.join(", ")}.` : node.status === "ok" ? "No sign of trouble in its telemetry." : "No telemetry was collected from this service."}</p>
@@ -125,10 +134,10 @@ export function ServiceMap({ map, diagnosed, items, hasResult }: { map?: Service
           )}
           <details className="mt-3 text-xs">
             <summary className="cursor-pointer font-semibold">All calls as a table</summary>
-            <table className="font-mono-ui mt-2 w-full max-w-2xl text-left">
-              <thead><tr><th scope="col" className="p-1">Caller</th><th scope="col" className="p-1">Called</th><th scope="col" className="p-1">Calls</th><th scope="col" className="p-1">Failed</th><th scope="col" className="p-1">Slowest</th></tr></thead>
-              <tbody>{map.edges.map((e) => <tr key={`${e.from}>${e.to}`}><td className="p-1">{e.from}</td><td className="p-1">{e.to}</td><td className="p-1">{e.calls}</td><td className="p-1">{e.errors}</td><td className="p-1">{e.maxMs == null ? "n/a" : `${e.maxMs} ms`}</td></tr>)}</tbody>
-            </table>
+            <div className="overflow-x-auto"><table className="font-mono-ui mt-2 w-full max-w-2xl text-left">
+              <thead><tr><th scope="col" className="p-1">Caller</th><th scope="col" className="p-1">Called</th><th scope="col" className="p-1">Calls</th><th scope="col" className="p-1">Failed</th><th scope="col" className="p-1">{cite ? "Evidence" : "Slowest"}</th></tr></thead>
+              <tbody>{map.edges.map((e) => <tr key={`${e.from}>${e.to}`}><td className="p-1">{e.from}</td><td className="p-1">{e.to}</td><td className="p-1">{e.calls}</td><td className="p-1">{e.errors}</td><td className="p-1">{cite ? cite(e.evidence ?? []) : e.maxMs == null ? "n/a" : `${e.maxMs} ms`}</td></tr>)}</tbody>
+            </table></div>
           </details>
           {loose.length > 0 && <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Not linked to any recorded call: {loose.map((n) => n.service).join(", ")}.</p>}
         </>

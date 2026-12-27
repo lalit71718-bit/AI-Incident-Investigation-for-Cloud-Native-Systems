@@ -18,7 +18,7 @@ export function EvidenceStorage({ api, tick }: { api: ReturnType<typeof makeApi>
   return (
     <section aria-label="Storage for saved evidence" className="text-xs">
       {use.message && <p role={use.level === "notice" ? "status" : "alert"} className="panel mb-2 border-[#e048c4] px-4 py-3 text-sm font-semibold">{use.level === "notice" ? "Notice: " : "Warning: "}{use.message} Earlier evidence is never deleted.</p>}
-      <p className="text-[rgba(5,5,5,0.68)]">Saved evidence: {evidenceSize(use.usedBytes)} of {evidenceSize(use.allowedBytes)} used ({use.usedPercent}%), {use.snapshots.toLocaleString("en")} investigation(s). Room for at least {use.roomForRuns.toLocaleString("en")} more.</p>
+      <p className="text-[rgba(5,5,5,0.68)]">Saved evidence: {evidenceSize(use.usedBytes)} of {evidenceSize(use.allowedBytes)} used ({use.usedPercent}%), {use.snapshots.toLocaleString("en")} investigation(s). {use.roomForRuns ? `Room for at least ${use.roomForRuns.toLocaleString("en")} more.` : "No room for another one."}</p>
     </section>
   );
 }

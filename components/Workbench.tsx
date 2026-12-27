@@ -1,7 +1,7 @@
 "use client";
 
 import { LogoutButton } from "./LogoutButton";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Logo } from "./Logo";
 import { OrgSwitcher } from "./OrgSwitcher";
@@ -12,6 +12,13 @@ import { EvidenceStorage } from "./EvidenceStorage";
 import { EvidencePanel } from "./EvidencePanel";
 import { CHECK_LABEL, SopPanel, type Check, type SopStep } from "./SopPanel";
 import { ServiceMap, type ServiceMapData } from "./ServiceMap";
+import { IncidentOverview, type Incident } from "./IncidentOverview";
+import { ImpactList, IncidentTimeline } from "./IncidentTimeline";
+import { IntakeForm } from "./IntakeForm";
+import { RelatedIncidents } from "./RelatedIncidents";
+import { RootCauses, WhatIsKnown } from "./RootCauses";
+import { Cite, EvidenceProvider, SavedEvidence } from "./SavedEvidence";
+import { behind, mapOf, utc, type RunInfo, type SavedRun } from "@/lib/workbenchView";
 import type { EvalResults } from "@/lib/results";
 import type { AuditEntry, GateState } from "@/lib/decisions";
 import type { RecoveryReport } from "@/lib/recovery";
@@ -50,22 +57,33 @@ type Result = {
   outcomeReason?: string;
   analysis?: { observed: { service: string; signal: string; level: string; text: string }[] }; // investigations of stored telemetry
 };
-type IncidentMeta = { id: string; title: string; window: string; alerts: string[]; source: "fixture" | "collected" | "submitted" };
 type Step = { name: string; detail: string };
 
-const nav = ["Incidents", "Investigation", "Service map", "Evidence", "Approvals", "Evaluation"];
+const nav = ["Incidents", "Overview", "Investigation", "Approvals", "Service map", "Timeline", "Evidence", "Related", "Evaluation"];
+const TELEMETRY_ONLY = new Set(["Timeline", "Related"]);
+
+/** A saved run in the form of every other result, so that the page needs no second way to show it. */
+function resultOf(d: SavedRun): Result | null {
+  const r = d.snapshot?.content?.result;
+  return r ? { ...(r as unknown as Pick<Result, "hypotheses" | "steps" | "outcome" | "outcomeReason" | "analysis">), investigationId: d.run.id, mode: "telemetry", note: d.run.note ?? undefined, redactions: 0, tokensApprox: 0, latencyMs: d.run.latencyMs, telemetry: [] } : null;
+}
 
 export function Workbench({ user = null, org = null, orgs = [] }: { user?: { email: string; name: string } | null; org?: Org | null; orgs?: OrgRef[] }) {
   const api = useMemo(() => makeApi(org?.id), [org?.id]);
   // Only hides what the server would refuse anyway. Without login there are no roles.
   const can = (permission: string) => !org || org.permissions.includes(permission);
-  const [incidents, setIncidents] = useState<IncidentMeta[]>([]);
+  const [incidents, setIncidents] = useState<Incident[]>([]);
   const [geminiConfigured, setGemini] = useState(false);
   const [sel, setSel] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
-  const [picked, setPicked] = useState(0);
+  const [choice, setPicked] = useState(0);
+  const [backend, setBackend] = useState(false);
+  const [runs, setRuns] = useState<RunInfo[] | null>(null);
+  const [saved, setSaved] = useState<SavedRun | null>(null);
+  const [opening, setOpening] = useState(false);
+  const wanted = useRef(""); // the incident on the page; answers about another one that arrive late are thrown away
   const [gate, setGate] = useState<GateState>("no-diagnosis");
   const [entries, setEntries] = useState<AuditEntry[]>([]);
   const [liveSteps, setLiveSteps] = useState<Step[]>([]);
@@ -75,8 +93,6 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
   const [afterText, setAfterText] = useState("");
   const [recovery, setRecovery] = useState<RecoveryReport | null>(null);
   const [recErr, setRecErr] = useState("");
-  const [form, setForm] = useState({ title: "", alerts: "", telemetryText: "" });
-  const [formMsg, setFormMsg] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [evalRes, setEvalRes] = useState<EvalResults | null>(null);
   const [evalBusy, setEvalBusy] = useState(false);
@@ -88,6 +104,7 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
       const d = await api.get("/api/investigate");
       setIncidents(d.incidents);
       setGemini(d.geminiConfigured);
+      setBackend(d.backend === "fastapi");
       setSel((cur) => select ?? (cur || d.incidents[0]?.id) ?? "");
       setError("");
     } catch (e) {
@@ -103,9 +120,11 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
     if (!id) return;
     try {
       const d = await api.get(`/api/decisions?incidentId=${encodeURIComponent(id)}`);
+      if (wanted.current !== id) return;
       setEntries(d.entries ?? []);
       setGate(d.state ?? "no-diagnosis");
     } catch (e) {
+      if (wanted.current !== id) return;
       // never keep another incident's decisions on screen
       setEntries([]);
       setGate("no-diagnosis");
@@ -113,9 +132,32 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
     }
   }, [api]);
 
+  /** The history of an incident, and one saved run of stored telemetry: the given one, or the newest. */
+  const loadRuns = useCallback(async (id: string, runId?: string) => {
+    setOpening(true);
+    try {
+      const base = `/api/incidents/${encodeURIComponent(id)}/runs`;
+      const all: RunInfo[] = (await api.get(base)).runs;
+      if (wanted.current !== id) return;
+      setRuns(all);
+      const pick = runId ?? all.find((r) => r.snapshotSha256)?.id;
+      const d: SavedRun | null = pick ? await api.get(`${base}/${pick}`) : null;
+      if (wanted.current !== id) return;
+      setSaved(d);
+      if (d) setResult(resultOf(d));
+      setPicked(0);
+    } catch (e) {
+      if (wanted.current === id) setError(`Could not load the investigations. ${(e as Error).message}`);
+    } finally {
+      if (wanted.current === id) setOpening(false);
+    }
+  }, [api]);
+
   useEffect(() => {
+    wanted.current = sel;
     refreshAudit(sel);
-  }, [sel, refreshAudit]);
+    if (sel && backend) loadRuns(sel);
+  }, [sel, backend, refreshAudit, loadRuns]);
 
   useEffect(() => {
     api.get("/api/stats")
@@ -141,22 +183,14 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
     }
   }
 
-  async function submitAlert(e: React.FormEvent) {
-    e.preventDefault();
-    setFormMsg("");
-    try {
-      const d = await api.send("POST", "/api/incidents", { title: form.title, alerts: form.alerts, telemetryText: form.telemetryText });
-      await loadIncidentList(d.incident.id);
-      setResult(null);
-      setFormMsg(`Saved. ${d.parsedItems} telemetry line(s) parsed, ${d.skippedLines} skipped.${d.warning ? " " + d.warning : ""}`);
-      setForm({ title: "", alerts: "", telemetryText: "" });
-    } catch (err) {
-      setFormMsg((err as Error).message);
-    }
+  function select(id: string) {
+    if (id === sel) return;
+    setSel(id); setResult(null); setRuns(null); setSaved(null); setLiveSteps([]); setRecovery(null); setCorrecting(false); setDecisionErr(""); setError("");
   }
 
   async function run() {
     if (!sel) return;
+    const id = sel, stored = !!incident?.scope;
     setLoading(true);
     setError("");
     setResult(null);
@@ -174,6 +208,7 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
       if (res.status === 401) throw new Error("your session has ended: reload the page and sign in again");
       if (!res.ok || !res.body) {
         const d = await res.json().catch(() => null);
+        if (d?.code) throw Object.assign(new Error(d.error), { refused: true }); // the server says what to do, so "try again" would be wrong
         throw new Error(d?.error || `the server answered ${res.status}`);
       }
       const reader = res.body.getReader();
@@ -190,24 +225,35 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
           buf = buf.slice(nl + 1);
           if (!line) continue;
           const msg = JSON.parse(line);
-          if (msg.type === "step") setLiveSteps((st) => [...st, { name: msg.name, detail: msg.detail }]);
+          if (msg.type === "step" && wanted.current === id) setLiveSteps((st) => [...st, { name: msg.name, detail: msg.detail }]);
           else if (msg.type === "result") final = msg.result as Result;
           else if (msg.type === "error") throw new Error(msg.error);
         }
       }
       if (!final) throw new Error("stream ended without a result");
-      setResult(final);
+      if (wanted.current === id && !stored) setResult(final); // stored telemetry is shown from the saved evidence, loaded below
     } catch (e) {
-      setError(`Investigation failed (${(e as Error).message}). Try again.`);
+      if (wanted.current === id) setError((e as { refused?: boolean }).refused ? (e as Error).message : `Investigation failed (${(e as Error).message}). Try again.`);
     } finally {
       setLoading(false);
-      refreshAudit(sel);
+      if (wanted.current === id) {
+        refreshAudit(id);
+        if (backend) await loadRuns(id);
+      }
     }
   }
 
+  const incident = incidents.find((i) => i.id === sel);
+  const sinceRun = entries.slice(entries.map((e) => e.action).lastIndexOf("investigation_run") + 1);
+  // What a person decided, kept apart from what the verifier checked.
+  const review = [...sinceRun].reverse().find((e) => e.action === "confirm" || e.action === "correct" || e.action === "reject");
+  const locked = gate === "confirmed" || gate === "corrected" || gate === "approved" || gate === "blocked";
+  const picked = locked && review?.hypothesisIndex != null && result?.hypotheses[review.hypothesisIndex] ? review.hypothesisIndex : choice;
   const hyp = result?.hypotheses[picked];
   const observed = result?.analysis?.observed ?? [];
-  const incident = incidents.find((i) => i.id === sel);
+  const shot = result && saved && result.investigationId === saved.run.id ? saved.snapshot?.content ?? null : null;
+  const analysis = shot?.result.analysis;
+  const old = !!saved && !!runs?.length && saved.run.id !== runs[0].id; // an earlier run is only read: decisions belong to the newest one
 
   async function post(action: string, extra: Record<string, unknown> = {}) {
     setDecisionErr("");
@@ -219,17 +265,15 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
       return true;
     } catch (e) {
       await refreshAudit(sel);
+      // Somebody else may have investigated again. The history shows it; the run on the page stays until the person changes it.
+      if (incident?.scope && (e as { status?: number }).status === 409) api.get(`/api/incidents/${encodeURIComponent(sel)}/runs`).then((d) => { if (wanted.current === sel) setRuns(d.runs); }, () => {});
       setDecisionErr((e as Error).message);
       return false;
     }
   }
-  const sinceRun = entries.slice(entries.map((e) => e.action).lastIndexOf("investigation_run") + 1);
   const correction = [...sinceRun].reverse().find((e) => e.action === "correct")?.correction;
-  // What a person decided, kept apart from what the verifier checked.
-  const review = [...sinceRun].reverse().find((e) => e.action === "confirm" || e.action === "correct" || e.action === "reject");
   const reviewLabel = (i: number) =>
-    review?.hypothesisIndex !== i ? "NOT REVIEWED BY A PERSON" : review.action === "confirm" ? "CONFIRMED BY A PERSON" : review.action === "correct" ? "CORRECTED BY A PERSON" : "REJECTED BY A PERSON";
-  const locked = gate === "confirmed" || gate === "corrected" || gate === "approved" || gate === "blocked";
+    old ? "EARLIER INVESTIGATION" : review?.hypothesisIndex !== i ? "NOT REVIEWED BY A PERSON" : review.action === "confirm" ? "CONFIRMED BY A PERSON" : review.action === "correct" ? "CORRECTED BY A PERSON" : "REJECTED BY A PERSON";
   const finalService = gate === "no-diagnosis" || gate === "rejected" ? hyp?.service : (correction?.service ?? hyp?.service);
 
   async function checkRecovery() {
@@ -257,7 +301,7 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
       <aside className="hidden w-60 shrink-0 flex-col border-r border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] p-5 md:flex">
         <Link href="/" aria-label="Back to landing page"><Logo /></Link>
         <nav aria-label="Workbench" className="mt-10 space-y-1.5">
-          {nav.map((n) => (
+          {nav.filter((n) => incident?.scope || !TELEMETRY_ONLY.has(n)).map((n) => (
             <a
               key={n}
               href={`#${n.toLowerCase().replace(" ", "-")}`}
@@ -269,7 +313,7 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
         </nav>
         <div className="mt-auto space-y-2 text-xs text-[rgba(5,5,5,0.68)]">
           <p><span className={`badge ${geminiConfigured ? "" : "badge-ink"}`}>{geminiConfigured ? "GEMINI KEY SET" : "OFFLINE RULES"}</span></p>
-          <p>Telemetry: {incident?.source === "collected" ? "collected run" : incident?.source === "submitted" ? "user-submitted" : "synthetic fixture"}</p>
+          <p>Telemetry: {incident?.scope ? `stored, ${incident.scope.source}` : incident?.source === "collected" ? "collected run" : incident?.source === "submitted" ? "user-submitted" : "synthetic fixture"}</p>
         </div>
       </aside>
 
@@ -277,7 +321,7 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] px-5 py-3.5 md:px-8">
           <div className="flex flex-wrap items-center gap-3">
             <span className="badge badge-ink">WORKBENCH</span>
-            <span className="badge">{incident?.source === "collected" ? "COLLECTED FROM OTEL DEMO" : incident?.source === "submitted" ? "USER-SUBMITTED" : "FIXTURE TELEMETRY"}</span>
+            <span className="badge">{incident?.scope ? `STORED TELEMETRY · ${incident.scope.source.toUpperCase()}` : incident?.source === "collected" ? "COLLECTED FROM OTEL DEMO" : incident?.source === "submitted" ? "USER-SUBMITTED" : "FIXTURE TELEMETRY"}</span>
             {loading && <span className="badge active-glow">INVESTIGATION RUNNING…</span>}
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -287,60 +331,63 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
             {user && <LogoutButton />}
           </div>
         </header>
+        <nav aria-label="Sections" className="no-scrollbar flex gap-1 overflow-x-auto border-b border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] px-3 py-2 md:hidden">
+          {nav.filter((n) => incident?.scope || !TELEMETRY_ONLY.has(n)).map((n) => <a key={n} href={`#${n.toLowerCase().replace(" ", "-")}`} className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold">{n}</a>)}
+        </nav>
 
-        <main id="main" tabIndex={-1} className="grid flex-1 content-start gap-5 p-5 md:p-8 xl:grid-cols-3">
-          <section id="incidents" className="panel p-6">
+        <EvidenceProvider api={api} incidentId={sel} saved={saved}>
+        <main id="main" tabIndex={-1} className="grid min-w-0 flex-1 grid-cols-1 break-words content-start gap-5 p-5 md:p-8 xl:grid-cols-3">
+          <section id="incidents" className="panel min-w-0 p-6">
             <h2 className="panel-header font-display text-xl">Incident intake</h2>
             <label className="mt-4 block text-sm font-medium">
               Incident
               <select
                 value={sel}
-                onChange={(e) => { setSel(e.target.value); setResult(null); setLiveSteps([]); setRecovery(null); setDecisionErr(""); setError(""); }}
-                className="mt-1.5 w-full rounded-2xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-4 py-3 text-sm outline-none focus:border-[#050505] focus:ring-2 focus:ring-[#e048c4]"
+                onChange={(e) => select(e.target.value)}
+                disabled={loading}
+                className="mt-1.5 w-full rounded-2xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-4 py-3 text-sm outline-none focus:border-[#050505] focus:ring-2 focus:ring-[#e048c4] disabled:opacity-60"
               >
-                {incidents.map((i) => <option key={i.id} value={i.id}>{i.source === "collected" ? "[collected] " : i.source === "submitted" ? "[submitted] " : org ? "[sample] " : "[fixture] "}{i.title}</option>)}
+                {incidents.map((i) => <option key={i.id} value={i.id}>{i.source === "collected" ? "[collected] " : i.scope ? "[telemetry] " : i.source === "submitted" ? "[submitted] " : org ? "[sample] " : "[fixture] "}{i.title}</option>)}
               </select>
             </label>
             {incident && (
               <>
                 <p className="font-mono-ui mt-4 text-[11px] tracking-[0.15em] text-[rgba(5,5,5,0.68)]">WINDOW {incident.window}</p>
                 <ul className="mt-2 space-y-1.5 text-sm">
-                  {incident.alerts.map((a) => <li key={a} className="flex gap-2"><span className="text-[#e048c4]">●</span>{a}</li>)}
+                  {incident.alerts.map((a) => <li key={a} className="flex gap-2"><span aria-hidden="true" className="text-[#e048c4]">●</span>{a}</li>)}
                 </ul>
               </>
             )}
             <button type="button" onClick={run} disabled={loading || !sel || !can("investigate")} className="btn-primary mt-5 text-sm disabled:opacity-60">
               {loading ? "Investigating…" : "Run Investigation"}
             </button>
-            {geminiConfigured && (
+            {incident?.scope ? <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Stored telemetry is investigated with fixed rules. Nothing is sent to an AI model.</p> : geminiConfigured && (
               <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Running sends this incident&apos;s redacted alerts and telemetry to Google Gemini on a free tier, where inputs may be used by Google to improve its products.</p>
             )}
             {error && <p role="alert" className="mt-3 text-sm font-semibold">{error}</p>}
+            {incident?.scope && <div className="mt-3"><EvidenceStorage api={api} tick={`${sel}-${runs?.[0]?.id ?? ""}-${error}`} /></div>}
             {!can("investigate") && <p className="mt-4 text-sm">Your role ({org?.roleLabel}) can read incidents and their history, but not start an investigation.</p>}
             {can("incidents:submit") && <button type="button" onClick={() => setFormOpen((o) => !o)} aria-expanded={formOpen} className="btn-secondary !px-4 !py-2 mt-4 text-xs">
               {formOpen ? "Hide alert form" : "Submit your own alert"}
             </button>}
-            {formOpen && (
-              <form onSubmit={submitAlert} className="mt-3 space-y-3 text-sm">
-                <label className="block font-medium">Title
-                  <input required maxLength={120} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="mt-1 w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-3 py-2 outline-none focus:ring-2 focus:ring-[#e048c4]" />
-                </label>
-                <label className="block font-medium">Alerts (one per line)
-                  <textarea required rows={3} value={form.alerts} onChange={(e) => setForm({ ...form, alerts: e.target.value })} className="mt-1 w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-3 py-2 outline-none focus:ring-2 focus:ring-[#e048c4]" />
-                </label>
-                <label className="block font-medium">Telemetry (optional)
-                  <textarea rows={5} placeholder="10:02:14 [log] paymentservice: ERROR upstream timeout&#10;10:03 [metric] paymentservice: p95_latency_ms = 2890" value={form.telemetryText} onChange={(e) => setForm({ ...form, telemetryText: e.target.value })} className="font-mono-ui mt-1 w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#e048c4]" />
-                </label>
-                <p className="text-xs text-[rgba(5,5,5,0.68)]">Format: <code>[HH:MM:SS ][kind] service: text [= number]</code>, kind is log, metric, span or event. Secrets are redacted before analysis. What you save is stored in this demo's database, and when the model is used it is sent to Google Gemini on a free tier, where inputs may be used by Google to improve its products. Do not paste real, client or employer data.</p>
-                <button type="submit" className="btn-primary !px-5 !py-2.5 text-sm">Save alert</button>
-                {formMsg && <p role="status" className="text-xs font-semibold">{formMsg}</p>}
-              </form>
-            )}
+            {formOpen && <IntakeForm key={String(backend)} api={api} stored={backend} onSaved={async (id) => { select(id); await loadIncidentList(id); }} />}
           </section>
 
-          <section id="investigation" className="panel p-6 xl:col-span-2">
+          <section id="overview" aria-label="Overview" className="panel min-w-0 p-6 xl:col-span-2">
+            {incident ? <IncidentOverview incident={incident} company={org?.name ?? null} runs={runs} saved={saved} gate={gate} entries={entries} pasted={result && !incident.scope ? result.telemetry.length : null} busy={loading || opening} onRun={(id) => loadRuns(sel, id)} /> : <p className="text-sm">{error ? "No incident is loaded." : "Loading…"}</p>}
+          </section>
+
+          <section id="investigation" className="panel min-w-0 p-6 xl:col-span-2">
             <h2 className="panel-header font-display text-xl">Investigation</h2>
-            {!result && !loading && <p className="mt-3 text-sm text-[rgba(5,5,5,0.68)]">Run an investigation to see ranked hypotheses and their evidence.</p>}
+            {!result && !loading && <p className="mt-3 text-sm text-[rgba(5,5,5,0.68)]">{opening ? "Loading the newest investigation…" : saved ? "" : "Run an investigation to see ranked hypotheses and their evidence."}</p>}
+            {!loading && saved && !shot && <p role="alert" className="mt-3 text-sm font-semibold">{saved.snapshot ? "The checksum of the saved evidence is wrong, so this result is not shown. Run the investigation again." : "This investigation has no saved evidence."}</p>}
+            {!loading && old && (
+              <div role="status" className="mt-3 rounded-2xl border border-[#050505] p-3 text-sm">
+                <b>You are looking at an earlier investigation</b> of {utc(saved!.run.at)}. Decisions are made about the newest one only.{" "}
+                <button type="button" onClick={() => loadRuns(sel)} className="font-semibold underline">Show the newest</button>
+                {saved!.run.decisions.length > 0 && <ul className="mt-2 list-disc pl-5">{saved!.run.decisions.map((d) => <li key={d.at}>{d.detail} <span className="text-[rgba(5,5,5,0.68)]">{d.actor}, {utc(d.at)}</span></li>)}</ul>}
+              </div>
+            )}
             {loading && (
               <div className="mt-3 text-sm" aria-live="polite">
                 <p>Investigating… steps appear as they complete.</p>
@@ -358,37 +405,38 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
               <div className="mt-3">
                 <div className="flex flex-wrap gap-2">
                   <span className="badge badge-ink">{result.mode === "gemini" ? `GEMINI · ${result.model}` : result.mode === "gemini-adk" ? `GEMINI + ADK AGENT · ${result.model}` : result.mode === "no-data" ? "NO DATA · NOT INVESTIGATED" : result.mode === "telemetry" ? "STORED TELEMETRY · FIXED RULES · NO MODEL" : "OFFLINE RULES · NO MODEL"}</span>
-                  <span className="badge">{result.redactions} REDACTED</span>
-                  <span className="badge">~{result.tokensApprox} TOKENS IN</span>
+                  {!shot && <span className="badge">{result.redactions} REDACTED</span>}
+                  {!shot && <span className="badge">~{result.tokensApprox} TOKENS IN</span>}
                   <span className="badge">{result.latencyMs} MS</span>
                   {result.toolCalls !== undefined && <span className="badge">{result.toolCalls} TOOL CALLS</span>}
                   {!!result.retries && <span className="badge">{result.retries} RETRIES</span>}
                   {result.failed && <span className="badge badge-ink">MODEL CALL FAILED</span>}
                   {result.context && <span className="badge">SENT {result.context.itemsSent}/{result.context.itemsIn} ITEMS</span>}
                 </div>
+                {shot && saved && <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Investigation of {utc(saved.run.at)}. Every small label such as R1 opens the saved evidence behind the sentence.</p>}
                 {result.note && <p className="mt-3 rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm">{result.note}</p>}
-                {(result.outcome === "no-fault" || result.outcome === "insufficient") && (
+                {analysis && <WhatIsKnown a={analysis} gate={old ? "no-diagnosis" : gate} since={old ? null : sinceRun} />}
+                {!shot && (result.outcome === "no-fault" || result.outcome === "insufficient") && (
                   <div role="status" className="mt-3 rounded-2xl border border-[#050505] p-4">
                     <p className="font-display text-lg">{result.outcome === "no-fault" ? "No fault found in this data" : "Not enough evidence"}</p>
                     <p className="mt-1 text-sm">{result.outcomeReason}</p>
                     {result.hypotheses.length > 0 && <p className="mt-1 text-sm">The answers below are guesses of the model that the data does not support.</p>}
                   </div>
                 )}
-                <ol className="mt-4 flex flex-wrap gap-2 text-xs">
+                {!shot && <ol className="mt-4 flex flex-wrap gap-2 text-xs">
                   {result.steps.map((s, i) => (
                     <li key={i} className="rounded-full border border-[rgba(5,5,5,0.15)] px-3 py-1" title={s.detail}>
                       <b>{i + 1}. {s.name}</b> <span className="text-[rgba(5,5,5,0.68)]">{s.detail}</span>
                     </li>
                   ))}
-                </ol>
-                {result.mode === "telemetry" && <div className="mt-3"><EvidenceStorage api={api} tick={result.investigationId ?? ""} /></div>}
+                </ol>}
                 <div className="mt-5 grid gap-3 md:grid-cols-3">
                   {result.hypotheses.map((h, i) => (
                     <button
                       key={i}
                       type="button"
                       onClick={() => setPicked(i)}
-                      disabled={locked && picked !== i}
+                      disabled={!old && locked && picked !== i}
                       aria-pressed={picked === i}
                       className={`rounded-2xl border p-4 text-left transition disabled:opacity-50 ${picked === i ? "border-[#050505] bg-[#050505] text-[#ece8dc] active-glow" : "border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] hover:border-[#e048c4]"}`}
                     >
@@ -404,34 +452,25 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
                     </button>
                   ))}
                 </div>
-                {hyp && <p className="mt-4 text-sm leading-relaxed">{hyp.rationale}</p>}
+                {hyp && !shot && <p className="mt-4 text-sm leading-relaxed">{hyp.rationale}</p>}
                 {!!hyp?.figures?.length && <p role="note" className="mt-2 rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm leading-relaxed"><b>Check the numbers:</b> {hyp.figures.join(" ")}</p>}
                 {hyp?.check && <p className="mt-2 text-sm leading-relaxed"><b>Check:</b> {hyp.check.reason}</p>}
                 {result.hypotheses.length > 0 && (
                   <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">&ldquo;Citations verified&rdquo; means each cited item exists and belongs to that service, not that the diagnosis or every number in the text is right. Confidence is the {result.mode.startsWith("gemini") ? "model" : "rule set"}&apos;s own rating and is not calibrated.</p>
                 )}
+                {analysis && <RootCauses a={analysis} focus={hyp?.service} />}
+                {shot && <details className="mt-6 text-sm"><summary className="cursor-pointer font-semibold">What AEGIS did, step by step ({result.steps.length})</summary><ol className="mt-2 list-decimal space-y-1 pl-5 text-xs">{result.steps.map((st, i) => <li key={i}><b>{st.name}:</b> {st.detail} <Cite ids={(st as { evidence?: string[] }).evidence ?? []} /></li>)}</ol></details>}
                 {result.sop && result.sop.length > 0 && <SopPanel steps={result.sop} reconsidered={result.reconsidered} />}
               </div>
             )}
           </section>
 
-          <section id="service-map" aria-label="Service map" className="panel min-w-0 p-6 xl:col-span-3">
-            <ServiceMap key={result ? `${sel}-${result.latencyMs}` : sel} map={result?.serviceMap} diagnosed={hyp?.service} items={result?.telemetry ?? []} hasResult={!!result} />
-          </section>
-
-          <section id="evidence" aria-label="Evidence" className="min-w-0 xl:col-span-2">
-            <EvidencePanel
-              key={result ? `${sel}-${picked}` : sel}
-              items={result?.telemetry ?? []}
-              citations={hyp?.evidence ?? []}
-              sourceLabel={incident?.source === "collected" ? "COLLECTED RUN" : incident?.source === "submitted" ? "USER-SUBMITTED" : "SYNTHETIC FIXTURE"}
-            />
-          </section>
-
-          <section id="approvals" className="panel p-6">
+          <section id="approvals" className="panel min-w-0 self-start p-6">
             <h2 className="panel-header font-display text-xl">Approval gate</h2>
-            {!hyp && <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">{result ? "No root cause was named, so there is no diagnosis to confirm. If you know the cause, you can enter it yourself." : "Available after an investigation."}</p>}
-            {observed.length > 0 && (
+            {old && <p className="mt-2 text-sm">Decisions are made about the newest investigation. <button type="button" onClick={() => loadRuns(sel)} className="font-semibold underline">Show the newest</button></p>}
+            {old && decisionErr && <p role="alert" className="mt-2 text-sm font-semibold">{decisionErr}</p>}
+            {!old && !hyp && <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">{result ? "No root cause was named, so there is no diagnosis to confirm. If you know the cause, you can enter it yourself." : "Available after an investigation."}</p>}
+            {!old && observed.length > 0 && (
               <div className="mt-3 rounded-2xl border border-[rgba(5,5,5,0.09)] p-3">
                 <p className="text-xs font-bold tracking-widest">WHAT WAS OBSERVED</p>
                 <p className="mt-1 text-xs text-[rgba(5,5,5,0.68)]">Acknowledging says that you have seen a fault. It confirms no root cause and unlocks no action.</p>
@@ -448,11 +487,11 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
                 </ul>
               </div>
             )}
-            {(hyp || result) && (
+            {!old && (hyp || result) && (
               <div className="mt-3 space-y-4">
                 <p className="text-sm">
                   Diagnosis: <b>{correction && (gate === "corrected" || gate === "approved" || gate === "blocked") ? `${correction.service}: ${correction.cause}` : hyp?.title ?? "none"}</b>
-                  <span className="badge ml-2">{gate.toUpperCase().replace("-", " ")}</span>
+                  <span className="badge ml-2">{gate === "no-diagnosis" ? (hyp ? "NOT REVIEWED" : "NO DIAGNOSIS") : gate.toUpperCase()}</span>
                 </p>
                 {!can("remediation:approve") && <p className="rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm">Your role ({org?.roleLabel}) can read this, but not review the diagnosis or approve a fix.</p>}
                 {can("diagnosis:review") && (gate === "no-diagnosis" || gate === "rejected") && (
@@ -508,6 +547,42 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
             )}
           </section>
 
+          <section id="service-map" aria-label="Service map" className="panel min-w-0 p-6 xl:col-span-3">
+            {analysis ? <>
+              <ServiceMap key={result!.investigationId} map={mapOf(analysis)} items={[]} hasResult cite={(ids) => <Cite ids={ids} />} details={(name) => {
+                const i = analysis.impact.find((x) => x.service === name), seen = analysis.observed.filter((o) => o.service === name);
+                return <><p className="font-bold">{name}</p><p className="mt-1">{i ? <>{i.text} <Cite ids={i.evidence} /></> : "It sent no telemetry itself. Only its callers name it."}</p>
+                  {i && i.path.length > 1 && <p className="mt-1">Way of the failure: {[...i.path].reverse().join(" → ")}</p>}
+                  {seen.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5">{seen.map((o) => <li key={o.signal}>Observed: {o.text} <Cite ids={o.evidence} /></li>)}</ul>}</>;
+              }} />
+              <ImpactList a={analysis} />
+            </> : <ServiceMap key={result ? `${sel}-${result.latencyMs}` : sel} map={result?.serviceMap} diagnosed={hyp?.service} items={result?.telemetry ?? []} hasResult={!!result} />}
+          </section>
+
+          {incident?.scope && (
+            <section id="timeline" aria-label="Incident timeline" className="panel min-w-0 p-6 xl:col-span-3">
+              {analysis && shot ? <IncidentTimeline key={saved!.run.id} a={analysis} start={shot.scope.windows.incident.start} /> : <><h2 className="panel-header font-display text-xl">Incident timeline</h2><p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">Available after an investigation.</p></>}
+            </section>
+          )}
+
+          <section id="evidence" aria-label="Evidence" className={`min-w-0 xl:col-span-3 ${incident?.scope ? "panel p-6" : ""}`}>
+            {incident?.scope ? <>
+              <h2 className="panel-header font-display text-xl">Saved evidence</h2>
+              {saved ? <SavedEvidence key={`${saved.run.id}-${hyp?.service}`} saved={saved} cited={analysis && hyp ? behind(analysis, hyp.service) : []} about={hyp?.service ?? null} /> : <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">Available after an investigation.</p>}
+            </> : <EvidencePanel
+              key={result ? `${sel}-${picked}` : sel}
+              items={result?.telemetry ?? []}
+              citations={hyp?.evidence ?? []}
+              sourceLabel={incident?.source === "collected" ? "COLLECTED RUN" : incident?.source === "submitted" ? "USER-SUBMITTED" : "SYNTHETIC FIXTURE"}
+            />}
+          </section>
+
+          {incident?.scope && (
+            <section id="related" aria-label="Related incidents" className="panel min-w-0 p-6 xl:col-span-3">
+              <RelatedIncidents key={sel} api={api} incident={incident} others={incidents.filter((i) => i.scope && i.id !== sel && i.scope.environment === incident.scope!.environment && i.scope.source === incident.scope!.source)} canDecide={can("diagnosis:review")} role={org?.roleLabel} tick={runs?.[0]?.id ?? ""} onDecided={() => refreshAudit(sel)} onOpen={(id) => { if (loading) return; select(id); document.getElementById("main")?.focus(); window.scrollTo({ top: 0 }); }} />
+            </section>
+          )}
+
           <section id="evaluation" className="panel p-6 xl:col-span-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="panel-header font-display text-xl">Evaluation vs. raw-log baseline</h2>
@@ -562,12 +637,13 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
             {entries.length === 0 ? (
               <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">Runs and decisions for the selected incident are stored on the server and listed here.</p>
             ) : (
-              <ul className="font-mono-ui mt-3 space-y-1 text-xs">
-                {[...entries].reverse().map((a) => <li key={a.id}><span className="opacity-60">{new Date(a.at).toLocaleTimeString()}</span> [{a.action}] {a.detail} <span className="opacity-60">by {a.actor}</span></li>)}
+              <ul className="font-mono-ui mt-3 space-y-1 text-xs [overflow-wrap:anywhere]">
+                {[...entries].reverse().map((a) => <li key={a.id}><span className="opacity-60">{new Date(a.at).toLocaleString([], { hour12: false })}</span> [{a.action}] {a.detail} <span className="opacity-60">by {a.actor}</span></li>)}
               </ul>
             )}
           </section>
         </main>
+        </EvidenceProvider>
       </div>
     </div>
   );
