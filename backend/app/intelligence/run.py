@@ -15,7 +15,7 @@ import psycopg
 from psycopg_pool import PoolTimeout
 
 from .. import db, repo
-from . import anomalies, content, dependencies, leases, retrieval, scope, scoring, snapshots, timeline
+from . import anomalies, content, dependencies, leases, related, retrieval, scope, scoring, snapshots, timeline
 from .citations import Book
 from .errors import RunError
 from .evidence import EvidenceSet
@@ -115,6 +115,7 @@ class Run:
             wanted = book.close()
             result = _result(e, analysis, steps, started)
             saved = self._save(token, e, result, book, wanted)
+            self._related()
             return {**result, **saved}
         except retrieval.Stopped:
             self._failed("the page was closed")
@@ -150,6 +151,15 @@ class Run:
         return {"investigationId": iid, "snapshot": shot | {"leftOut": what["leftOut"]}, "analysis": what["result"]["analysis"], "evidenceItems": what["evidence"]}
 
     # ---------- after ----------
+    def _related(self) -> None:
+        """Looks for related incidents when the run is already saved. It cannot change the run, and an error here does not lose it."""
+        try:
+            with db.connect() as conn:
+                conn.execute("SET LOCAL statement_timeout = '5s'")
+                related.update(conn, self.org, self.id)
+        except Exception as e:
+            log.error("related incidents were not updated: %s\n%s", type(e).__name__, "".join(traceback.format_tb(e.__traceback__)))
+
     def _release(self, token: str) -> None:
         try:
             leases.give_back(self.org, self.id, token)

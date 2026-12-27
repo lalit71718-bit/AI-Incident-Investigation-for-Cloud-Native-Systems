@@ -3,7 +3,8 @@
 Part of Stage 2.2 (in development, not deployed). The design is in [STAGE_2_2_DESIGN.md](STAGE_2_2_DESIGN.md).
 
 **What works now:** AEGIS reads the telemetry of one incident, finds abnormal signals, shows who calls whom, looks for the root cause with fixed rules, builds the timeline with the end of the trouble, and saves everything as evidence that cannot be changed. The same data always gives the same answer. It never calls Gemini. Incidents with pasted text are investigated as before.
-**What does not exist yet:** related incidents, and the pages that show the timeline, the impact and the evidence. Until then they are only in the answer of the API; the website shows the causes and the used storage. Everything was tested with synthetic data only; the accuracy on real systems is not known.
+It also suggests related incidents; a person decides about them.
+**What does not exist yet:** the pages that show the timeline, the impact, the evidence and the related incidents. Until then they are only in the answer of the API; the website shows the causes and the used storage. Everything was tested with synthetic data only; the accuracy on real systems is not known.
 
 ## Answers
 
@@ -98,6 +99,60 @@ The database refuses to change, delete or empty snapshots, whichever program ask
 
 A new run never replaces an earlier one. Each run keeps its own snapshot and decisions. If somebody decides on a page that shows an older run, AEGIS refuses and asks to load the newer one.
 
+## Related incidents
+
+After every saved run, AEGIS compares the incident with the 200 newest incidents of the same company, environment and kind of data that began within 90 days. It uses only the saved evidence of the newest run of each. **Likeness is no proof of a shared cause.**
+
+| Relation | Type | Rule |
+|---|---|---|
+| Duplicate: probably one event, reported twice | `duplicate` | Same suspected service **and** same kind of failure, time windows overlap by at least half of the shorter one, **and** one failed or slow request or one error pattern in the common time |
+| Shared cause: separate incidents with the same suspected cause | `similar` | Same suspected service and same kind of failure, but one of the other conditions is missing |
+| Similar: separate incidents that look alike | `similar` | Same suspected service, another kind of failure, and at least 65 points |
+| Unrelated | not saved | Everything else. It means that nothing was found, not that a connection is impossible |
+
+| Likeness points | Up to |
+|---|---|
+| Same suspected service | 40 |
+| Same kind of failure (errors, slow, memory, not reachable ...) | 25 |
+| Shared error patterns of that service, as a share of all its patterns in both | 25 |
+| Same affected services (direct and indirect), as a share of all in both | 10 |
+
+| Example | Answer |
+|---|---|
+| Two people report the payment crash of 10:00, one with 10:00 to 11:00, one with 10:05 to 11:05 | Duplicate |
+| `payment` crashes at 10:00, and again at 15:00 | Shared cause: separate incidents |
+| `payment` crashes at 10:00. At 15:00 it is only slow, with the same error lines | Similar |
+| `payment` and `mail` fail at the same time | Unrelated. The same time alone connects nothing |
+
+**Details**
+
+- Error lines count only when they are new in the incident or at least twice as frequent as before. Usual noise connects nothing.
+- A snapshot holds only a few examples of many failed requests. Therefore one saved request is enough if it lies in both time windows and the other run read the telemetry at least 2 minutes after it.
+- An incident is not compared when it has no telemetry investigation, no suspected cause, or a diagnosis that a person rejected or corrected. The answer says why.
+- With several suspected causes, the best matching pair counts, and the others are listed as a difference.
+- At most 5 open suggestions are shown, the strongest first, and of equally strong ones the closest in time. Three or more similar incidents within 30 days are shown as a repeated pattern. The number is the least one, because only the strongest are saved.
+
+**People decide.** Owner, admin, manager and SRE can accept, reject or reopen; developers and auditors can only read.
+
+| Situation | What happens |
+|---|---|
+| Accept or reject | Only the link changes. Both incidents get an entry in the audit log. Nothing is merged, closed or deleted, and no cause is confirmed |
+| Two people decide at once, or the suggestion has changed since the page was opened | The second one is refused and must load it again |
+| A new run | Updates open suggestions, and withdraws those that no longer hold. Never changes a decision |
+| A pair that was rejected | Stays away. It comes back only as a duplicate after it was rejected as something weaker, with another suspected cause, or with at least 15 points more. This is written to the audit log |
+
+The design said that a rejected pair is never suggested again. The rule for new evidence was added when Step 5 was approved.
+
+| Address | Use | Permission |
+|---|---|---|
+| `GET /api/incidents/{id}/related` | Suggestions and decisions, with reasons, differences and the saved items behind them | Read |
+| `GET /api/incidents/{id}/related/{other}` | Compare any two incidents of the company now. Saves nothing | Read |
+| `POST /api/incidents/{id}/related/{other}` | `{"action": "accept", "revision": 1, "note": "..."}`; also `reject` and `reopen` | Owner, admin, manager, SRE |
+
+The numbers are in `RELATED` in `settings.py`, with their own version. They are not part of the scoring and not of a snapshot. A comparison never changes a result; if it fails, the run is still saved.
+
+**Limits:** incidents without a suspected cause are never connected, even when a person sees that they belong together, and people cannot add a link by hand. A long fault that is reported in two parts without a common time is called "shared cause", not "duplicate". Links are not chained: if A belongs to B and B to C, A and C are judged on their own. The rules were tested with synthetic data only.
+
 ## Confirming and acknowledging
 
 | Action | Allowed when | Effect |
@@ -168,9 +223,11 @@ AEGIS never deletes a saved snapshot. If the server dies, its incident is free a
 | `lease_lost` | The run took too long and was replaced; nothing was saved |
 | `storage_unavailable` | The database did not answer. If the connection was lost at the very last moment, look at the list of runs first |
 
-## Migration 010 and how to undo it
+## Migrations 010 and 011 and how to undo them
 
-The migration only adds: four columns in `incidents` and the tables `investigation_snapshots`, `incident_links`, `run_leases` and `run_quota`. No existing row is changed.
+Migration 011 extends the table `incident_links`, which no earlier version has used. It can be removed alone with [`011_remove.sql`](../backend/migrations/rollback/011_remove.sql). Then only withdrawn suggestions, points and remembered rejections are lost.
+
+Migration 010 only adds: four columns in `incidents` and the tables `investigation_snapshots`, `incident_links`, `run_leases` and `run_quota`. No existing row is changed.
 
 **Normal way back: run the earlier version again.** Leave the tables; the earlier version ignores them. This was tested with the Stage 2.1 version.
 
@@ -180,7 +237,7 @@ Removing it by hand: create a backup, stop every server, and run [`010_remove.sq
 
 - A company with saved snapshots cannot be deleted with a single database command; its snapshots must be removed first, by hand.
 - When AEGIS runs behind another server that does not pass on a closed page, the run ends normally instead of being stopped.
-- The measurements were made on one computer next to the database. A distant database adds its travel time to each of the about 35 round trips of a run (about 47 before the queries were sent together).
+- The measurements were made on one computer next to the database. A distant database adds its travel time to each of the about 40 round trips of a run (about 47 before the queries were sent together).
 - When the traces of a service stop completely, its caller can be named instead, with low confidence and a note about the silent service. See [above](#when-the-traces-of-a-service-stop).
 - If trouble ends and starts again, the timeline shows only the last end.
 - The end of the trouble is searched only inside the time window of the incident. Leave room of at least 5 minutes after it.

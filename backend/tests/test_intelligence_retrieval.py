@@ -116,7 +116,7 @@ def test_the_database_refuses_a_mix_of_companies(shop):
         x, y = sorted((iid, other))
         for org in (a.org, b.org):
             with pytest.raises(psycopg.errors.ForeignKeyViolation):
-                c.execute("INSERT INTO incident_links (id,org_id,incident_a,incident_b,kind,reasons) VALUES (gen_random_uuid(),%s,%s,%s,'similar','[]')", (org, x, y))
+                c.execute("INSERT INTO incident_links (id,org_id,incident_a,incident_b,kind,relation,points,investigation_a,investigation_b,reasons) VALUES (gen_random_uuid(),%s,%s,%s,'similar','similar',70,%s,%s,'{}')", (org, x, y, rid, rid))
         with pytest.raises(psycopg.errors.ForeignKeyViolation):
             c.execute("INSERT INTO run_leases VALUES (%s,%s,gen_random_uuid(),now(),now())", (iid, b.org))
 

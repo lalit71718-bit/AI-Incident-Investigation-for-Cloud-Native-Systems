@@ -31,6 +31,16 @@ TIMELINE = {  # not part of the scoring: when is trouble over, and when did a se
     "slow_share": 0.05,      # the response time is described by the slowest 5%, so fewer slow requests are normal
     "silent_seconds": 60, "silent_records": 10,        # so long without a record, in which at least so many were to be expected
 }
+RELATED = {  # section 7 of the design. Not part of the scoring and not in a snapshot: a comparison never changes a result
+    "version": "2.2-related-1",
+    "service": 40, "failure": 25, "patterns": 25, "affected": 10, "minimum": 65,  # likeness points, 100 in all
+    "overlap": 0.50,                      # of the shorter time window, for a duplicate
+    "days": 90, "compared": 200, "shown": 5,
+    "repeated": 3, "repeated_days": 30,   # so many similar incidents in so many days are a repeated pattern
+    "more_points": 15,                    # a rejected pair comes back only with so many more points, another cause, or as a duplicate
+    "arrival_s": 120,                     # a run surely knew a trace only if it read this long after it
+}
+RELATED_SHA = hashlib.sha256(json.dumps(RELATED, sort_keys=True).encode()).hexdigest()
 ENGINE = f"{VERSION}+timeline-1"
 SCORING_SHA = hashlib.sha256(json.dumps(SCORING, sort_keys=True).encode()).hexdigest()
 
