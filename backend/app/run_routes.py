@@ -1,0 +1,140 @@
+"""Investigations of stored telemetry over HTTP: starting one, and reading saved runs. The company always comes from the session."""
+from __future__ import annotations
+
+import asyncio
+import json
+import threading
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.concurrency import run_in_threadpool
+
+from . import db, repo
+from .intelligence import retrieval, snapshots
+from .intelligence.errors import RunError
+from .intelligence.run import Run
+from .org_routes import _bad, _uuid
+from .tenancy import Ctx, require
+
+router = APIRouter(prefix="/api")
+
+
+def refusal(e: RunError) -> JSONResponse:
+    headers = {"Retry-After": str(e.extra["retryAfter"])} if "retryAfter" in e.extra else None
+    return JSONResponse({"error": e.message, "code": e.code, **e.extra}, status_code=e.status, headers=headers)
+
+
+async def start(request: Request, ctx: Ctx, incident: dict, stream: bool):
+    """A refusal keeps its own status in both forms. When the page is closed, the run is stopped and gives back what it holds."""
+    run, loop, q = Run(ctx, incident), asyncio.get_running_loop(), asyncio.Queue()
+    put = lambda m: loop.call_soon_threadsafe(q.put_nowait, m)
+
+    def work():
+        try:
+            put(("result", run.work(lambda: put(("admitted", None)), lambda s: put(("step", s)))))
+        except RunError as e:
+            put(("error", e))
+        except retrieval.Stopped:
+            put(("stopped", None))
+
+    def leave():
+        threading.Thread(target=run.stop, daemon=True).start()  # cancelling a query waits for the database
+
+    async def closed():
+        """The body was read, so the next message of the connection is its end. request.is_disconnected() never sees it behind a middleware."""
+        try:
+            while (await request.receive())["type"] != "http.disconnect":
+                pass
+            q.put_nowait(("closed", None))
+        except RuntimeError:
+            pass
+
+    async def messages():
+        done = False
+        watch = None if stream else asyncio.create_task(closed())  # a stream is cancelled by the framework itself
+        try:
+            while not done:
+                m = await q.get()
+                if m[0] == "closed":
+                    return
+                done = m[0] in ("result", "error", "stopped")
+                yield m
+        finally:
+            if watch:
+                watch.cancel()
+            if not done:
+                leave()
+
+    threading.Thread(target=work, daemon=True).start()
+    source = messages()
+    if stream:
+        kind, value = await anext(source, ("stopped", None))
+        if kind == "error":
+            return refusal(value)
+
+        async def lines():
+            try:
+                async for k, v in source:
+                    if k == "step":
+                        yield json.dumps({"type": "step", **v}) + "\n"
+                    elif k == "result":
+                        yield json.dumps({"type": "result", "result": v}) + "\n"
+                    elif k == "error":
+                        yield json.dumps({"type": "error", "error": v.message, "code": v.code}) + "\n"
+            finally:
+                await source.aclose()
+
+        return StreamingResponse(lines(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store"})
+    try:
+        async for kind, value in source:
+            if kind == "result":
+                return value
+            if kind == "error":
+                return refusal(value)
+    finally:
+        await source.aclose()
+    return JSONResponse({"error": "The page was closed."}, status_code=499)
+
+
+def _incident(conn, ctx: Ctx, incident_id: str) -> dict:
+    inc = repo.get_incident(conn, ctx.org_id, incident_id) if "\x00" not in incident_id else None
+    if not inc:
+        raise _bad("Not found.", 404)
+    return inc
+
+
+@router.get("/incidents/{incident_id}/runs")
+async def runs(incident_id: str, ctx: Ctx = Depends(require("read"))):
+    def work():
+        with db.read() as conn:
+            _incident(conn, ctx, incident_id)
+            return {"runs": repo.runs_of(conn, ctx.org_id, incident_id)}
+
+    return await run_in_threadpool(work)
+
+
+@router.get("/incidents/{incident_id}/runs/{run_id}")
+async def one_run(incident_id: str, run_id: str, ctx: Ctx = Depends(require("read"))):
+    """With the evidence exactly as it was saved, and how much telemetry arrived for the same windows since."""
+    run_id = _uuid(run_id)
+
+    def work():
+        with db.read() as conn:
+            _incident(conn, ctx, incident_id)
+            r = repo.run_of(conn, ctx.org_id, incident_id, run_id)
+            if not r:
+                raise _bad("Not found.", 404)
+            shot = snapshots.load(conn, ctx.org_id, incident_id, run_id)
+            late = retrieval.late(conn, ctx.org_id, shot["content"]["scope"]) if shot and shot["content"] else None
+        return {"run": r, "snapshot": shot, "lateRecords": late}
+
+    return await run_in_threadpool(work)
+
+
+@router.get("/telemetry/snapshots")
+async def storage(ctx: Ctx = Depends(require("read"))):
+    def work():
+        with db.read() as conn:
+            return snapshots.usage(conn, ctx.org_id)
+
+    return await run_in_threadpool(work)

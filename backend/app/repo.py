@@ -14,7 +14,7 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures.json"
 ACTOR = "engineer (unauthenticated prototype)"
 
 
-def save_incident(conn, inc: dict, source: str, ground_truth: dict | None = None, provenance: dict | None = None, *, org_id: str | None = None) -> None:
+def save_incident(conn, inc: dict, source: str, ground_truth: dict | None = None, provenance: dict | None = None, *, org_id: str | None = None, scope: dict | None = None) -> None:
     # A sample may be inserted twice when two servers start together. For a company's incident a clash must fail, never merge.
     clash = "" if org_id else "ON CONFLICT DO NOTHING"
     conn.execute(
@@ -22,6 +22,8 @@ def save_incident(conn, inc: dict, source: str, ground_truth: dict | None = None
            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) {clash}""",
         (inc["id"], inc["title"], inc["window"], Jsonb(inc["alerts"]), inc.get("note", ""), source, Jsonb(ground_truth) if ground_truth else None, Jsonb(provenance or {}), Jsonb(inc.get("dependencies") or []), org_id),
     )
+    if scope:
+        conn.execute("UPDATE incidents SET started_at=%s, ended_at=%s, environment=%s, data_class=%s WHERE id=%s AND org_id=%s", (scope["startedAt"], scope["endedAt"], scope["environment"], scope["source"], inc["id"], org_id))
     with conn.cursor() as cur:  # one batch: a round trip per line would take a minute on a distant database
         cur.executemany(
             f"INSERT INTO telemetry_items (incident_id,id,kind,service,ts,text,value,seq) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) {clash}",
@@ -62,14 +64,23 @@ def import_collected(conn, directory: Path) -> int:
     return n
 
 
+def _scope(r: dict) -> dict | None:
+    """Which stored telemetry belongs to the incident. None: it holds pasted text, or it is a sample."""
+    return {"startedAt": r["started_at"], "endedAt": r["ended_at"], "environment": r["environment"], "source": r["data_class"]} if r["started_at"] else None
+
+
+def scope_json(s: dict) -> dict:
+    return {"start": s["startedAt"].isoformat(), "end": s["endedAt"].isoformat() if s["endedAt"] else None, "environment": s["environment"], "source": s["source"]}
+
+
 def list_incidents(conn, org_id: str | None) -> list[dict]:
     """The company's incidents, newest first, then the samples. org_id None: samples only."""
     rows = conn.execute(
-        """SELECT i.id,i.title,i.time_window,i.alerts,i.source
+        """SELECT i.id,i.title,i.time_window,i.alerts,i.source,i.started_at,i.ended_at,i.environment,i.data_class
            FROM incidents i
            WHERE i.org_id=%s OR i.org_id IS NULL
            ORDER BY i.org_id IS NULL, CASE WHEN i.org_id IS NOT NULL THEN i.created_at END DESC, i.source='fixture' DESC, i.created_at""", (org_id,)).fetchall()
-    return [{"id": r["id"], "title": r["title"], "window": r["time_window"], "alerts": r["alerts"], "source": r["source"]} for r in rows]
+    return [{"id": r["id"], "title": r["title"], "window": r["time_window"], "alerts": r["alerts"], "source": r["source"]} | ({"scope": scope_json(s)} if (s := _scope(r)) else {}) for r in rows]
 
 
 def get_incident(conn, org_id: str | None, incident_id: str) -> dict | None:
@@ -84,7 +95,7 @@ def get_incident(conn, org_id: str | None, incident_id: str) -> dict | None:
     for t in tel:
         if t["value"] is None:
             del t["value"]
-    return {"id": r["id"], "title": r["title"], "window": r["time_window"], "alerts": r["alerts"], "note": r["note"], "source": r["source"], "groundTruth": r["ground_truth"], "dependencies": r["dependencies"], "telemetry": tel}
+    return {"id": r["id"], "title": r["title"], "window": r["time_window"], "alerts": r["alerts"], "note": r["note"], "source": r["source"], "groundTruth": r["ground_truth"], "dependencies": r["dependencies"], "telemetry": tel, "scope": _scope(r)}
 
 
 def save_investigation(conn, org_id: str, incident_id: str, inv: dict) -> str:
@@ -95,6 +106,25 @@ def save_investigation(conn, org_id: str, incident_id: str, inv: dict) -> str:
         (iid, incident_id, inv["mode"], inv.get("model"), inv.get("note"), inv["redactions"], inv["tokensApprox"], inv.get("tokensIn"), inv.get("tokensOut"), inv.get("retries", 0), inv["latencyMs"], Jsonb(inv["steps"]), Jsonb(inv["hypotheses"]), Jsonb(inv.get("context", {})), bool(inv.get("failed")), inv.get("waitedMs", 0), inv.get("toolCalls"), Jsonb(inv.get("sop") or []), org_id),
     )
     return iid
+
+
+def _run(r: dict) -> dict:
+    return {"id": str(r["id"]), "at": r["created_at"].isoformat(), "mode": r["mode"], "model": r["model"], "note": r["note"], "failed": r["failed"], "latencyMs": r["latency_ms"], "diagnoses": len(r["hypotheses"]),
+            "engine": r["engine"], "snapshotBytes": r["bytes"], "snapshotSha256": r["sha256"]}
+
+
+_RUNS = """SELECT v.*, s.engine, s.bytes, s.sha256 FROM investigations v LEFT JOIN investigation_snapshots s ON s.investigation_id=v.id AND s.org_id=v.org_id
+           WHERE v.org_id=%s AND v.incident_id=%s"""
+
+
+def runs_of(conn, org_id: str, incident_id: str) -> list[dict]:
+    """The company's newest runs of an incident."""
+    return [_run(r) for r in conn.execute(f"{_RUNS} ORDER BY v.created_at DESC, v.id LIMIT 100", (org_id, incident_id)).fetchall()]
+
+
+def run_of(conn, org_id: str, incident_id: str, run_id: str) -> dict | None:
+    r = conn.execute(f"{_RUNS} AND v.id=%s", (org_id, incident_id, run_id)).fetchone()
+    return _run(r) | {"steps": r["steps"], "hypotheses": r["hypotheses"], "context": r["context"]} if r else None
 
 
 def add_audit(conn, org_id: str | None, incident_id: str | None, action: str, detail: str, hypothesis_index: int | None = None, correction: dict | None = None, actor: str | None = None) -> dict:
