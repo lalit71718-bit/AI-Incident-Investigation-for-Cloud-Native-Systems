@@ -1,4 +1,4 @@
-"""Migration 010: forward, removal by hand, and forward again, on an empty database and with data of Stage 2.1."""
+"""Migrations 010 and 011: forward, removal by hand, and forward again, on an empty database and with data of Stage 2.1."""
 import re
 import uuid
 
@@ -11,7 +11,7 @@ from telemetry_data import log, metric, moment, put, span
 from app import db, repo
 from app.intelligence import snapshots
 
-NEW = "010_investigation_intelligence.sql"
+NEW, LINKS = "010_investigation_intelligence.sql", "011_related_incidents.sql"
 REMOVE = db.MIGRATIONS / "rollback" / "010_remove.sql"
 
 
@@ -81,7 +81,10 @@ def new_work(url, org, iid):
         repo.save_incident(c, {"id": iid, "title": "new", "window": "w", "alerts": ["a"], "telemetry": []}, "submitted", org_id=org, scope={"startedAt": moment(61), "endedAt": moment(50), "environment": "staging", "source": "synthetic"})
         rid = repo.save_investigation(c, org, iid, {"mode": "telemetry", "redactions": 0, "tokensApprox": 0, "latencyMs": 1, "steps": [], "hypotheses": []})
         snapshots.save(c, org, iid, rid, "test", moment(), {"a": 1})
-        c.execute("INSERT INTO incident_links (id,org_id,incident_a,incident_b,kind,reasons) VALUES (gen_random_uuid(),%s,%s,'sub-old','similar',%s)", (org, iid, Jsonb([])))
+        repo.save_incident(c, {"id": iid + "b", "title": "new", "window": "w", "alerts": ["a"], "telemetry": []}, "submitted", org_id=org)
+        other = repo.save_investigation(c, org, iid + "b", {"mode": "telemetry", "redactions": 0, "tokensApprox": 0, "latencyMs": 1, "steps": [], "hypotheses": []})
+        snapshots.save(c, org, iid + "b", other, "test", moment(), {"a": 1})
+        c.execute("INSERT INTO incident_links (id,org_id,incident_a,incident_b,kind,relation,points,investigation_a,investigation_b,reasons) VALUES (gen_random_uuid(),%s,%s,%s,'similar','shared cause',70,%s,%s,%s)", (org, iid, iid + "b", rid, other, Jsonb({})))
         c.execute("INSERT INTO run_quota VALUES (%s, ARRAY[now()])", (org,))
         c.execute("INSERT INTO run_leases VALUES (%s,%s,gen_random_uuid(),now(),now() + interval '1 minute')", (iid, org))
         return rid
@@ -89,12 +92,12 @@ def new_work(url, org, iid):
 
 def test_an_empty_database(stage21):
     before = schema(stage21)
-    assert db.migrate(stage21) == [NEW] and db.migrate(stage21) == []
+    assert db.migrate(stage21) == [NEW, LINKS] and db.migrate(stage21) == []
     up = schema(stage21)
     assert up != before
     query(stage21, REMOVE.read_text(encoding="utf8"))
     assert schema(stage21) == before
-    assert db.migrate(stage21) == [NEW] and schema(stage21) == up
+    assert db.migrate(stage21) == [NEW, LINKS] and schema(stage21) == up
 
 
 def test_a_database_with_data_of_stage_2_1(stage21, monkeypatch):
@@ -108,7 +111,7 @@ def test_a_database_with_data_of_stage_2_1(stage21, monkeypatch):
     files = query(url, "SELECT relname, relfilenode FROM pg_class WHERE relkind='r' AND relnamespace='public'::regnamespace ORDER BY 1")
     assert before["telemetry_records"][0] == 3 and before["incidents"][0] >= 2
 
-    assert db.migrate(url) == [NEW]
+    assert db.migrate(url) == [NEW, LINKS]
     assert content(url, cols) == before                                      # nothing changed
     assert dict(files).items() <= dict(query(url, "SELECT relname, relfilenode FROM pg_class WHERE relkind='r'")).items()  # and no table was rewritten
     assert query(url, "SELECT count(*) FROM incidents WHERE num_nonnulls(started_at, ended_at, environment, data_class) > 0")[0][0] == 0
@@ -120,14 +123,35 @@ def test_a_database_with_data_of_stage_2_1(stage21, monkeypatch):
     assert schema(url) == old_schema
     after = content(url, cols)
     assert {t for t in before if after[t] != before[t]} == {"incidents", "investigations"}  # the new incident and its run stay
-    assert (after["incidents"][0], after["investigations"][0]) == (before["incidents"][0] + 1, before["investigations"][0] + 1)
+    assert (after["incidents"][0], after["investigations"][0]) == (before["incidents"][0] + 2, before["investigations"][0] + 2)
 
-    assert db.migrate(url) == [NEW]                                         # second upgrade
+    assert db.migrate(url) == [NEW, LINKS]                                         # second upgrade
     assert content(url, cols) == after
     rid = new_work(url, org, "sub-new2")
     with db.read(url) as c:
         assert snapshots.load(c, org, "sub-new2", rid)["checksumOk"]
         assert repo.get_incident(c, org, "sub-new1")["scope"] is None      # its time and environment were removed with the migration
+
+
+def test_migration_011_alone_and_back(stage21, monkeypatch, tmp_path):
+    """A database that already has 010 with an accepted link keeps it when 011 is removed, and 011 changes nothing else."""
+    url = stage21
+    org = fill(url)
+    for f in db.MIGRATIONS.glob("*.sql"):
+        if f.name < LINKS:
+            (tmp_path / f.name).write_bytes(f.read_bytes())
+    with monkeypatch.context() as m:
+        m.setattr(db, "MIGRATIONS", tmp_path)
+        assert db.migrate(url) == [NEW]
+    before = schema(url)
+    assert db.migrate(url) == [LINKS]
+    new_work(url, org, "sub-n")
+    query(url, "UPDATE incident_links SET state='accepted', decided_by='x', decided_at=now(), revision=2")
+    query(url, (REMOVE.parent / "011_remove.sql").read_text(encoding="utf8"))
+    assert schema(url) == before
+    assert query(url, "SELECT incident_a, incident_b, kind, state, decided_by FROM incident_links") == [("sub-n", "sub-nb", "similar", "accepted", "x")]
+    query(url, "DELETE FROM incident_links")
+    assert db.migrate(url) == [LINKS]
 
 
 def test_a_failed_upgrade_changes_nothing(stage21, monkeypatch, tmp_path):
@@ -140,6 +164,6 @@ def test_a_failed_upgrade_changes_nothing(stage21, monkeypatch, tmp_path):
 
 
 def test_the_removal_never_runs_by_itself():
-    assert REMOVE.exists() and REMOVE.name not in {f.name for f in db.MIGRATIONS.glob("*.sql")}
+    assert all((REMOVE.parent / f"{n}_remove.sql").exists() for n in ("010", "011")) and REMOVE.name not in {f.name for f in db.MIGRATIONS.glob("*.sql")}
     text = re.sub(r"--.*", "", (db.MIGRATIONS / NEW).read_text(encoding="utf8"))
     assert not re.search(r"\b(DROP|UPDATE\s+\w+\s+SET|DELETE\s+FROM|TRUNCATE\s+\w+;)", text)

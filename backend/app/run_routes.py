@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from . import db, repo
-from .intelligence import retrieval, snapshots
+from .intelligence import related, retrieval, snapshots
 from .intelligence.errors import RunError
 from .intelligence.run import Run
 from .org_routes import _bad, _uuid
@@ -129,6 +129,59 @@ async def one_run(incident_id: str, run_id: str, ctx: Ctx = Depends(require("rea
         return {"run": r, "snapshot": shot, "lateRecords": late}
 
     return await run_in_threadpool(work)
+
+
+@router.get("/incidents/{incident_id}/related")
+async def related_incidents(incident_id: str, ctx: Ctx = Depends(require("read"))):
+    """Suggestions of AEGIS and what people decided about them."""
+    def work():
+        with db.read() as conn:
+            _incident(conn, ctx, incident_id)
+            return related.listed(conn, ctx.org_id, incident_id)
+
+    return await run_in_threadpool(work)
+
+
+@router.get("/incidents/{incident_id}/related/{other}")
+async def compare_incidents(incident_id: str, other: str, ctx: Ctx = Depends(require("read"))):
+    """Compares any two incidents of the company, also unrelated ones. Saves nothing."""
+    if incident_id == other:
+        raise _bad("Choose two different incidents.")
+
+    def work():
+        with db.read() as conn:
+            _incident(conn, ctx, incident_id)
+            _incident(conn, ctx, other)
+            return related.look(conn, ctx.org_id, incident_id, other)
+
+    return await run_in_threadpool(work)
+
+
+@router.post("/incidents/{incident_id}/related/{other}")
+async def decide_related(incident_id: str, other: str, request: Request, ctx: Ctx = Depends(require("diagnosis:review"))):
+    """Accept, reject or reopen. `revision` is the one the person saw, so that nobody decides about something that has changed."""
+    try:
+        b = await request.json()
+    except ValueError:
+        raise _bad("invalid JSON") from None
+    if not isinstance(b, dict) or b.get("action") not in list(related.MOVES):
+        raise _bad("action must be accept, reject or reopen")
+    if type(b.get("revision")) is not int:
+        raise _bad("revision is required")
+    if not isinstance(b.get("note", ""), str) or "\x00" in b.get("note", ""):
+        raise _bad("note must be text")
+    note = " ".join(b.get("note", "").split())[:300]
+
+    def work():
+        with db.connect() as conn:
+            _incident(conn, ctx, incident_id)
+            _incident(conn, ctx, other)
+            return related.decide(conn, ctx.org_id, incident_id, other, b["action"], b["revision"], ctx.email, note)
+
+    try:
+        return await run_in_threadpool(work)
+    except RunError as e:
+        return refusal(e)
 
 
 @router.get("/telemetry/snapshots")
