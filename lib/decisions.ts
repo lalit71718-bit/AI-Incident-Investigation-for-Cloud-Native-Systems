@@ -1,5 +1,5 @@
 // Decision state machine. Pure: the server route feeds it the stored audit entries and persists what it allows.
-export type Action = "investigation_run" | "confirm" | "reject" | "correct" | "approve" | "block" | "recovery_check";
+export type Action = "investigation_run" | "confirm" | "reject" | "correct" | "approve" | "block" | "recovery_check" | "acknowledge"; // acknowledge: "I have seen this fault". It confirms no cause and changes no state
 
 export type AuditEntry = {
   id: string;
@@ -26,6 +26,13 @@ export function gateState(entries: AuditEntry[]): GateState {
     else if (e.action === "block") state = "blocked";
   }
   return state;
+}
+
+// Only a diagnosis that the latest investigation named can be confirmed.
+export function checkConfirm(entries: AuditEntry[]): string | null {
+  const run = entries.filter((e) => e.action === "investigation_run").at(-1);
+  if (!run) return "Run an investigation first: there is no diagnosis to confirm.";
+  return /; 0 hypotheses$/.test(run.detail) ? "The newest investigation named no root cause, so there is nothing to confirm. You can enter the cause yourself." : null;
 }
 
 export function checkTransition(state: GateState, action: Action): string | null {

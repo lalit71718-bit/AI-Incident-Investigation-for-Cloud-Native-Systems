@@ -2,8 +2,45 @@
 
 Part of Stage 2.2 (in development, not deployed). The design is in [STAGE_2_2_DESIGN.md](STAGE_2_2_DESIGN.md).
 
-**What works now:** AEGIS reads the telemetry of one incident, says what is there and what is missing, and saves this as evidence.
-**What does not exist yet:** the search for a cause. A run of stored telemetry always answers "Not enough evidence" with the note that no cause was searched. It never calls Gemini. Incidents with pasted text are investigated as before.
+**What works now:** AEGIS reads the telemetry of one incident, finds abnormal signals, shows who calls whom, looks for the root cause with fixed rules, and saves everything as evidence. The same data always gives the same answer. It never calls Gemini. Incidents with pasted text are investigated as before.
+**What does not exist yet:** the timeline, recovery times, related incidents and the new pages. Everything was tested with synthetic data only; the accuracy on real systems is not known.
+
+## Answers
+
+| Answer | Meaning |
+|---|---|
+| Suspected cause | A hypothesis: enough points, an effect on requests, and enough kinds of data. Only a person can confirm it |
+| Insufficient evidence | The cause stays open. What was observed is shown, with the missing condition and the data that would help |
+| No fault found | Enough requests and nothing abnormal. Not a proof that everything is healthy |
+
+The rules are in [section 4 of the design](STAGE_2_2_DESIGN.md#4-root-cause-scoring). All numbers are in [`settings.py`](../backend/app/intelligence/settings.py) with a version, and a copy is in every snapshot. Confidence is a word with reasons, never a probability.
+
+| Part of the result (`analysis`) | Content |
+|---|---|
+| `observed` | Every abnormal signal, also a single one, with its records |
+| `problems` | Failed or slow requests that belong together: causes, up to 10 candidates with all points, what speaks for and against each one, and what could not be judged |
+| `problems[].causes[].impact` | For every other service: `direct`, `indirect`, `possibly affected`, `separate problem`, `no observed fault` or `not known`, with the number of proving requests |
+| `dependencies` | Calls proven by traces. `seen by caller only` means that the target sent nothing itself |
+| `missing` | Why no cause was named, and which data would help |
+
+### Details that the design left open
+
+| Question | Rule |
+|---|---|
+| When do two origins belong to one problem? | At least half of the trouble of one contains the trouble of the other, or both fail (or are slow) in the same requests: at least 3, and a tenth of the smaller one |
+| When do the traces "show where failures start"? | At least 10% of the failed requests, or of the extra time, start in the named service |
+| How are log lines of windows with different lengths compared? | As lines per time |
+| A single line about a crash or full memory | Reported as an observed fault. It gives the points for a fault of its own, but does not count as a kind of signal |
+| A step counts as slow | Only when the response time of its service is abnormal; single slow steps are normal |
+| Failures as often as before | Neither a new fault nor "no fault found": the answer is `insufficient evidence` with the numbers |
+
+## Confirming and acknowledging
+
+| Action | Allowed when | Effect |
+|---|---|---|
+| Confirm | The newest run named this cause | Opens the approval of a dry run, as before |
+| Enter the cause yourself | Always | The same, with the engineer's own cause |
+| Acknowledge | The newest run observed this fault | A line in the audit log: "I have seen it". It confirms no cause and opens nothing |
 
 ## Use
 
@@ -69,4 +106,6 @@ Removing it by hand: create a backup, stop every server, and run [`010_remove.sq
 
 - A company with saved snapshots cannot be deleted with a single database command; its snapshots must be removed first, by hand.
 - When AEGIS runs behind another server that does not pass on a closed page, the run ends normally instead of being stopped.
-- The measurements were made on one computer next to the database. A distant database adds its travel time to each of the about 25 round trips.
+- The measurements were made on one computer next to the database. A distant database adds its travel time to each of the about 31 round trips of a run (about 47 before the queries were sent together).
+- When the traces of a service stop completely and its callers only become slower, no cause is named: there is no normal time to compare with.
+- The outcome of a called service is only known if the caller names a known service or a database. Other addresses are not invented as services.

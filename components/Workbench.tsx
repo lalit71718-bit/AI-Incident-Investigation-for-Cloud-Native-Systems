@@ -28,7 +28,7 @@ type Hyp = {
   figures?: string[]; // numbers in the text that the cited evidence does not contain
 };
 type Result = {
-  mode: "gemini" | "gemini-adk" | "offline-heuristic" | "no-data";
+  mode: "gemini" | "gemini-adk" | "offline-heuristic" | "no-data" | "telemetry";
   model?: string;
   note?: string;
   retries?: number;
@@ -46,6 +46,7 @@ type Result = {
   reconsidered?: string | null;
   outcome?: "diagnosis" | "no-fault" | "insufficient"; // absent on results of the built-in rules without a backend
   outcomeReason?: string;
+  analysis?: { observed: { service: string; signal: string; level: string; text: string }[] }; // investigations of stored telemetry
 };
 type IncidentMeta = { id: string; title: string; window: string; alerts: string[]; source: "fixture" | "collected" | "submitted" };
 type Step = { name: string; detail: string };
@@ -203,13 +204,14 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
   }
 
   const hyp = result?.hypotheses[picked];
+  const observed = result?.analysis?.observed ?? [];
   const incident = incidents.find((i) => i.id === sel);
 
   async function post(action: string, extra: Record<string, unknown> = {}) {
     setDecisionErr("");
     try {
       // The reply carries the new log and state, so nothing has to be loaded again.
-      const d = await api.send("POST", "/api/decisions", { incidentId: sel, action, hypothesisIndex: picked, title: hyp?.title, ...extra });
+      const d = await api.send("POST", "/api/decisions", { incidentId: sel, action, hypothesisIndex: hyp ? picked : undefined, title: hyp?.title, ...extra });
       if (!Array.isArray(d.entries) || !d.state) await refreshAudit(sel);
       else { setEntries(d.entries); setGate(d.state); }
       return true;
@@ -353,7 +355,7 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
             {result && (
               <div className="mt-3">
                 <div className="flex flex-wrap gap-2">
-                  <span className="badge badge-ink">{result.mode === "gemini" ? `GEMINI · ${result.model}` : result.mode === "gemini-adk" ? `GEMINI + ADK AGENT · ${result.model}` : result.mode === "no-data" ? "NO DATA · NOT INVESTIGATED" : "OFFLINE RULES · NO MODEL"}</span>
+                  <span className="badge badge-ink">{result.mode === "gemini" ? `GEMINI · ${result.model}` : result.mode === "gemini-adk" ? `GEMINI + ADK AGENT · ${result.model}` : result.mode === "no-data" ? "NO DATA · NOT INVESTIGATED" : result.mode === "telemetry" ? "STORED TELEMETRY · FIXED RULES · NO MODEL" : "OFFLINE RULES · NO MODEL"}</span>
                   <span className="badge">{result.redactions} REDACTED</span>
                   <span className="badge">~{result.tokensApprox} TOKENS IN</span>
                   <span className="badge">{result.latencyMs} MS</span>
@@ -387,7 +389,7 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
                       aria-pressed={picked === i}
                       className={`rounded-2xl border p-4 text-left transition disabled:opacity-50 ${picked === i ? "border-[#050505] bg-[#050505] text-[#ece8dc] active-glow" : "border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] hover:border-[#e048c4]"}`}
                     >
-                      <span className="font-mono-ui text-[10px] tracking-[0.2em] opacity-70">#{i + 1} · SELF-RATED {h.confidence.toUpperCase()}</span>
+                      <span className="font-mono-ui text-[10px] tracking-[0.2em] opacity-70">#{i + 1} · {result.mode === "telemetry" ? "HYPOTHESIS · CONFIDENCE" : "SELF-RATED"} {h.confidence.toUpperCase()}</span>
                       <p className="mt-1.5 text-sm font-bold leading-snug">{h.title}</p>
                       <span className={`badge mt-2 ${picked === i ? "!bg-[#e048c4] !text-[#050505]" : ""}`}>
                         {h.status === "confirmed-by-verifier" ? "CITATIONS VERIFIED" : h.status === "hypothesis" ? "PARTLY CITED" : "UNSUPPORTED"}
@@ -425,19 +427,36 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
 
           <section id="approvals" className="panel p-6">
             <h2 className="panel-header font-display text-xl">Approval gate</h2>
-            {!hyp && <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">{result ? "There is no diagnosis to review." : "Available after an investigation."}</p>}
-            {hyp && (
+            {!hyp && <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">{result ? "No root cause was named, so there is no diagnosis to confirm. If you know the cause, you can enter it yourself." : "Available after an investigation."}</p>}
+            {observed.length > 0 && (
+              <div className="mt-3 rounded-2xl border border-[rgba(5,5,5,0.09)] p-3">
+                <p className="text-xs font-bold tracking-widest">WHAT WAS OBSERVED</p>
+                <p className="mt-1 text-xs text-[rgba(5,5,5,0.68)]">Acknowledging says that you have seen a fault. It confirms no root cause and unlocks no action.</p>
+                <ul className="mt-2 space-y-2 text-sm">
+                  {observed.slice(0, 50).map((o, i) => {
+                    const seen = sinceRun.some((e) => e.action === "acknowledge" && e.detail.startsWith(`Observed fault acknowledged: ${o.service} ${o.signal}: `));
+                    return (
+                      <li key={`${o.service}-${o.signal}`} className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="min-w-0 flex-1 break-words"><b>{o.service}</b> {o.text}</span>
+                        {seen ? <span className="badge">ACKNOWLEDGED</span> : can("diagnosis:review") && <button type="button" onClick={() => post("acknowledge", { observedIndex: i })} aria-label={`Acknowledge ${o.signal} of ${o.service}`} className="btn-secondary !px-4 !py-2 text-xs">Acknowledge</button>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+            {(hyp || result) && (
               <div className="mt-3 space-y-4">
                 <p className="text-sm">
-                  Diagnosis: <b>{correction && (gate === "corrected" || gate === "approved" || gate === "blocked") ? `${correction.service}: ${correction.cause}` : hyp.title}</b>
+                  Diagnosis: <b>{correction && (gate === "corrected" || gate === "approved" || gate === "blocked") ? `${correction.service}: ${correction.cause}` : hyp?.title ?? "none"}</b>
                   <span className="badge ml-2">{gate.toUpperCase().replace("-", " ")}</span>
                 </p>
                 {!can("remediation:approve") && <p className="rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm">Your role ({org?.roleLabel}) can read this, but not review the diagnosis or approve a fix.</p>}
                 {can("diagnosis:review") && (gate === "no-diagnosis" || gate === "rejected") && (
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => post("confirm")} className="btn-primary !px-5 !py-2.5 text-sm">Confirm Diagnosis</button>
-                    <button type="button" onClick={() => setCorrecting((c) => !c)} aria-expanded={correcting} className="btn-secondary !px-5 !py-2.5 text-sm">Correct Diagnosis</button>
-                    <button type="button" onClick={() => post("reject")} className="btn-ink !px-5 !py-2.5 text-sm">Reject Hypothesis</button>
+                    {hyp && <button type="button" onClick={() => post("confirm")} className="btn-primary !px-5 !py-2.5 text-sm">Confirm Diagnosis</button>}
+                    <button type="button" onClick={() => setCorrecting((c) => !c)} aria-expanded={correcting} className="btn-secondary !px-5 !py-2.5 text-sm">{hyp ? "Correct Diagnosis" : "Enter the cause yourself"}</button>
+                    {hyp && <button type="button" onClick={() => post("reject")} className="btn-ink !px-5 !py-2.5 text-sm">Reject Hypothesis</button>}
                   </div>
                 )}
                 {correcting && (gate === "no-diagnosis" || gate === "rejected") && (

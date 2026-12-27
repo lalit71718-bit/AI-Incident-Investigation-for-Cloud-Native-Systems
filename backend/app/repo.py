@@ -127,6 +127,12 @@ def run_of(conn, org_id: str, incident_id: str, run_id: str) -> dict | None:
     return _run(r) | {"steps": r["steps"], "hypotheses": r["hypotheses"], "context": r["context"]} if r else None
 
 
+def latest_findings(conn, org_id: str, incident_id: str) -> tuple[list[dict], list[dict]] | None:
+    """The named causes and the observed faults of the newest investigation. None: there was no investigation yet."""
+    r = conn.execute("SELECT hypotheses, context->'observed' AS observed FROM investigations WHERE org_id=%s AND incident_id=%s ORDER BY created_at DESC LIMIT 1", (org_id, incident_id)).fetchone()
+    return (r["hypotheses"] or [], r["observed"] or []) if r else None
+
+
 def add_audit(conn, org_id: str | None, incident_id: str | None, action: str, detail: str, hypothesis_index: int | None = None, correction: dict | None = None, actor: str | None = None) -> dict:
     actor = actor or ACTOR
     rid = str(uuid.uuid4())

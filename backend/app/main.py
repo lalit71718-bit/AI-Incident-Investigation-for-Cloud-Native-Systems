@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from . import auth, auth_routes, config, db, guard, org_routes, platform_status, repo, run_routes, telemetry_routes, webhook
 from .core import (
-    LIMITS, check_transition, compare_recovery, gate_state, parse_telemetry_text, redact, redact_items, validate_intake,
+    LIMITS, check_target, check_transition, compare_recovery, gate_state, parse_telemetry_text, redact, redact_items, validate_intake,
 )
 from .investigate import investigate
 from .intelligence import scope as telemetry_scope
@@ -339,7 +339,7 @@ def get_decisions(incidentId: str | None = None, ctx: Ctx = Depends(require("rea
     return {"entries": entries, "state": state}
 
 
-HUMAN = {"confirm", "reject", "correct", "approve", "block"}
+HUMAN = {"confirm", "reject", "correct", "approve", "block", "acknowledge"}  # acknowledge: "I have seen this fault". It confirms no cause and unlocks nothing
 
 
 @app.post("/api/decisions")
@@ -359,8 +359,9 @@ async def post_decision(request: Request, ctx: Ctx = Depends(require("read"))):
         if not svc or not cause:
             return err(400, "A correction needs a service and a cause.")
         correction = {"service": svc, "cause": cause}
-    title = str(b.get("title") or "")[:300]
+    given = str(b.get("title") or "")[:300]
     def work():
+        title = given
         with db.connect() as conn:
             if not repo.get_incident(conn, ctx.org_id, incident_id):
                 return err(404, "unknown incident")
@@ -369,6 +370,19 @@ async def post_decision(request: Request, ctx: Ctx = Depends(require("read"))):
             refusal = check_transition(before, action)
             if refusal:
                 return err(409, refusal, state=before)
+            idx = b.get("hypothesisIndex") if type(b.get("hypothesisIndex")) is int else None
+            seen = b.get("observedIndex") if type(b.get("observedIndex")) is int else None
+            found = repo.latest_findings(conn, ctx.org_id, incident_id) if action in ("confirm", "acknowledge") else None
+            refusal = check_target(action, found, seen if action == "acknowledge" else idx)
+            if refusal:
+                return err(409, refusal, state=before)
+            if action == "confirm":
+                title = found[0][idx or 0]["title"][:300]  # what AEGIS named, not what the page says it named
+            if action == "acknowledge":  # only a note in the log, never a decision about a diagnosis
+                o = found[1][seen]
+                entry = repo.add_audit(conn, ctx.org_id, incident_id, action, f"Observed fault acknowledged: {o['service']} {o['signal']}: {o['text']}. No root cause was confirmed.", actor=ctx.email)
+                conn.commit()
+                return {"entry": entry, "entries": [*earlier, entry], "state": before}
             detail = {
                 "approve": f"Dry-run approved for: {title or 'diagnosis'} (nothing executed; no cluster credentials)",
                 "block": f"Remediation blocked for: {title or 'diagnosis'}",
@@ -376,7 +390,6 @@ async def post_decision(request: Request, ctx: Ctx = Depends(require("read"))):
                 "confirm": f"Diagnosis confirmed: {title}",
                 "reject": f"Diagnosis rejected: {title}",
             }[action]
-            idx = b.get("hypothesisIndex") if isinstance(b.get("hypothesisIndex"), int) else None
             entry = repo.add_audit(conn, ctx.org_id, incident_id, action, detail, idx, correction, ctx.email)
             repo.add_decision(conn, ctx.org_id, incident_id, action, detail, idx, correction, ctx.email)
             conn.commit()
