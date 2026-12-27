@@ -9,7 +9,10 @@ Checks whether AEGIS finds the right cause for faults whose cause is known. Ever
 | `render.py` | Turns a scenario into logs, metrics and traces |
 | `seal.py` | Seals the unseen variants |
 | `unseen-checksums.json` | SHA-256 checksums of the sealed variants. The variants themselves are not in the repository |
-| `test_benchmark.py` | Tests: `python -m pytest lab/benchmark` |
+| `score.py` | The eight checks of one answer, each on its own |
+| `proof.py` | Counts everything in a saved snapshot again, from the raw records and without any code of AEGIS |
+| `live.py`, `unseen.py`, `aegis.py` | Run the 30 live runs, and the unseen variants once |
+| `test_benchmark.py`, `test_score.py` | Tests: `python -m pytest lab/benchmark` |
 
 ## The known scenarios
 
@@ -28,6 +31,31 @@ Checks whether AEGIS finds the right cause for faults whose cause is known. Ever
 | S10 | Recovery | `payment-service` fails 80% for 120 s, then normal for 600 s | `payment-service`, errors; recovery after 120 s | `order-service` | `api-gateway` | 3 |
 
 In a live run, the measured times in `lab/truth.jsonl` replace the planned ones. `db:postgresql` is the name of the database in the files.
+
+## Live runs
+
+```bash
+python lab/benchmark/live.py --api http://localhost:8000 --db <database url> --out live.jsonl
+```
+
+- AEGIS takes the normal values from the 25 minutes before an incident. No other fault may lie in there. **One shop would need over 13 hours**, so ten complete shops run side by side, each with its own company in AEGIS and three different scenarios. This takes about 1 hour and 45 minutes.
+- The reporter enters the measured start and end of the fault. AEGIS learns nothing else.
+- The same data is investigated twice. The snapshot is then counted again from the raw records by `proof.py`.
+- Every started run counts. Only a failed setup may be repeated (`--only S03-2`), and the report says so.
+- The storage limits per company are raised for this (`AEGIS_TELEMETRY_MAX_RECORDS`, `_MAX_MB`, `_TOTAL_MB`): three runs in one company are more than the normal limit of 100,000 records.
+- Two reading intervals are 20 seconds in the shop, and 30 seconds in rendered data.
+
+### Frozen before the first official run, 27 December 2026
+
+| What | Value |
+|---|---|
+| Engine | `2.2-scoring-1+timeline-1` |
+| SHA-256 of the scoring numbers | `109979ac609f74f0b49c1b5589d544d6bee7313696e48ded1234b82ad21e3c68` |
+| SHA-256 of all settings in a snapshot | `bc441c805ce030b3700f1e7c44e14b6562627e9614c1f5d6d5450b2acb0e1bac` |
+| SHA-256 of the numbers for related incidents | `f1fcbf218e58b371efd6cc58cb173d9c9e149103cc3d34671a265cca42050853` |
+| Application code | Unchanged since `266258b` (Step 6) |
+
+**Known before the official runs.** The runner was rehearsed with S03, S05, S06a and S08 and only 90 seconds of normal work. S06a and S08 cannot be found without normal values. S05 showed a real gap: AEGIS named the right database, but as "errors" and not as "not reachable", because the shop reports a paused database mostly as `couldn't get a connection after 2.00 sec`. The rendered data has another message. The engine was **not** adapted.
 
 ## The unseen variants
 
