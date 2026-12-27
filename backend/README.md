@@ -32,6 +32,10 @@ receivers:
           authorization: { type: Bearer, credentials_file: /etc/alertmanager/aegis-token }
 ```
 
+## Telemetry intake
+
+`POST /api/otlp/v1/{logs,metrics,traces}` takes OpenTelemetry data with a connection key. Rules, limits and addresses: [`../docs/TELEMETRY.md`](../docs/TELEMETRY.md).
+
 ## Layout
 
 | Path | What |
@@ -43,6 +47,9 @@ receivers:
 | `app/gemini.py` | one REST call, bounded retries, Retry-After, retry counters |
 | `app/agent.py` | ADK agent with read-only `query_logs`, `query_metrics`, `query_traces`, `list_changes` tools (each capped at 25 items) |
 | `app/investigate.py` | pipeline: single-prompt Gemini, or the ADK agent when `AEGIS_AGENT=adk`; offline fallback labelled honestly |
+| `migrations/008_telemetry.sql` | connections, telemetry records (unchangeable), series, sources, refusals |
+| `app/otlp.py` | reads OpenTelemetry requests and brings records into one form; no database |
+| `app/telemetry_store.py`, `app/telemetry_routes.py` | storage, limits and queries; addresses for collectors and people |
 | `app/main.py`, `app/repo.py` | HTTP endpoints and database access |
 
 ## Honest status
