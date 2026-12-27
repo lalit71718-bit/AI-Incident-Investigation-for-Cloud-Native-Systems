@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .depmap import OWN_FAULT, blamed, build_map, names_other, norm, normal_value, only_waits, own_signs, trouble, usual_latency
+from .depmap import OWN_FAULT, blamed, build_map, names_other, norm, normal_value, only_waits, own_signs, slower, trouble, usual_latency
 
 Item = dict[str, Any]  # {id, kind, service, ts, text, value?}
 
@@ -292,6 +292,14 @@ def _stats(items: list[Item], service: str) -> dict:
     return {"errorLogs": errs, "maxLatencyMs": max(lat) if lat else None}
 
 
+def _latency_was_fine(before_ms: float | None, after_ms: float | None, usual_ms: float | None) -> bool:
+    """Latency was no problem before the change and is none now, so there was nothing that had to drop."""
+    if before_ms is None or after_ms is None:
+        return False
+    high = (lambda ms: slower(ms, usual_ms)) if usual_ms is not None else (lambda ms: ms >= 1000)
+    return not high(before_ms) and not high(after_ms) and not slower(after_ms, before_ms)
+
+
 def compare_recovery(before: list[Item], after: list[Item], service: str) -> dict:
     b, a = _stats(before, service), _stats(after, service)
     base = {"service": service, "before": b, "after": a}
@@ -305,6 +313,9 @@ def compare_recovery(before: list[Item], after: list[Item], service: str) -> dic
         return {**base, "verdict": "recovered", "reason": "No error logs and latency at most half of the earlier peak."}
     if err_gone and lat_drop and a["errorLogs"] <= b["errorLogs"] / 2:
         return {**base, "verdict": "recovered", "reason": "Error logs at least halved and latency at most half of the earlier peak."}
+    if b["errorLogs"] > 0 and a["errorLogs"] <= b["errorLogs"] / 2 and _latency_was_fine(b["maxLatencyMs"], a["maxLatencyMs"], usual_latency(before).get(service)):
+        gone = "No error logs any more" if a["errorLogs"] == 0 else "Error logs at least halved"
+        return {**base, "verdict": "recovered", "reason": f"{gone}, and latency was not a problem before the change and did not get worse."}
     return {**base, "verdict": "not-recovered", "reason": "Error logs or latency did not drop enough compared with the earlier window."}
 
 
