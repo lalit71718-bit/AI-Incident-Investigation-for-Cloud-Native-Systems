@@ -1,7 +1,7 @@
 """One investigation of stored telemetry, from the first check to the saved result.
 
-This version reads the telemetry, says what is there and what is missing, and saves that. It does NOT look for a cause yet, and says so.
-It never calls a model."""
+It reads the telemetry, finds what is abnormal, looks for the cause with fixed rules and saves everything. A cause is a hypothesis: only a person can
+confirm it. It never calls a model."""
 from __future__ import annotations
 
 import logging
@@ -15,7 +15,7 @@ import psycopg
 from psycopg_pool import PoolTimeout
 
 from .. import db, repo
-from . import content, leases, retrieval, scope, snapshots
+from . import anomalies, content, leases, retrieval, scope, scoring, snapshots
 from .errors import RunError
 from .evidence import EvidenceSet
 
@@ -25,7 +25,6 @@ RUN_S, WAIT_S = 30, 10
 _turn = threading.BoundedSemaphore(1)  # protects the memory of this one process, so it is not shared
 _line = threading.BoundedSemaphore(4)  # those waiting for it; more are told at once that AEGIS is busy
 
-NO_CAUSE_YET = "The telemetry was read and saved as evidence. AEGIS does not search it for a cause yet."
 NOTHING = "No telemetry is stored for this environment, kind of data and time window."
 
 
@@ -107,7 +106,11 @@ class Run:
             self.control.check()
             for step in _steps(e):
                 push(*step)
-            result = _result(e, steps, started)
+            analysis = scoring.analyse(e, anomalies.find(e))
+            for step in _findings(analysis):
+                push(*step)
+            self.control.check()
+            result = _result(e, analysis, steps, started)
             saved = self._save(token, e, result)
             return {**result, **saved}
         except retrieval.Stopped:
@@ -134,8 +137,8 @@ class Run:
             conn.execute("SET LOCAL lock_timeout = '10s'")
             leases.hold(conn, self.org, self.id, token)
             iid = repo.save_investigation(conn, self.org, self.id, result)
-            shot = snapshots.save(conn, self.org, self.id, iid, content.ENGINE, e.scope.read_at, content.build(e, self.incident, {k: result[k] for k in ("mode", "outcome", "outcomeReason", "hypotheses", "steps")}))
-            repo.add_audit(conn, self.org, self.id, "investigation_run", f"Telemetry investigation run ({content.ENGINE}); {e.records} records read; no cause searched; evidence SHA-256 {shot['sha256'][:16]}", actor=self.ctx.email)
+            shot = snapshots.save(conn, self.org, self.id, iid, content.ENGINE, e.scope.read_at, content.build(e, self.incident, {k: result[k] for k in ("mode", "outcome", "outcomeReason", "hypotheses", "steps", "analysis")}))
+            repo.add_audit(conn, self.org, self.id, "investigation_run", f"Telemetry investigation run ({content.ENGINE}); {e.records} records read; {result['analysis']['answer']}; evidence SHA-256 {shot['sha256'][:16]}", actor=self.ctx.email)
             conn.execute("DELETE FROM run_leases WHERE incident_id=%s AND org_id=%s AND token=%s", (self.id, self.org, token))
         self.saved = True
         return {"investigationId": iid, "snapshot": shot}
@@ -184,13 +187,46 @@ def _steps(e: EvidenceSet) -> list[tuple[str, str]]:
     return out
 
 
-def _result(e: EvidenceSet, steps: list[dict], started: float) -> dict:
+def _findings(a: dict) -> list[tuple[str, str]]:
+    seen = [f"{o['service']} {o['signal']}" for o in a["observed"]]
+    out = [("Abnormal signals", (", ".join(seen[:10]) + (f" and {len(seen) - 10} more" if len(seen) > 10 else "")) or "none"),
+           ("Dependencies", f"{len(a['dependencies'])} connection(s) proven by traces")]
+    if a["problems"]:
+        out.append(("Problems", f"{len(a['problems'])}, compared over all stored traces: " + ", ".join(f"{p['requests']} failed or slow requests" if p["connectedByTraces"] else "one without traces" for p in a["problems"][:5])))
+    return [*out, ("Answer", a["answer"])]
+
+
+OUTCOMES = {scoring.SUSPECTED: "diagnosis", scoring.INSUFFICIENT: "insufficient", scoring.NO_FAULT: "no-fault"}
+
+
+def _hypotheses(a: dict) -> tuple[list[dict], list[dict]]:
+    """Only named causes, in the form that the page knows. The cited items are the observations and the shares behind the points."""
+    items, hyps = [], []
+    for p in a["problems"]:
+        for c in p["causes"]:
+            points = next(x for x in p["candidates"] if x["service"] == c["service"])
+            mine = []
+            for o in (o for o in a["observed"] if o["service"] == c["service"]):
+                mine.append({"id": f"E{len(items) + len(mine) + 1}", "kind": {"logs": "log", "metrics": "metric", "traces": "span"}[o["data"]], "service": c["service"], "ts": o["began"] or "", "text": o["text"]})
+            for x in (x for x in points["supports"] if x["traces"]):
+                mine.append({"id": f"E{len(items) + len(mine) + 1}", "kind": "span", "service": c["service"], "ts": "", "text": f"{x['text']} (for example trace {x['traces'][0]})"})
+            items += mine
+            against = "; ".join(x["text"] for x in points["opposes"]) or "nothing in the stored data"
+            others = [x["service"] for x in p["causes"] if x is not c]
+            text = f"For it: {'; '.join(x['text'] for x in points['supports'])}. Against it: {against}. Confidence is {c['confidence']}: {'; '.join(c['confidenceReasons'])}."
+            hyps.append({"title": c["title"], "service": c["service"], "confidence": c["confidence"], "rationale": text + (f" {', '.join(others)} fits about as well." if others else "") + (f" {c['open']}" if c["open"] else ""),
+                         "evidence": [{"id": i["id"], "service": i["service"], "verified": True, "item": i} for i in mine], "status": "confirmed-by-verifier", "problem": p["problem"], "failure": c["failure"]})
+    return hyps, items
+
+
+def _result(e: EvidenceSet, a: dict, steps: list[dict], started: float) -> dict:
     """The same fields as every other investigation, so that the page and the reports keep working."""
     kinds = {k: sum(c.count for c in e.coverage if c.window == "incident" and c.signal == s) for k, s in retrieval.SIGNALS.items()}
-    reason = NO_CAUSE_YET if e.records else NOTHING
+    reason, outcome = (a["reason"], OUTCOMES[a["answer"]]) if e.records else (NOTHING, "insufficient")
+    hyps, items = _hypotheses(a)
     return {
-        "mode": "telemetry", "note": reason, "hypotheses": [], "outcome": "insufficient", "outcomeReason": reason, "sop": [], "redactions": 0, "tokensApprox": 0, "retries": 0, "preliminary": e.scope.preliminary,
-        "context": {"itemsIn": 0, "itemsSent": 0, "collapsed": 0, "dropped": 0, "outcome": "insufficient", "engine": content.ENGINE, "records": e.records},
+        "mode": "telemetry", "note": "Calculated with fixed rules from the stored telemetry. No model was used.", "hypotheses": hyps, "outcome": outcome, "outcomeReason": reason, "sop": [], "redactions": 0, "tokensApprox": 0, "retries": 0, "preliminary": e.scope.preliminary,
+        "context": {"itemsIn": 0, "itemsSent": 0, "collapsed": 0, "dropped": 0, "outcome": outcome, "engine": content.ENGINE, "records": e.records, "observed": [{"service": o["service"], "signal": o["signal"], "text": o["text"]} for o in a["observed"][:50]]},
         "dataQuality": {"total": sum(kinds.values()), "kinds": kinds, "missing": [k for k, n in kinds.items() if not n], "services": len(e.services)},
-        "scope": content.scope(e), "evidence": content.summary(e), "steps": steps, "latencyMs": round((time.monotonic() - started) * 1000),
+        "telemetry": items, "analysis": a, "scope": content.scope(e), "evidence": content.summary(e), "steps": steps, "latencyMs": round((time.monotonic() - started) * 1000),
     }

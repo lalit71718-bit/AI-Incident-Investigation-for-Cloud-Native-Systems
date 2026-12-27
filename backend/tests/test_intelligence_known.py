@@ -1,0 +1,72 @@
+"""The ten known scenarios (eleven files) through the real intake, the real database and the real investigation. Synthetic data only: a good result
+here says nothing about accuracy on real systems. The sealed variants are not used and not read."""
+import json
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import psycopg
+import pytest
+from psycopg.rows import dict_row
+from telemetry_data import moment, reported, run
+from test_telemetry import connect, fresh, two  # noqa: F401
+from test_tenancy import app, join, person  # noqa: F401
+
+from app import otlp, telemetry_store
+
+LAB = Path(__file__).resolve().parents[2] / "lab" / "benchmark"
+sys.path.insert(0, str(LAB))
+from render import render  # noqa: E402
+
+KNOWN = {s["id"]: s for s in json.loads((LAB / "scenarios.json").read_text(encoding="utf8"))["scenarios"]}
+
+
+def store(url, connection, scenario, start):
+    """What the intake does with each request, without HTTP."""
+    data = render(scenario, int(start.timestamp()) * 1_000_000_000, "staging")
+    with psycopg.connect(url, row_factory=dict_row) as conn:
+        for signal, requests in data.items():
+            for r in requests:
+                c = telemetry_store.lock_connection(conn, connection["key"])
+                rows, refused = otlp.normalize_all(signal, otlp.decode(signal, json.dumps(r).encode(), True), c, datetime.now(timezone.utc))
+                got = telemetry_store.save(conn, c, otlp.SIGNALS[signal][0], rows, refused)
+                conn.commit()
+                assert not got["refused"], got
+
+
+def checks(scenario, a) -> dict:
+    """The checks of section 10 of the design, each on its own."""
+    want, first = scenario["expected"], {}
+    causes = [p["causes"][0] for p in a["problems"] if p["causes"]]
+    named = {(c["service"], c["failure"]) for c in causes}
+    out = {"answer": a["answer"] == want["answer"], "cause": named == {(c["service"], c["failure"]) for c in want["causes"]}}
+    seen = {(o["service"], o["signal"]) for o in a["observed"]}
+    out["observed"] = all((o["service"], o["signal"]) in seen for o in want["observed"])
+    for label in ("direct", "indirect"):
+        got = {c["service"]: sorted(x["service"] for x in c["impact"] if x["label"] == label) for c in causes}
+        out[label] = got == {c["service"]: sorted(c[label]) for c in want["causes"]}
+    status = {s["service"]: s["status"] for s in a["services"]}
+    touched = {x["service"] for c in causes for x in c["impact"] if x["label"] in ("direct", "indirect", "possibly affected")} | {c["service"] for c in causes}
+    out["false alarms"] = all(status[s] != "abnormal" and s not in touched for s in want["unaffected"])
+    return out
+
+
+@pytest.fixture(params=sorted(KNOWN))
+def known(request, two, test_db_url):  # noqa: F811
+    a, _ = two
+    s = KNOWN[request.param]
+    start = moment(60)
+    store(test_db_url, a.conn, s, start)
+    iid = reported(a, start, start + timedelta(seconds=s["incident_s"]))
+    return s, a, iid
+
+
+def test_known_scenario(known, monkeypatch):
+    s, a, iid = known
+    r = run(a, iid)
+    assert r.status_code == 200, r.text
+    result = r.json()
+    got = checks(s, result["analysis"])
+    assert all(got.values()), (got, json.dumps(result["analysis"], indent=1)[:12000])
+    again = run(a, iid).json()  # the same stored data gives the same result
+    assert again["analysis"] == result["analysis"] and again["hypotheses"] == result["hypotheses"]

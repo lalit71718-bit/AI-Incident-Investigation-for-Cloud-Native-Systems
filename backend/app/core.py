@@ -284,6 +284,22 @@ def check_transition(state: str, action: str) -> str | None:
     return None
 
 
+def check_target(action: str, found: tuple[list[dict], list[dict]] | None, index: int | None) -> str | None:
+    """A person can only confirm a cause that the newest investigation named, and only acknowledge a fault that it observed."""
+    hypotheses, observed = found or ([], [])
+    if action == "confirm":
+        if not hypotheses:
+            return "The newest investigation named no root cause, so there is nothing to confirm. You can acknowledge what was observed, or enter the cause yourself." if found else "Run an investigation first: there is no diagnosis to confirm."
+        if index is not None and not 0 <= index < len(hypotheses):
+            return "The newest investigation has no such diagnosis. Please load the page again."
+    if action == "acknowledge":
+        if not observed:
+            return "The newest investigation observed no fault, so there is nothing to acknowledge."
+        if index is None or not 0 <= index < len(observed):
+            return "The newest investigation has no such observation. Please load the page again."
+    return None
+
+
 # ---------- recovery check ----------
 def _stats(items: list[Item], service: str) -> dict:
     mine = [i for i in items if i["service"] == service]

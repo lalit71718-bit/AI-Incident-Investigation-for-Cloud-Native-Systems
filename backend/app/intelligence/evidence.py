@@ -92,6 +92,8 @@ class LogPattern:
     last: datetime
     example: str
     ref: Ref
+    critical: int             # lines of the highest level: a crash or a request that could not be finished
+    began: datetime | None    # first line with a usable time of its own
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,3 +165,88 @@ class EvidenceSet:
     request_coverage: RequestCoverage
     shortened: tuple[Shortened, ...]
     rows: int                        # sent by the database for this run
+    latency: tuple["Latency", ...]
+    facts: "TraceFacts"
+
+
+# ---------- calculated by the database over all stored traces, never over the opened ones ----------
+
+@dataclass(frozen=True, slots=True)
+class Steps:
+    """Requests that a service answered (seen_by own), or calls to something that sent no step of its own for them (seen_by callers)."""
+    owner: str
+    window: str
+    seen_by: str
+    total: int
+    failed: int
+    slow: int
+    unreachable: int
+    p95_ms: float | None
+    ids: tuple[int, ...]  # a few failed or slow ones
+
+
+@dataclass(frozen=True, slots=True)
+class Share:
+    """What one owner has in the requests of one pattern."""
+    owner: str
+    bad_steps: int
+    explained: int
+    extra_ms: float
+    unknown_ms: float  # own time without a normal value to compare with
+
+
+@dataclass(frozen=True, slots=True)
+class TracePattern:
+    """Failed or slow requests that look alike: the same services, the same origins."""
+    requests: int
+    failed: bool
+    slow: bool
+    origins: tuple[str, ...]  # owners of failed steps without a failed step below
+    slow_by: tuple[str, ...]  # owners of at least a quarter of the extra time
+    owners: tuple[str, ...]
+    shares: tuple[Share, ...]
+    examples: tuple[str, ...]  # trace ids
+
+
+@dataclass(frozen=True, slots=True)
+class Chain:
+    """A bad step of the first owner inside bad steps of the last one, in this many requests."""
+    path: tuple[str, ...]
+    requests: int
+    examples: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Call:
+    caller: str
+    target: str
+    window: str
+    observed: bool  # False: the target sent nothing for these calls
+    calls: int
+    failed: int
+    requests: int
+
+
+@dataclass(frozen=True, slots=True)
+class Began:
+    owner: str
+    what: str  # failed or slow
+    at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class TraceFacts:
+    steps: tuple[Steps, ...]
+    patterns: tuple[TracePattern, ...]
+    chains: tuple[Chain, ...]
+    calls: tuple[Call, ...]
+    began: tuple[Began, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Latency:
+    """p95 of a whole window, from the histograms that a service sends."""
+    service: str
+    window: str
+    total: float
+    p95_ms: float | None

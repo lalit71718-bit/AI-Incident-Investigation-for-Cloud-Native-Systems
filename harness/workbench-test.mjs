@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseTelemetryText, validateIntake, LIMITS } from "../lib/intake.ts";
-import { gateState, checkTransition } from "../lib/decisions.ts";
+import { gateState, checkConfirm, checkTransition } from "../lib/decisions.ts";
 import { compareRecovery } from "../lib/recovery.ts";
 import { filterItems, NO_FILTER } from "../lib/evidence.ts";
 import { redact } from "../lib/telemetry.ts";
@@ -31,6 +31,11 @@ assert.notEqual(checkTransition("rejected", "approve"), null);
 assert.notEqual(checkTransition("approved", "block"), null);
 assert.equal(gateState([e("confirm"), e("approve")]), "approved");
 assert.equal(gateState([e("confirm"), e("approve"), e("investigation_run")]), "no-diagnosis");
+assert.notEqual(checkConfirm([]), null); // nothing was investigated
+assert.notEqual(checkConfirm([{ ...e("investigation_run"), detail: "Investigation run (offline rules); 0 hypotheses" }]), null); // no cause was named
+assert.equal(checkConfirm([{ ...e("investigation_run"), detail: "Investigation run (offline rules); 10 hypotheses" }]), null);
+assert.equal(gateState([e("acknowledge")]), "no-diagnosis"); // seeing a fault confirms no cause
+assert.notEqual(checkTransition(gateState([e("acknowledge")]), "approve"), null);
 assert.notEqual(checkTransition("confirmed", "recovery_check"), null);
 assert.equal(checkTransition("approved", "recovery_check"), null);
 

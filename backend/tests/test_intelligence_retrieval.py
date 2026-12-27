@@ -416,7 +416,7 @@ def test_only_retrieval_reads_telemetry_and_nothing_can_call_a_model():
         if f.name != "retrieval.py":
             assert "telemetry_re" + "cords" not in text and not names & {"telemetry_store", "otlp"}, f.name
         assert not names & {"investigate", "adk_agent", "baseline", "httpx", "google", "genai", "model_identity", "requests", "urllib"} and "gemini" not in text.lower().replace("gemini requests", ""), f.name
-    for name in ("evidence.py", "scope.py", "content.py"):
+    for name in ("evidence.py", "scope.py", "content.py", "facts.py", "settings.py", "anomalies.py", "dependencies.py", "scoring.py"):
         assert " db" not in "".join(l for l in (folder / name).read_text().splitlines() if "import" in l), name
 
 
@@ -431,7 +431,7 @@ def test_a_telemetry_run_never_calls_gemini(shop, monkeypatch):
     monkeypatch.setattr(httpx, "post", lambda *x, **k: pytest.fail("a request left the server"))
     a.add(log("orders", a.start))
     r = run(a, reported(a, a.start, a.end)).json()
-    assert r["mode"] == "telemetry" and r["hypotheses"] == [] and "does not search it for a cause yet" in r["outcomeReason"]
+    assert r["mode"] == "telemetry" and "No model was used" in r["note"] and all(h["status"] and "gemini" not in str(h).lower() for h in r["hypotheses"])
     assert a.get("/api/stats").json()["model_runs"] == 0
 
 

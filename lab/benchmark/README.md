@@ -37,6 +37,8 @@ They show whether the rules also work for faults that nobody tuned them for. Ord
 2. Develop the rules with the known scenarios only.
 3. Freeze the rules, then open the sealed file **once**. A file whose checksum does not fit is not used.
 
+**Status when the scoring (Step 3) began, 27 December 2026:** no teammate has sent variants. The 20 variants made by Claude's generator are the only unseen set, and they are **not independent**. Their checksums were committed in `be4b080`, before any scoring code existed. The sealed file is with the project owner and was not opened. Teammates can still add variants until the rules are frozen in Step 7; for these, the checksums come after the first scoring code, and the report must say so.
+
 `"independent": false` means that Claude wrote the generator and knows its possible range, but not the drawn values. Such results are always reported apart from independent ones.
 
 | Drawn at random | Range of the generator |

@@ -1,5 +1,5 @@
 import { appendAudit, readAudit } from "@/lib/audit";
-import { Action, checkTransition, gateState } from "@/lib/decisions";
+import { Action, checkConfirm, checkTransition, gateState } from "@/lib/decisions";
 import { loadIncidents } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -29,8 +29,9 @@ export async function POST(request: Request) {
     if (!service || !cause) return Response.json({ error: "A correction needs a service and a cause." }, { status: 400 });
     correction = { service, cause };
   }
-  const before = gateState(readAudit(b.incidentId));
-  const refusal = checkTransition(before, b.action);
+  const earlier = readAudit(b.incidentId);
+  const before = gateState(earlier);
+  const refusal = checkTransition(before, b.action) ?? (b.action === "confirm" ? checkConfirm(earlier) : null);
   if (refusal) return Response.json({ error: refusal, state: before }, { status: 409 });
   const detail =
     b.action === "approve"
