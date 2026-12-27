@@ -33,12 +33,13 @@ const groups = {
   "company addresses": ["/api/orgs/switch", "/api/orgs/workspace", "/api/orgs/current", "/api/orgs/members/u1", "/api/orgs/invitations", "/api/orgs/invitations/i1"],
   "invitation addresses": ["/api/invitations", "/api/invitations/preview", "/api/invitations/accept", "/api/invitations/decline"],
   "login addresses": ["/api/auth/signup", "/api/auth/login", "/api/auth/logout", "/api/auth/me"],
+  "telemetry addresses": ["/api/telemetry/overview", "/api/telemetry/logs", "/api/telemetry/metrics", "/api/telemetry/traces", "/api/telemetry/traces/0af7651916cd43dd8448eb211c80319c", "/api/telemetry/records/7", "/api/telemetry/connections", "/api/telemetry/connections/c1"],
   "other addresses": ["/api/investigate", "/api/incidents", "/api/decisions", "/api/recovery", "/api/stats", "/api/evaluate", "/api/platform", "/api/audit/export"],
 };
 for (const [name, paths] of Object.entries(groups)) for (const p of paths) test(`${name}: ${p}`, () => goesTo(p));
 
 test("pages and unknown addresses are not sent to the backend", () => {
-  for (const p of ["/", "/welcome", "/company", "/api/organizations", "/api/orgsx", "/orgs"]) assert.deepEqual(destinations(rules, p), []);
+  for (const p of ["/", "/welcome", "/company", "/api/organizations", "/api/orgsx", "/orgs", "/telemetry", "/api/telemetry", "/api/otlp/v1/logs"]) assert.deepEqual(destinations(rules, p), []);
 });
 
 test("this check can see the old failure", () => {
