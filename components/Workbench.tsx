@@ -8,6 +8,7 @@ import { OrgSwitcher } from "./OrgSwitcher";
 import { makeApi } from "@/lib/api";
 import type { Org, OrgRef } from "@/lib/session";
 import { EvalTable } from "./EvalTable";
+import { EvidenceStorage } from "./EvidenceStorage";
 import { EvidencePanel } from "./EvidencePanel";
 import { CHECK_LABEL, SopPanel, type Check, type SopStep } from "./SopPanel";
 import { ServiceMap, type ServiceMapData } from "./ServiceMap";
@@ -28,6 +29,7 @@ type Hyp = {
   figures?: string[]; // numbers in the text that the cited evidence does not contain
 };
 type Result = {
+  investigationId?: string;
   mode: "gemini" | "gemini-adk" | "offline-heuristic" | "no-data" | "telemetry";
   model?: string;
   note?: string;
@@ -211,7 +213,7 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
     setDecisionErr("");
     try {
       // The reply carries the new log and state, so nothing has to be loaded again.
-      const d = await api.send("POST", "/api/decisions", { incidentId: sel, action, hypothesisIndex: hyp ? picked : undefined, title: hyp?.title, ...extra });
+      const d = await api.send("POST", "/api/decisions", { incidentId: sel, action, investigationId: result?.investigationId, hypothesisIndex: hyp ? picked : undefined, title: hyp?.title, ...extra });
       if (!Array.isArray(d.entries) || !d.state) await refreshAudit(sel);
       else { setEntries(d.entries); setGate(d.state); }
       return true;
@@ -379,6 +381,7 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
                     </li>
                   ))}
                 </ol>
+                {result.mode === "telemetry" && <div className="mt-3"><EvidenceStorage api={api} tick={result.investigationId ?? ""} /></div>}
                 <div className="mt-5 grid gap-3 md:grid-cols-3">
                   {result.hypotheses.map((h, i) => (
                     <button

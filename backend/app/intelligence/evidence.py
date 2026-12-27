@@ -183,6 +183,7 @@ class Steps:
     unreachable: int
     p95_ms: float | None
     ids: tuple[int, ...]  # a few failed or slow ones
+    sha256: str           # over the ids of all
 
 
 @dataclass(frozen=True, slots=True)
@@ -206,6 +207,9 @@ class TracePattern:
     owners: tuple[str, ...]
     shares: tuple[Share, ...]
     examples: tuple[str, ...]  # trace ids
+    first: datetime            # when the first and the last of these requests began
+    last: datetime
+    sha256: str                # over all trace ids
 
 
 @dataclass(frozen=True, slots=True)
@@ -214,6 +218,7 @@ class Chain:
     path: tuple[str, ...]
     requests: int
     examples: tuple[str, ...]
+    sha256: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -225,6 +230,8 @@ class Call:
     calls: int
     failed: int
     requests: int
+    examples: tuple[str, ...]
+    sha256: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -232,6 +239,21 @@ class Began:
     owner: str
     what: str  # failed or slow
     at: datetime
+    id: int    # the record that shows it
+
+
+@dataclass(frozen=True, slots=True)
+class Ended:
+    """A possible end of failed or slow requests, and what followed it until the end of the window."""
+    owner: str
+    what: str
+    at: datetime             # the last bad request
+    id: int
+    after: int               # requests after it
+    good: int                # of them, not failed (or not slow)
+    next: datetime | None    # the first good one
+    next_id: int | None
+    seen: datetime | None    # the last good one
 
 
 @dataclass(frozen=True, slots=True)
@@ -241,6 +263,7 @@ class TraceFacts:
     chains: tuple[Chain, ...]
     calls: tuple[Call, ...]
     began: tuple[Began, ...]
+    ended: tuple[Ended, ...]
 
 
 @dataclass(frozen=True, slots=True)

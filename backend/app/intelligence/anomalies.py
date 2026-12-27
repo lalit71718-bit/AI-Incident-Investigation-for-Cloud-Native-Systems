@@ -66,6 +66,14 @@ def clock(t: datetime | None) -> str:
     return f"{t:%H:%M:%S} UTC" if t else "an unknown time"
 
 
+def cpu_high(v: float, usual: float) -> bool:
+    return v >= usual * S["cpu_times"] and v >= usual + S["cpu_cores"]
+
+
+def memory_high(v: float, usual: float | None) -> bool:
+    return v >= S["memory_full"] or usual is not None and v >= S["memory_high"] and v >= usual + S["memory_points"]
+
+
 def find(e: EvidenceSet) -> Signals:
     b = _Finder(e)
     for look in (b.requests, b.response_times, b.logs, b.cpu, b.memory, b.health, b.connections):
@@ -210,7 +218,7 @@ class _Finder:
 
     def cpu(self) -> None:
         for service, now, usual, _ in self.series("cpu"):
-            part = usual is not None and self.streak(now, lambda v: v >= usual * S["cpu_times"] and v >= usual + S["cpu_cores"], S["cpu_readings"], S["cpu_readings"])
+            part = usual is not None and self.streak(now, lambda v: cpu_high(v, usual), S["cpu_readings"], S["cpu_readings"])
             top = max((r.value for r in now), default=0)
             x = Signal(service, "cpu", "metrics", f"CPU rose from {number(usual)} to {number(top)} cores at {clock(part[0].at)}", False, part[0].at - timedelta(seconds=self.every.get(service, 0)) if part[0].own_time else None, self.every.get(service, 0), part[0].ids[-1:] + tuple(r.ids[-1] for r in part[1:EXAMPLES]), len(part), exhausted="CPU") if part else None
             if usual is not None:
@@ -218,7 +226,7 @@ class _Finder:
 
     def memory(self) -> None:
         for service, now, usual, _ in self.series("memory"):
-            part = self.streak(now, lambda v: v >= S["memory_full"] or usual is not None and v >= S["memory_high"] and v >= usual + S["memory_points"], 2, 3) or self.streak(now, lambda v: v >= S["memory_full"], 2, 2)
+            part = self.streak(now, lambda v: memory_high(v, usual), 2, 3) or self.streak(now, lambda v: v >= S["memory_full"], 2, 2)
             x = None
             if part:
                 x = Signal(service, "memory", "metrics", f"Memory reached {percent(max(r.value for r in now))} of the limit" + (f" (before: {percent(usual)})" if usual is not None else " (nothing earlier to compare with)"), False, part[0].at if part[0].own_time else None,

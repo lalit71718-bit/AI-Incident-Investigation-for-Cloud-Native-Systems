@@ -372,8 +372,10 @@ async def post_decision(request: Request, ctx: Ctx = Depends(require("read"))):
                 return err(409, refusal, state=before)
             idx = b.get("hypothesisIndex") if type(b.get("hypothesisIndex")) is int else None
             seen = b.get("observedIndex") if type(b.get("observedIndex")) is int else None
-            found = repo.latest_findings(conn, ctx.org_id, incident_id) if action in ("confirm", "acknowledge") else None
-            refusal = check_target(action, found, seen if action == "acknowledge" else idx)
+            found = repo.latest_findings(conn, ctx.org_id, incident_id) if action in ("confirm", "acknowledge") or b.get("investigationId") else None
+            if b.get("investigationId") and (not found or str(b["investigationId"]) != found[2]):  # somebody investigated again while this page was open
+                return err(409, "There is a newer investigation of this incident. Please load it before you decide.", state=before)
+            refusal = check_target(action, found and found[:2], seen if action == "acknowledge" else idx)
             if refusal:
                 return err(409, refusal, state=before)
             if action == "confirm":
@@ -391,7 +393,7 @@ async def post_decision(request: Request, ctx: Ctx = Depends(require("read"))):
                 "reject": f"Diagnosis rejected: {title}",
             }[action]
             entry = repo.add_audit(conn, ctx.org_id, incident_id, action, detail, idx, correction, ctx.email)
-            repo.add_decision(conn, ctx.org_id, incident_id, action, detail, idx, correction, ctx.email)
+            repo.add_decision(conn, ctx.org_id, incident_id, action, detail, idx, correction, ctx.email, found[2] if found else None)
             conn.commit()
         entries = [*earlier, entry]
         state = gate_state([e["action"] for e in entries])

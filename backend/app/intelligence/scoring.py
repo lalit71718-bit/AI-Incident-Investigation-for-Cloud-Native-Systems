@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 
 from .anomalies import KINDS, Signals, clock, is_database, number, percent
-from .dependencies import DIRECT, INDIRECT, NO_FAULT as NO_FAULT_SEEN, NOT_KNOWN, Graph, enough, impact
+from .dependencies import DIRECT, INDIRECT, NO_FAULT as NO_FAULT_SEEN, NOT_KNOWN, SEPARATE, Graph, enough, impact
 from .evidence import EvidenceSet, TracePattern
 from .settings import SCORING as S
 
@@ -31,6 +31,8 @@ class Candidate:
     origin_failed: float = 0.0
     origin_slow: float = 0.0
     seen: int = 0
+    bad: int = 0        # its failed or slow steps, and how many of them a service below explains
+    explained: int = 0
 
     @property
     def raw(self) -> float:
@@ -188,6 +190,7 @@ class _Scorer:
         if p.traced and p.requests:
             add("C", S["coverage"] * c.seen / p.requests, f"{number(c.seen)} of {number(p.requests)} failed or slow requests pass through it", traces=[t for q in with_o for t in q.examples])
             bad, explained = sum(x.bad_steps for _, x in shares), sum(x.explained for _, x in shares)
+            c.bad, c.explained = bad, explained
             below = sorted({low for (low, high) in self.graph.chains if high == o})
             add("E", -S["explained"] * explained / bad if bad else 0, f"In {percent(explained / bad if bad else 0)} of its failed or slow steps, a service it calls was in trouble too ({', '.join(below[:5])})", traces=[t for (low, high), ways in self.graph.chains.items() if high == o for w in ways for t in w.examples])
         else:
@@ -313,7 +316,7 @@ def analyse(e: EvidenceSet, sig: Signals) -> dict:
 
 
 def _candidate(c: Candidate) -> dict:
-    return {"service": c.service, "points": round(c.score, 1), "parts": {k: round(c.points[k], 1) for k in "OFKTCENL"}, "originFailed": round(c.origin_failed, 4), "originSlow": round(c.origin_slow, 4), "requests": c.seen,
+    return {"service": c.service, "points": round(c.score, 1), "parts": {k: round(c.points[k], 1) for k in "OFKTCENL"}, "originFailed": round(c.origin_failed, 4), "originSlow": round(c.origin_slow, 4), "requests": c.seen, "badSteps": c.bad, "explainedSteps": c.explained,
             "supports": c.supports, "opposes": c.opposes, "couldNotBeJudged": c.unjudged, "note": NOT_A_CHANCE}
 
 
@@ -321,6 +324,8 @@ def _cause(c: Candidate, s: _Scorer, p: Problem, hit: list[dict]) -> dict:
     word, why = s.confidence(c, p.candidates, p)
     if len(hit) > MAX_TOLD:  # very many services: those without a fault are in the list of all services anyway
         hit = [x for x in hit if x["label"] not in (NO_FAULT_SEEN, NOT_KNOWN)]
+        if len(hit) > MAX_TOLD:  # and separate problems are in the impact over all causes
+            hit = [x for x in hit if x["label"] != SEPARATE]
     return {"service": c.service, "failure": (kind := s.failure(c)), "title": f"{'Failures' if c.origin_failed >= c.origin_slow and kind != 'slow' else 'Slow requests'} probably start in {c.service}: it {FAULT_KINDS[kind]}",
             "confidence": word, "confidenceReasons": why, "level": "hypothesis", "impact": hit, "open": "Why it stopped is not known." if kind == "not reachable" else None}
 

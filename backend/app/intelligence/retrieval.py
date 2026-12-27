@@ -21,7 +21,7 @@ from ..telemetry_store import quantile, retention_days
 from . import facts
 from .errors import RunError
 from .evidence import (
-    Began, Call, Chain, Coverage, EvidenceSet, Gap, Latency, LogLine, LogPattern, Reading, Ref, RequestCoverage, Requests, Shortened, Share, Span, Steps, Trace, TraceCount, TraceFacts, TracePattern,
+    Began, Call, Chain, Coverage, Ended, EvidenceSet, Gap, Latency, LogLine, LogPattern, Reading, Ref, RequestCoverage, Requests, Shortened, Share, Span, Steps, Trace, TraceCount, TraceFacts, TracePattern,
 )
 from .scope import Scope, build
 
@@ -410,11 +410,13 @@ def _facts(r: dict) -> TraceFacts:
     patterns = r["patterns"] or []
     if len(patterns) > facts.MAX_PATTERNS:  # nothing may be calculated from a part of the requests
         raise RunError(409, "too_much_data", "The failed and slow requests of this window are too different from each other to be compared. Please choose a shorter time window.")
+    at = lambda t: datetime.fromisoformat(t) if t else None
     return TraceFacts(
-        tuple(Steps(o, w, "callers" if c else "own", n, bad, slow, gone, p95, tuple(ids)) for o, w, c, n, bad, slow, gone, p95, ids in r["steps"] or []),
-        tuple(TracePattern(n, bad, slow, tuple(o), tuple(b), tuple(all_), tuple(Share(*x) for x in shares), tuple(ex)) for n, bad, slow, o, b, all_, shares, ex in patterns),
-        tuple(Chain(tuple(path), n, tuple(ex)) for path, n, ex in r["chains"] or []), tuple(Call(*x) for x in r["calls"] or []),
-        tuple(Began(o, what, datetime.fromisoformat(at)) for o, what, at in r["began"] or []))
+        tuple(Steps(o, w, "callers" if c else "own", n, bad, slow, gone, p95, tuple(ids), sha) for o, w, c, n, bad, slow, gone, p95, ids, sha in r["steps"] or []),
+        tuple(TracePattern(n, bad, slow, tuple(o), tuple(b), tuple(all_), tuple(Share(*x) for x in shares), tuple(ex), at(first), at(last), sha) for n, bad, slow, o, b, all_, shares, ex, first, last, sha in patterns),
+        tuple(Chain(tuple(path), n, tuple(ex), sha) for path, n, ex, sha in r["chains"] or []), tuple(Call(*x[:7], tuple(x[7]), x[8]) for x in r["calls"] or []),
+        tuple(Began(o, what, at(t), i) for o, what, t, i in r["began"] or []),
+        tuple(Ended(o, what, at(t), i, after, good, at(next_), next_id, at(seen)) for o, what, t, i, after, good, next_, next_id, seen in r["ended"] or []))
 
 CHOSEN = f"""WITH s AS MATERIALIZED (SELECT r.trace_id, r.span_id, r.parent_span_id, r.ts, r.duration_ms, {FAILED} AS bad FROM telemetry_records r WHERE {RANGE} AND r.kind='span'),
                         t AS (SELECT s.trace_id, min(s.ts) AS ts, extract(epoch FROM max(s.ts + coalesce(s.duration_ms, 0) * interval '1 millisecond') - min(s.ts))::float8 * 1000 AS ms, count(*) AS n, bool_or(s.bad) AS bad,
@@ -495,6 +497,19 @@ def _logs(rows: list[dict], lines: list[dict]):
     if lines and lines[0]["n"] > len(lines):
         cut.append(Shortened("error log lines", len(lines), lines[0]["n"]))
     return patterns, tuple(LogLine(r["id"], r["service"], r["ts"], r["severity"], hide(r["body"]), r["trace_id"], r["own"]) for r in lines), cut
+
+
+# ---------- the originals behind the statements ----------
+
+def originals(conn, scope: Scope, ids: list[int], traces: list[str]) -> tuple[dict[int, dict], dict[str, dict]]:
+    """The cited records and traces, with a checksum of what was received. Asked when saving, so only for what is really cited. Records never change;
+    one that was deleted in between because of its age is missing in the answer."""
+    args = {"org": scope.org_id, "env": scope.environment, "cls": scope.data_class, "earlier": scope.earlier, "end": scope.end, "ids": ids, "traces": traces}
+    a = conn.execute(f"""SELECT r.id, r.connection_id, r.kind, r.service, r.ts, r.received_at, r.trace_id, r.span_id, r.parent_span_id, r.name, r.value, r.duration_ms, r.severity, r.status, left(r.body, {TEXT + 1}) AS body, {CODE} AS code, r.issues,
+                                encode(sha256(convert_to(r.raw::text, 'UTF8')), 'hex') AS sha FROM telemetry_records r WHERE {RANGE} AND r.id = ANY(%(ids)s::bigint[])""", args)
+    b = conn.execute(f"""SELECT r.trace_id, min(r.ts) AS ts, array_agg(DISTINCT r.service ORDER BY r.service) AS services, count(*) FILTER (WHERE {FAILED}) AS failed, {REF}
+                         FROM telemetry_records r WHERE {RANGE} AND r.kind='span' AND r.trace_id = ANY(%(traces)s::text[]) GROUP BY 1""", args)
+    return {r["id"]: r | {"name": hide(r["name"])[:TEXT], "body": hide(r["body"])} for r in a.fetchall()}, {r["trace_id"]: r for r in b.fetchall()}
 
 
 # ---------- after the run ----------

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
-import { ago, bar, mb, ms, REASONS, short, toParams } from "../lib/telemetryView.ts";
+import { ago, bar, evidenceSize, mb, ms, REASONS, short, toParams } from "../lib/telemetryView.ts";
 
 const f = { range: "60", from: "", to: "", service: "a&b", environment: "", source: "live" };
 
@@ -34,4 +34,8 @@ test("every reason the backend can give has a readable text", () => {
   assert.ok(used.length > 30);
   for (const r of ["storage_full", "too_many_series", "too_many_services", "request_expands_too_much", "server_busy"]) assert.ok(used.includes(r), r);
   assert.deepEqual([...new Set(used)].filter((r) => !REASONS[r]), []);
+});
+
+test("the size of saved evidence uses the same megabytes as its limits", () => {
+  assert.deepEqual([0, 1, 1024, 96607, 20 * 1048576, 1048576 / 2].map(evidenceSize), ["0 KB", "1 KB", "1 KB", "95 KB", "20.0 MB", "0.5 MB"]);
 });

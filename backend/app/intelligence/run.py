@@ -15,7 +15,8 @@ import psycopg
 from psycopg_pool import PoolTimeout
 
 from .. import db, repo
-from . import anomalies, content, leases, retrieval, scope, scoring, snapshots
+from . import anomalies, content, dependencies, leases, retrieval, scope, scoring, snapshots, timeline
+from .citations import Book
 from .errors import RunError
 from .evidence import EvidenceSet
 
@@ -106,12 +107,14 @@ class Run:
             self.control.check()
             for step in _steps(e):
                 push(*step)
-            analysis = scoring.analyse(e, anomalies.find(e))
+            analysis, book = _judge(e, self.incident)
             for step in _findings(analysis):
                 push(*step)
             self.control.check()
+            book.steps(steps)
+            wanted = book.close()
             result = _result(e, analysis, steps, started)
-            saved = self._save(token, e, result)
+            saved = self._save(token, e, result, book, wanted)
             return {**result, **saved}
         except retrieval.Stopped:
             self._failed("the page was closed")
@@ -130,18 +133,21 @@ class Run:
             self._failed(f"unexpected error {e2.extra['errorId']}")
             raise e2 from None
 
-    def _save(self, token: str, e: EvidenceSet, result: dict) -> dict:
+    def _save(self, token: str, e: EvidenceSet, result: dict, book: Book, wanted: tuple) -> dict:
         """Investigation, snapshot, audit entry and the end of the lease: all or nothing."""
         self.control.check()
         with db.connect() as conn:
             conn.execute("SET LOCAL lock_timeout = '10s'")
+            originals = book.originals(*retrieval.originals(conn, e.scope, *wanted))
             leases.hold(conn, self.org, self.id, token)
             iid = repo.save_investigation(conn, self.org, self.id, result)
-            shot = snapshots.save(conn, self.org, self.id, iid, content.ENGINE, e.scope.read_at, content.build(e, self.incident, {k: result[k] for k in ("mode", "outcome", "outcomeReason", "hypotheses", "steps", "analysis")}))
-            repo.add_audit(conn, self.org, self.id, "investigation_run", f"Telemetry investigation run ({content.ENGINE}); {e.records} records read; {result['analysis']['answer']}; evidence SHA-256 {shot['sha256'][:16]}", actor=self.ctx.email)
+            what = content.build(e, self.incident, iid, {k: result[k] for k in ("mode", "outcome", "outcomeReason", "hypotheses", "steps", "analysis")}, book, originals)
+            shot = snapshots.save(conn, self.org, self.id, iid, content.ENGINE, e.scope.read_at, what)
+            repo.add_audit(conn, self.org, self.id, "investigation_run", f"Telemetry investigation run ({content.ENGINE}); {e.records} records read; {result['analysis']['answer']}; evidence SHA-256 {shot['sha256']}", actor=self.ctx.email)
             conn.execute("DELETE FROM run_leases WHERE incident_id=%s AND org_id=%s AND token=%s", (self.id, self.org, token))
         self.saved = True
-        return {"investigationId": iid, "snapshot": shot}
+        # What is shown is exactly what was saved, so that no statement on the page names an item that is not in the snapshot.
+        return {"investigationId": iid, "snapshot": shot | {"leftOut": what["leftOut"]}, "analysis": what["result"]["analysis"], "evidenceItems": what["evidence"]}
 
     # ---------- after ----------
     def _release(self, token: str) -> None:
@@ -187,12 +193,29 @@ def _steps(e: EvidenceSet) -> list[tuple[str, str]]:
     return out
 
 
+def _judge(e: EvidenceSet, incident: dict) -> tuple[dict, Book]:
+    """Everything that is concluded, and the links to what it rests on. Plain calculations."""
+    sig = anomalies.find(e)
+    a = scoring.analyse(e, sig)
+    a["impact"] = dependencies.summary(a["problems"], a["services"])
+    a["timeline"] = timeline.build(e, sig, a, incident.get("createdAt"))
+    timeline.warn(a)
+    book = Book(e, sig, incident, a)
+    book.scoring()
+    book.timeline()
+    return a, book
+
+
 def _findings(a: dict) -> list[tuple[str, str]]:
     seen = [f"{o['service']} {o['signal']}" for o in a["observed"]]
     out = [("Abnormal signals", (", ".join(seen[:10]) + (f" and {len(seen) - 10} more" if len(seen) > 10 else "")) or "none"),
            ("Dependencies", f"{len(a['dependencies'])} connection(s) proven by traces")]
     if a["problems"]:
         out.append(("Problems", f"{len(a['problems'])}, compared over all stored traces: " + ", ".join(f"{p['requests']} failed or slow requests" if p["connectedByTraces"] else "one without traces" for p in a["problems"][:5])))
+    t = a["timeline"]
+    out.append(("Timeline", f"{len(t['events'])} events; recovery: {t['recovery']['status']}" + (f" at {t['recovery']['at'][11:19]} UTC" if t["recovery"]["at"] else "")))
+    if t["notKnown"]:
+        out.append(("Cannot be known", "; ".join(f"{x['service']} sent no {x['signal']} after {x['lastRecord'][11:19]} UTC" for x in t["notKnown"][:5])))
     return [*out, ("Answer", a["answer"])]
 
 
@@ -207,9 +230,9 @@ def _hypotheses(a: dict) -> tuple[list[dict], list[dict]]:
             points = next(x for x in p["candidates"] if x["service"] == c["service"])
             mine = []
             for o in (o for o in a["observed"] if o["service"] == c["service"]):
-                mine.append({"id": f"E{len(items) + len(mine) + 1}", "kind": {"logs": "log", "metrics": "metric", "traces": "span"}[o["data"]], "service": c["service"], "ts": o["began"] or "", "text": o["text"]})
+                mine.append({"id": f"E{len(items) + len(mine) + 1}", "kind": {"logs": "log", "metrics": "metric", "traces": "span"}[o["data"]], "service": c["service"], "ts": o["began"] or "", "text": o["text"], "snapshotItems": o["evidence"]})
             for x in (x for x in points["supports"] if x["traces"]):
-                mine.append({"id": f"E{len(items) + len(mine) + 1}", "kind": "span", "service": c["service"], "ts": "", "text": f"{x['text']} (for example trace {x['traces'][0]})"})
+                mine.append({"id": f"E{len(items) + len(mine) + 1}", "kind": "span", "service": c["service"], "ts": "", "text": f"{x['text']} (for example trace {x['traces'][0]})", "snapshotItems": x["evidence"]})
             items += mine
             against = "; ".join(x["text"] for x in points["opposes"]) or "nothing in the stored data"
             others = [x["service"] for x in p["causes"] if x is not c]

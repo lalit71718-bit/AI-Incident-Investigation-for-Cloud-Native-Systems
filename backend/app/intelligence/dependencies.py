@@ -7,6 +7,7 @@ from .anomalies import Signals
 from .evidence import Chain, EvidenceSet
 from .settings import SCORING as S
 
+CAUSE = "suspected cause"
 OBSERVED, CALLER_ONLY = "observed", "seen by caller only"
 DIRECT, INDIRECT, POSSIBLY, SEPARATE, NO_FAULT, NOT_KNOWN = "direct", "indirect", "possibly affected", "separate problem", "no observed fault", "not known"
 
@@ -50,6 +51,35 @@ class Graph:
                     seen.add(x)
                     todo.append(x)
         return False
+
+
+def summary(problems: list[dict], services: list[dict]) -> list[dict]:
+    """One line per service over all named causes: the strongest connection counts. Without a named cause nothing is called affected."""
+    order = {DIRECT: 0, INDIRECT: 1, POSSIBLY: 2, SEPARATE: 3}
+    causes = [(p["problem"], c) for p in problems for c in p["causes"]]
+    named = {c["service"] for _, c in causes}
+    out = []
+    for s in services:
+        x = {"service": s["service"], "label": NOT_KNOWN, "cause": None, "requests": 0, "path": [], "traces": []}
+        hits = sorted(((order[i["label"]], -i["requests"], n, c["service"], i) for n, c in causes for i in c["impact"] if i["service"] == s["service"] and i["label"] in order), key=lambda h: h[:4])
+        if s["service"] in named:
+            x |= {"label": CAUSE, "text": "The failed or slow requests probably start here."}
+        elif hits:
+            _, _, n, cause, i = hits[0]
+            x |= {k: i[k] for k in ("label", "requests", "path", "traces")} | {"cause": None if i["label"] == SEPARATE else cause}
+            x["text"] = {DIRECT: f"It calls {cause}; {i['requests']} requests prove the effect.", INDIRECT: f"It is reached over {' > '.join(i['path'][1:-1])}; {i['requests']} requests prove the effect.",
+                         POSSIBLY: f"It is abnormal and there is a way to {cause}, but {'no request proves' if not i['requests'] else 'fewer than ' + str(S['impact_traces']) + ' requests prove'} an effect.",
+                         SEPARATE: "It is abnormal, but no trace connects it to a named cause."}[i["label"]]
+        elif s["status"] == "abnormal" and causes:
+            x |= {"label": SEPARATE, "text": "It is abnormal, but no trace connects it to a named cause."}
+        elif s["status"] == "abnormal":
+            x["text"] = "It is abnormal. No cause was named, so its part in the incident is open."
+        elif s["status"] == NO_FAULT:
+            x |= {"label": NO_FAULT, "text": f"{s['requests']} requests and nothing abnormal. This is not a proof that it is healthy."}
+        else:
+            x["text"] = "Too little data to say anything."
+        out.append(x)
+    return out
 
 
 def enough(sig: Signals, service: str) -> bool:
