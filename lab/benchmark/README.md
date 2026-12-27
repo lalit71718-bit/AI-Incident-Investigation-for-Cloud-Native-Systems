@@ -109,3 +109,20 @@ python lab/benchmark/seal.py --pack my-variants/*.json --author independent --ou
 | `noise` | Shares of client errors, slow requests and harmless warnings |
 | `gaps` | `logs`, `metrics` or `traces` of a service that never arrived |
 | `enough_data` | `false` only if there are too few requests to name a cause |
+
+## Results of the 30 official live runs (27 December 2026)
+
+Synthetic faults in the live test shop, frozen engine, recorded before the unseen variants were opened. Raw results: `results/live-2026-12-27.jsonl`. No run was repeated or left out.
+
+| Check | Passed | Not passed |
+|---|---|---|
+| Root cause | 20 of 23 | S05-1, S05-2, S05-3 |
+| Direct impact | 20 of 23 | S05-1, S05-2, S05-3 |
+| Indirect impact | 20 of 23 | S05-1, S05-2, S05-3 |
+| Evidence | 30 of 30 | none |
+| False positives | 30 of 30 | none |
+| Observed signals | 24 of 24 | none |
+| Recovery | 3 of 3 | none |
+| Repeatability | 30 of 30 | none |
+
+S05: AEGIS named the right database, but as "errors" with low confidence and not as "not reachable". The impact checks need the right cause, so they do not pass either.
