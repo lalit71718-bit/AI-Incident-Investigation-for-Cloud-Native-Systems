@@ -15,7 +15,8 @@
     "backend:eval": "cd backend && .venv\\Scripts\\python.exe -W ignore -m app.evaluate",
     "backend:scaling": "cd backend && .venv\\Scripts\\python.exe -W ignore -m app.scaling",
     "docs:scenarios": "node harness/gen-scenarios.mjs",
-    "workbench:test": "node harness/workbench-test.mjs && node harness/identity-test.mjs",
+    "workbench:test": "node harness/workbench-test.mjs && node harness/identity-test.mjs && node harness/routing-test.mjs",
+    "routing:forward-test": "node harness/forward-test.mjs",
     "secret:scan": "node harness/secret-scan.mjs",
     "fault:run": "node harness/run-fault.mjs",
     "fault:reset": "node harness/reset.mjs"
@@ -33,6 +34,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
+    "@vercel/routing-utils": "6.6.6",
     "postcss": "^8.5.34",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2"
