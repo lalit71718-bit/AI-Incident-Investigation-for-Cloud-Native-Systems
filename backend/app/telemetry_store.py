@@ -28,7 +28,8 @@ def retention_days() -> int:
 
 
 def max_records() -> int:
-    return _env("AEGIS_TELEMETRY_MAX_RECORDS", 200_000)
+    """Per company. A record takes about 2 KB, so this is about 200 MB."""
+    return _env("AEGIS_TELEMETRY_MAX_RECORDS", 100_000)
 
 
 def max_series() -> int:
