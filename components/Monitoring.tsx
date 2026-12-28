@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { makeApi } from "@/lib/api";
+import { CodeSources, DetectionPanel, type Source, type Watched } from "./Detection";
 import { SlackGroup, type SlackState } from "./SlackGroup";
 
 type Check = { id: string; name: string; url: string; state: "up" | "down" | "waiting"; since: string | null; incidentId: string | null; last: { at: string; ok: boolean; ms: number; said: string } | null };
-type Data = { checks: Check[]; canManage: boolean; maxChecks: number; alerts: SlackState & { email: boolean; emailReady: boolean; youGetThem: boolean; muted: boolean } };
+type Data = { detection: Watched[]; code: Source[]; checks: Check[]; canManage: boolean; maxChecks: number; alerts: SlackState & { email: boolean; emailReady: boolean; youGetThem: boolean; muted: boolean } };
 
 const field = "rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fffdf6] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#e048c4] disabled:opacity-60";
 const small = "!px-4 !py-2 text-xs disabled:opacity-60";
@@ -14,7 +15,7 @@ const muted = "text-[rgba(5,5,5,0.68)]";
 const time = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "medium" });
 const LABEL = { up: "● Working", down: "✕ Not answering", waiting: "… First check soon" };
 
-export function Monitoring({ orgId }: { orgId: string }) {
+export function Monitoring({ orgId, server }: { orgId: string; server: string }) {
   const api = useMemo(() => makeApi(orgId), [orgId]);
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
@@ -93,6 +94,9 @@ export function Monitoring({ orgId }: { orgId: string }) {
             )}
             <p className={`mt-3 text-xs ${muted}`}>Checks stop while the free AEGIS server sleeps. The time of the last check shows whether they are running.</p>
           </section>
+
+          <DetectionPanel watched={data.detection} canManage={data.canManage} send={api.send} act={act} busy={busy} />
+          <CodeSources sources={data.code} server={server} canManage={data.canManage} send={api.send} act={act} busy={busy} />
 
           <section aria-labelledby="alerts" className="panel p-6">
             <h2 id="alerts" className="font-display text-xl">Who is told</h2>

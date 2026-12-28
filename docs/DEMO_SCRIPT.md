@@ -136,7 +136,7 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 | 6 | 1 | Click a small label like R1, then the checksum | "Every sentence has proof. This is the original record. The checksum shows that nobody changed it." |
 | 7 | 1 | Owner: Confirm Diagnosis. Developer: Request approval, and show that there is no Approve button. Owner: write a reason, Approve | "AEGIS waits. The developer can ask, but not approve. Another person must confirm the cause and approve the repair." |
 | 8 | 1 | Dry run, Execute…, type `payment-service`. Then the finished recovery check of the run from before | "The dry run changes nothing. Then one service restarts, only in our test shop. A restart is not proof, so AEGIS checks new telemetry." |
-| 9 | 1 | Report, then the limits | "What is missing: real company data, automatic detection, and Stage 4. We would like your advice on what to do first." |
+| 9 | 1 | Report, then the limits | "What is missing: real company data and Stage 4. Automatic detection was tested with synthetic data only. We would like your advice on what to do first." |
 
 **The recovery check needs 5 minutes of new orders after the restart, and the whole repair about 13 minutes.** That is why one full repair runs before the mentor arrives. If there is time at the end, press **Check recovery** in the new one too.
 
@@ -148,7 +148,7 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 | The test shop does not start | Show steps 5 to 9 with the finished run from before |
 | The computer fails | Use the screenshots |
 
-**Do not claim:** automatic detection, use in production, accuracy on real systems, or that the restart is proven to be the reason for the recovery.
+**Do not claim:** that automatic detection finds everything or was tested on real systems, use in production, accuracy on real systems, or that the restart is proven to be the reason for the recovery.
 
 ## Feature 1: service map
 

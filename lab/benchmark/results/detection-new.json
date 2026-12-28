@@ -1,0 +1,311 @@
+[
+ {
+  "id": "H1",
+  "faults": [],
+  "wanted": [],
+  "opened_after_s": null,
+  "incidents": [],
+  "causes": [],
+  "messages": [],
+  "looks": 66,
+  "slowest_look_s": 0.59
+ },
+ {
+  "id": "H2",
+  "faults": [],
+  "wanted": [],
+  "opened_after_s": null,
+  "incidents": [],
+  "causes": [],
+  "messages": [],
+  "looks": 66,
+  "slowest_look_s": 0.81
+ },
+ {
+  "id": "H3",
+  "faults": [],
+  "wanted": [],
+  "opened_after_s": null,
+  "incidents": [],
+  "causes": [],
+  "messages": [],
+  "looks": 66,
+  "slowest_look_s": 0.37
+ },
+ {
+  "id": "H4",
+  "faults": [],
+  "wanted": [],
+  "opened_after_s": null,
+  "incidents": [],
+  "causes": [],
+  "messages": [],
+  "looks": 66,
+  "slowest_look_s": 0.22
+ },
+ {
+  "id": "H5",
+  "faults": [],
+  "wanted": [],
+  "opened_after_s": null,
+  "incidents": [],
+  "causes": [],
+  "messages": [],
+  "looks": 66,
+  "slowest_look_s": 0.44
+ },
+ {
+  "id": "H6",
+  "faults": [],
+  "wanted": [],
+  "opened_after_s": null,
+  "incidents": [],
+  "causes": [],
+  "messages": [],
+  "looks": 66,
+  "slowest_look_s": 0.29
+ },
+ {
+  "id": "N01-cart-errors-half",
+  "faults": [
+   "otter-cart errors"
+  ],
+  "wanted": [
+   "otter-cart"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: otter-cart: requests fail (1 more affected)"
+  ],
+  "causes": [
+   "otter-cart"
+  ],
+  "messages": [
+   "High: otter-cart: requests fail (1 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.64
+ },
+ {
+  "id": "N02-cart-errors-15-percent",
+  "faults": [
+   "otter-cart errors"
+  ],
+  "wanted": [
+   "otter-cart"
+  ],
+  "opened_after_s": 187,
+  "incidents": [
+   "high: otter-cart: requests fail (1 more affected)"
+  ],
+  "causes": [
+   "otter-cart"
+  ],
+  "messages": [
+   "High: otter-cart: requests fail (1 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.59
+ },
+ {
+  "id": "N03-pictures-slow",
+  "faults": [
+   "lynx-pictures slow"
+  ],
+  "wanted": [
+   "lynx-pictures"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: lynx-pictures: answers are slow (1 more affected)"
+  ],
+  "causes": [
+   "lynx-pictures"
+  ],
+  "messages": [
+   "High: lynx-pictures: answers are slow (1 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.64
+ },
+ {
+  "id": "N04-search-slow-a-third",
+  "faults": [
+   "heron-search slow"
+  ],
+  "wanted": [
+   "heron-search"
+  ],
+  "opened_after_s": 187,
+  "incidents": [
+   "high: heron-search: answers are slow (1 more affected)"
+  ],
+  "causes": [
+   "heron-search"
+  ],
+  "messages": [
+   "High: heron-search: answers are slow (1 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.71
+ },
+ {
+  "id": "N05-search-down",
+  "faults": [
+   "heron-search down"
+  ],
+  "wanted": [
+   "heron-search"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "critical: heron-search: is not reachable (1 more affected)"
+  ],
+  "causes": [
+   "heron-search"
+  ],
+  "messages": [
+   "Critical: heron-search: is not reachable (1 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.58
+ },
+ {
+  "id": "N06-database-full",
+  "faults": [
+   "db:mysql errors"
+  ],
+  "wanted": [
+   "db:mysql"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: the database mysql: database trouble (2 more affected)"
+  ],
+  "causes": [
+   "db:mysql"
+  ],
+  "messages": [
+   "High: the database mysql: database trouble (2 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.59
+ },
+ {
+  "id": "N07-web-front-errors",
+  "faults": [
+   "tiger-web errors"
+  ],
+  "wanted": [
+   "tiger-web"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: tiger-web: requests fail"
+  ],
+  "causes": [
+   "tiger-web"
+  ],
+  "messages": [
+   "High: tiger-web: requests fail"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.6
+ },
+ {
+  "id": "N08-pictures-memory",
+  "faults": [
+   "lynx-pictures memory"
+  ],
+  "wanted": [
+   "lynx-pictures"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: lynx-pictures: memory is nearly full"
+  ],
+  "causes": [],
+  "messages": [
+   "High: lynx-pictures: memory is nearly full"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.72
+ },
+ {
+  "id": "N09-search-cpu-only",
+  "faults": [
+   "heron-search cpu"
+  ],
+  "wanted": [
+   "heron-search"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "medium: heron-search: uses much more CPU than usual"
+  ],
+  "causes": [],
+  "messages": [],
+  "looks": 18,
+  "slowest_look_s": 0.66
+ },
+ {
+  "id": "N10-cart-errors-3-percent",
+  "faults": [
+   "otter-cart errors"
+  ],
+  "wanted": [
+   "otter-cart"
+  ],
+  "opened_after_s": null,
+  "incidents": [],
+  "causes": [],
+  "messages": [],
+  "looks": 18,
+  "slowest_look_s": 0.39
+ },
+ {
+  "id": "N11-little-traffic",
+  "faults": [
+   "otter-cart errors"
+  ],
+  "wanted": [
+   "otter-cart"
+  ],
+  "opened_after_s": 247,
+  "incidents": [
+   "high: otter-cart: requests fail (1 more affected)"
+  ],
+  "causes": [
+   "otter-cart"
+  ],
+  "messages": [
+   "High: otter-cart: requests fail (1 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.26
+ },
+ {
+  "id": "N12-two-faults",
+  "faults": [
+   "lynx-pictures slow",
+   "otter-cart errors"
+  ],
+  "wanted": [
+   "lynx-pictures",
+   "otter-cart"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: otter-cart: requests fail (2 more affected)"
+  ],
+  "causes": [
+   "lynx-pictures",
+   "otter-cart"
+  ],
+  "messages": [
+   "High: otter-cart: requests fail (2 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.61
+ }
+]
