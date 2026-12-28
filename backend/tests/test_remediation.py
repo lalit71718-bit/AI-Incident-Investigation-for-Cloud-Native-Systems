@@ -518,6 +518,8 @@ def test_not_recovered(shop):
     assert any(e["window"] == "after" for e in v["content"]["evidence"])
     r = a.get(f"{base(a)}/{q['id']}/report").json()
     assert r["finalStatus"]["status"] == "not recovered" and r["execution"]["state"] == "succeeded"
+    m = a.get(f"{base(a)}/{q['id']}/report?format=md").text
+    assert "(before, " in m and "(after, " in m
 
 
 def test_partially_recovered(shop):
