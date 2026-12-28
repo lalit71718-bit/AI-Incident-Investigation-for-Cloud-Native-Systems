@@ -84,10 +84,11 @@ export function Setup({ orgId, endpoint }: { orgId: string; endpoint: string }) 
             <TelemetrySetup orgId={orgId} state={state} endpoint={endpoint} act={act} busy={busy} />
           </Step>
           <Step n={3} title="Your Slack" done={data.alerts.slack}>
+            <span id="slack-group" className="block scroll-mt-24" />
             <SlackGroup orgId={orgId} slack={data.alerts} canManage={data.canManage} back="/start" act={act} busy={busy} />
           </Step>
           <Step n={4} title="Your team" done={done!.people}>
-            <p className="mt-1 text-sm">They get an email with the invitation{data.alerts.slackGroup ? " and the link to the Slack channel" : ""}. After that, every member gets an email when something serious breaks{data.alerts.slack ? " and can read them in Slack" : ""}.</p>
+            <p className="mt-1 text-sm">They get an email with the invitation{data.alerts.slackInvite ? " and the link to join your Slack" : data.alerts.slackGroup ? " and the link to the Slack channel" : ""}. After that, every member gets an email when something serious breaks{data.alerts.slack ? " and can read them in Slack" : ""}.</p>
             {data.canManage ? <Link href="/company#inv" className="btn-secondary mt-3 !px-4 !py-2 text-[13px]">Invite people</Link> : <p className="mt-2 text-sm">Owners and admins can invite people.</p>}
           </Step>
           <Link href="/dashboard" className="btn-ink !px-5 !py-2.5 text-sm">Go to the dashboard</Link>

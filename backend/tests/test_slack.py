@@ -177,3 +177,49 @@ def test_secret_removed_while_connected_stops_nothing_else(app, net, sl, monkeyp
     net.mails.clear()
     assert alert(boss).status_code == 200 and len(net.mails) == 1
     assert boss.post("/api/monitoring/alerts/test").json()["results"][0]["ok"] is False
+
+
+JOIN = "https://join.slack.com/t/blue-slack/shared_invite/zt-1abc-XYZ~def_9"
+
+
+def test_the_owner_saves_a_join_link_and_the_team_gets_it(app, net, sl, test_db_url):  # noqa: F811
+    boss, rival = person(app, "ana", "Blue Bakery"), person(app, "ben", "Rival")
+    connect(boss)
+    assert boss.patch("/api/monitoring/alerts", json={"slackInvite": f" {JOIN}?x=1 "}).status_code == 200
+    net.mails.clear()
+    dev = join(app, boss, "dev", "developer")
+    mail = net.mails[0]["htmlContent"]
+    assert f'href="{JOIN}"' in mail and "app_redirect?channel=C1&amp;team=T1" in mail
+    assert dev.get("/api/monitoring").json()["alerts"]["slackInvite"]["link"] == JOIN
+    assert rival.get("/api/monitoring").json()["alerts"]["slackInvite"] is None
+    assert dev.patch("/api/monitoring/alerts", json={"slackInvite": None}).status_code == 403
+    with psycopg.connect(test_db_url) as c:
+        said = [r[0] for r in c.execute("select detail from audit_log where action='alerts_changed'")]
+    assert "Slack join link saved" in said and "shared_invite" not in "".join(said)
+    boss.patch("/api/monitoring/alerts", json={"slackInvite": None})
+    a = boss.get("/api/monitoring").json()["alerts"]
+    assert a["slackInvite"] is None and a["slack"] is True  # the alerts go on
+
+
+@pytest.mark.parametrize("bad", ["https://evil.example/t/a/shared_invite/zt-1abc-xyz", "http://join.slack.com/t/a/shared_invite/zt-1abc-xyz", JOIN.replace("join.slack.com", "join.slack.com.evil.example"),
+                                 JOIN.replace("https://", "https://a@"), JOIN + '"><b>', "javascript:alert(1)", HOOK, 5, ""])
+def test_only_a_real_slack_join_link_is_saved(app, net, sl, bad):  # noqa: F811
+    boss = person(app, "ana", "Blue Bakery")
+    assert boss.patch("/api/monitoring/alerts", json={"slackInvite": bad}).status_code == 400
+    assert boss.get("/api/monitoring").json()["alerts"]["slackInvite"] is None
+
+
+def test_a_join_link_never_leads_to_an_old_slack(app, net, sl):  # noqa: F811
+    boss = person(app, "ana", "Blue Bakery")
+    link = lambda: boss.get("/api/monitoring").json()["alerts"]["slackInvite"]  # noqa: E731
+    connect(boss)
+    boss.patch("/api/monitoring/alerts", json={"slackInvite": JOIN})
+    connect(boss)
+    assert link()["link"] == JOIN  # the same Slack again
+    sl.team = {"id": "T2", "name": "New Slack"}
+    sl.names.clear()
+    connect(boss)
+    assert link() is None
+    boss.patch("/api/monitoring/alerts", json={"slackInvite": JOIN})
+    boss.patch("/api/monitoring/alerts", json={"slackUrl": None})
+    assert link() is None
