@@ -1,6 +1,64 @@
 # Demo script
 
-First the [mentor demo in 10 minutes](#mentor-demo-in-10-minutes), then every feature by itself: how to check it, what to say, and what not to claim. A feature is added here only after it works in the platform.
+First [set up the demo computer](#set-up-the-demo-computer), then the [mentor demo in 10 minutes](#mentor-demo-in-10-minutes), then every feature by itself: how to check it, what to say, and what not to claim. A feature is added here only after it works in the platform.
+
+## Set up the demo computer
+
+For macOS and Linux. You need Git, Docker Desktop (running), Node 20 or newer and Python 3.12. Do this the day before, with an internet connection: the first start downloads a lot.
+
+**1. Get the code and install it (once)**
+
+```bash
+git clone -b feature/b-demo-docs https://github.com/lalit71718-bit/AI-Incident-Investigation-for-Cloud-Native-Systems.git aegis
+cd aegis
+npm install
+python3.12 -m venv backend/.venv
+backend/.venv/bin/python -m pip install -r backend/requirements.txt
+BACKEND_URL=http://localhost:8000 npm run build
+```
+
+**2. Start AEGIS.** Three terminal windows, all in the folder `aegis`:
+
+| Window | Command |
+|---|---|
+| Database | `docker compose up -d --wait db` |
+| API | `AEGIS_REQUIRE_AUTH=1 backend/.venv/bin/python -m uvicorn app.main:app --app-dir backend --port 8000` (on Linux add `--host 0.0.0.0`, or the test shop cannot reach it) |
+| Website | `BACKEND_URL=http://localhost:8000 npm start` |
+
+Open http://localhost:3000, create an account and a company with an invented name.
+
+**3. Start the test shop.** On the page **Telemetry**, tab **Connections**, make a new connection: environment `lab`, kind of data "Synthetic demonstration". Copy the key; it is shown only once.
+
+```bash
+export AEGIS_CONNECTION_KEY=<the key>
+docker compose -f lab/compose.yaml -f lab/compose.faults.yaml up -d --build --wait
+```
+
+**4. Check that everything arrives.** All lines must say PASS:
+
+```bash
+AEGIS_EMAIL=<email> AEGIS_PASSWORD=<password> python3 lab/check.py
+```
+
+**5. Send normal orders** in a window of its own, 25 minutes before the fault. The window says when it is ready:
+
+```bash
+python3 harness/demo/orders.py
+```
+
+**6. Start the fault.** Half of the payments fail for two minutes:
+
+```bash
+python3 lab/fault.py errors payment-service --share 0.5 --seconds 120
+```
+
+Then report the incident in the Workbench: "Began" is the time of the fault, "Ended" stays empty. For the recovery, wait until payments were normal for 5 minutes, report it once more with an end time 6 minutes after the fault, and run the investigation again.
+
+**7. Stop everything.** `AEGIS_CONNECTION_KEY=x docker compose -f lab/compose.yaml down -v` (without a key, any value, Docker refuses the command), then `docker compose stop db`, and Ctrl+C in the other windows.
+
+**Tried on 28 December 2026** (Stage 2.2, Linux): AEGIS named `payment-service` 75 seconds after the fault began, and the answer was on the page in under one second. After 6 normal minutes it showed the recovery. It counted 110 failed requests, exactly the 110 orders that failed. With only 7 minutes of orders before the fault the confidence was "medium", so do not shorten the 25 minutes. The Collector was replaced by a stand-in and Jaeger was left out, because their images could not be downloaded there. **Not tried on a Mac yet.** The repair of Stage 3 needs the steps in [lab/README.md](../lab/README.md) of that version.
+
+![The live incident after the recovery](screenshots/15-live-test-shop.png)
 
 ## Mentor demo in 10 minutes
 
@@ -9,9 +67,9 @@ First the [mentor demo in 10 minutes](#mentor-demo-in-10-minutes), then every fe
 | When | Prepare |
 |---|---|
 | The day before | Build the website with an internet connection. Do the whole demo once. Take a screenshot of every step, as a plan B |
-| 40 minutes before | Start the database, the API, the website and the test shop ([lab/README.md](../lab/README.md)). The rules need about 25 minutes of normal orders to compare with |
+| 40 minutes before | Start everything and the normal orders ([steps 2 to 5](#set-up-the-demo-computer)). The rules compare with about 25 minutes of normal orders |
 | 5 minutes before | Sign in. Open the Dashboard, the Telemetry page and the Workbench in three tabs. Close everything else |
-| Just before step 1 | Start the fault, so that enough failed orders have arrived by step 4. Check this timing in the rehearsal |
+| Just before step 1 | Start the fault ([step 6](#set-up-the-demo-computer)). After about one minute there are enough failed orders. For step 4 to work, the fault must have begun, but it may already be over |
 
 | Step | Minutes | Show | Say |
 |---|---|---|---|
