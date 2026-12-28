@@ -10,15 +10,21 @@ How it works: [STAGE_3_REMEDIATION.md](../STAGE_3_REMEDIATION.md). Run the demo:
 
 ## Live demonstration
 
-Three runs with the real test shop: real containers, real OpenTelemetry data, a real restart by Docker. Each began with 25 minutes of normal orders, then `payment-service` failed 60% of its requests. AEGIS was told only the time and the environment.
+Four runs with the real test shop: real containers, real OpenTelemetry data, a real restart by Docker. Each began with 25 minutes of normal orders, then `payment-service` failed 60% of its requests. AEGIS was told only the time and the environment.
 
 | Run | After the restart | Failed requests of `payment-service`, 5 minutes before → after | Result of AEGIS |
 |---|---|---|---|
 | 1, through the API | the fault was gone | 240 of 400 → 0 of 400 | **Recovered** ([report](../results/stage3/recovered.md)) |
 | 2, through the API | the fault came back, as with a broken release | 240 of 400 → 240 of 400 | **Not recovered**, although the restart itself succeeded ([report](../results/stage3/not-recovered.md)) |
-| 3, in the browser | the fault was gone | @RUN3@ | @V3@ |
+| 3, in the browser, in two parts | the fault was gone | 239 of 399 → 0 of 400 | **Recovered** |
+| 4, in the browser, whole and without interruption | the fault was gone | 240 of 400 → 0 of 400 | **Recovered** |
 
 The numbers of runs 1 and 2 were counted again from the raw records in the database; the difference is at most one request at the edge of a period.
+
+Two runs did not go through at the first attempt, and both showed something to correct:
+
+- Run 1: the demo script let the developer confirm the diagnosis. AEGIS refused, correctly. The script was corrected and went on with the same fault.
+- Run 3: the page of the second person did not show the execution, because it did not refresh. The restart itself had worked. The page was corrected, and the script went on with the same incident. Run 4 then repeated everything.
 
 In each API run a developer tried to approve and was refused, and the owner tried to execute without an approval and was refused.
 
@@ -46,7 +52,7 @@ In each API run a developer tried to approve and was refused, and the owner trie
 | Test | Result |
 |---|---|
 | All backend tests, each file with its own database | 1080 passed, 0 failed, 0 skipped. 81 of them are new |
-| Browser checks, desktop and phone | 105 of 105. 24 are new |
+| Browser checks, desktop and phone | 106 of 106. 25 are new. The part for full evidence storage (Stage 2.2) was not run |
 | Logic of the pages (Node) | all passed. 6 are new |
 | Stage 2.2 end to end | 44 of 44 |
 | Tests of the benchmark tools | 84 passed |
@@ -63,6 +69,8 @@ Security and company tests: another company sees "not found" for every address, 
 | Baseline test run | Test files shared one database and disturbed each other: 33 failures and 27 errors on the unchanged Stage 2.2 code, in one process | Every test file has its own database. No application error |
 | Live shop | A service that writes only errors is silent when it is well. This counted as missing telemetry | Silence counts only against the number of lines to be expected from normal times |
 | Reading the first live report | A simulation and a real execution had unclear labels, and "before" had two meanings | Clear labels and "in normal times" |
+| Live run in the browser | The page of a second person stayed on an old state | It refreshes by itself while a decision is open |
+| Phone screenshot | The figures before and after the action were outside the screen | They stand below each other |
 | Own review | Two executions at nearly the same time in one environment could both pass the rule "watched to its end" | Checked again under a lock, with a test |
 | Own review | Refused attempts for lack of rights were not in the audit log | They are now, except those of auditors |
 
@@ -75,7 +83,7 @@ Security and company tests: another company sees "not found" for every address, 
 - The result shows that the trouble ended after the action, not that it ended because of it.
 - One person may request and approve. The report says so; a rule for two people is a decision for the owner.
 - An auditor's refused attempts are not in the audit log, as before in AEGIS.
-- An older browser check ("the second person is refused…", Stage 2.2) failed once in 6 runs. It reads the list while it is loading again. Not changed.
+- An older browser check ("the second person is refused…", Stage 2.2) failed once in 7 runs. It reads the list while it is loading again. Not changed.
 - The live runs used raised telemetry limits (400,000 records), because the shop ran for about two hours.
 
 ## Before a release
