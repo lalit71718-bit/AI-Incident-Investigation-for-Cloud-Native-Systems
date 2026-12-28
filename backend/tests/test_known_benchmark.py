@@ -7,7 +7,7 @@ import pytest
 from test_isolation import CANARY, MARKED, free_of_answers
 from test_model_identity import DOUBTFUL, GOOD, KEY, Fake, body, conn, env  # noqa: F401  shared fakes and fixtures
 
-from app import known_benchmark as kb, model_identity as mi, repo as db_repo
+from app import config, known_benchmark as kb, model_identity as mi, repo as db_repo
 from app.baseline import baseline_raw
 from app.gemini import GeminiReply
 from app.investigate import investigate
@@ -368,9 +368,11 @@ def test_the_meter_itself_refuses_an_unverified_answer(bench):
 
 def test_no_other_model_and_no_missing_key(bench, monkeypatch):
     f = Script()
-    for model in (None, "gemini-2.5-flash"):
-        monkeypatch.delenv("GEMINI_MODEL") if model is None else monkeypatch.setenv("GEMINI_MODEL", model)
+    for model in ("gemini-2.5-flash", "gemini-3.5-flash"):
+        monkeypatch.setenv("GEMINI_MODEL", model)
         stopped(bench, f, "not the approved model")
+    monkeypatch.delenv("GEMINI_MODEL")
+    assert config.gemini_model() == M  # without a setting, the approved model is asked
     monkeypatch.setenv("GEMINI_MODEL", M)
     monkeypatch.delenv("GEMINI_API_KEY")
     stopped(bench, f, "API key")

@@ -113,6 +113,45 @@ python lab/benchmark/seal.py --pack my-variants/*.json --author independent --ou
 | `gaps` | `logs`, `metrics` or `traces` of a service that never arrived |
 | `enough_data` | `false` only if there are too few requests to name a cause |
 
+## Second opinion of Gemini, and the baselines
+
+`opinion.py` sends the same synthetic faults to all four methods and compares their answers with the known truth. Gemini gets only what the [second opinion](../../docs/GEMINI_SECOND_OPINION.md) sends.
+
+| Method | What it does |
+|---|---|
+| Fixed rules of AEGIS | The normal investigation |
+| Gemini, second opinion | One question about each investigation, without the answer of the rules |
+| Most error lines | Blames the service with the most error lines in its log |
+| Worst numbers | Blames the service with the most failed requests or the largest slowdown |
+
+AEGIS must run on your own computer, never staging or production, with more room for telemetry:
+
+```bash
+AEGIS_REQUIRE_AUTH=1 AEGIS_TELEMETRY_MAX_RECORDS=1000000 AEGIS_TELEMETRY_MAX_MB=2000 AEGIS_TELEMETRY_TOTAL_MB=4000 AEGIS_SNAPSHOT_MAX_MB=8 AEGIS_SNAPSHOT_TOTAL_MB=100 DATABASE_URL=$TEST_DB python -m uvicorn app.main:app --app-dir backend --port 8010
+```
+
+```bash
+python lab/benchmark/opinion.py --api http://localhost:8010 --out gemini-1.jsonl --fresh 20 --price-in 0.30 --price-out 2.50
+```
+
+This asks Gemini 31 times: the 11 known scenarios and 20 new random ones. The key is read by AEGIS from `.env`, not by this program. After three questions in a row without an answer it stops and says INCOMPLETE. The prices are Google's for `gemini-3.5-flash-lite` as noted in `backend/app/known_benchmark.py`; check them first. On a free key nothing is charged. `--without-gemini` needs no key, and `--seed` repeats the random faults of an earlier run.
+
+### Results without Gemini (28 December 2026)
+
+The 11 known scenarios and 100 new random ones, seed `10414523267593`, all counted, none left out. Raw results: `results/baselines-2026-12-28.jsonl`.
+
+| Method | Right service, of 84 faults | Also the right kind of failure | Named a wrong service | Cause named although there is none, of 27 |
+|---|---|---|---|---|
+| Fixed rules of AEGIS | **84** | **84** | 0 | 0 |
+| Most error lines | 6 | names none | 35 | 3 |
+| Worst numbers | 22 | names none | 54 | 0 |
+
+**How to read this.** The generator was written by Claude, who also wrote the rules, so the set is **not independent**, and generated data is cleaner than a real system. In the live test shop the same rules were right in 20 of 23 runs. The table shows that guessing from error lines or from the worst numbers mostly blames a victim. It does not show how good AEGIS is on real systems. Two separate problems at once count as right only when both are named; the baselines can name only one.
+
+### Results with Gemini
+
+**Not measured yet.** Nobody has run it with a real key.
+
 ## Results of the 30 official live runs (27 December 2026)
 
 Synthetic faults in the live test shop, frozen engine, recorded before the unseen variants were opened. Raw results: `results/live-2026-12-27.jsonl`. No run was repeated or left out.
