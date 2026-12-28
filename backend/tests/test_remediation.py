@@ -367,6 +367,27 @@ def test_one_change_at_a_time(shop):
     assert not c["ok"] and "still being watched" in c["detail"]
 
 
+def test_the_last_change_is_looked_at_again_under_the_lock(shop, monkeypatch):
+    """Two people, two incidents, the same moment: both saw good conditions, and one was faster."""
+    a, _ = shop
+    first, q1 = a.iid, ready(a)
+    a.iid = reported(a, a.start, environment="lab")
+    q2, second = ready(a), a.iid
+    real = workflow._conditions
+
+    def slow(ctx, incident, r):
+        out = real(ctx, incident, r)
+        if incident["id"] == second:
+            a.iid = first
+            assert execute(a, a, q1).status_code == 200
+            a.iid = second
+        return out
+
+    monkeypatch.setattr(workflow, "_conditions", slow)
+    r = execute(a, a, q2)
+    assert r.status_code == 409 and "still being watched" in r.json()["error"] and a.containers.restarts == ["payment-service"]
+
+
 @pytest.mark.parametrize("answer,state,checked", [((500, {"error": "Docker did not restart the service.", "attempted": True}), "failed", True), ((409, {"error": "payment-service does not run in the test shop.", "attempted": False}), "failed", False),
                                                   ((200, {"operation": "restart", "service": "order-service", "state": "running", "startedBefore": "a", "startedAfter": "b"}), "failed", True), ((200, {"service": "payment-service", "state": "running", "startedBefore": "a", "startedAfter": "a"}), "failed", True), ((200, ["?"]), "unknown", True)])
 def test_a_failed_execution_is_failed(shop, answer, state, checked):
