@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status, 28 December 2026 | **Implemented and tested on one development machine. Waiting for the owner's review.** Not pushed, not deployed |
+| Status, 28 December 2026 | **Accepted by the owner at commit `d25d134`, with the limits listed in this record.** Implemented and tested on one development machine. Not pushed, not deployed |
 | Branch | `stage-3-remediation`, on top of `f4e5cca` (Stage 2.2) |
 | Data | Only synthetic, from the isolated test shop. Nothing here shows how it works on real systems |
 
@@ -99,14 +99,14 @@ Security and company tests: another company sees "not found" for every address, 
 
 ## Before a release
 
-1. The owner accepts this stage.
+1. ~~The owner accepts this stage.~~ *Done on 28 December 2026 at `d25d134`.*
 2. `main` and `staging` on GitHub do not contain Stage 2.2 yet. Stage 3 builds on it.
 3. Backup of the database, then migration 012 (it only adds tables).
 4. Leave the four `AEGIS_DEMO_CONTROL_…` settings empty on Render. Then everything works except the execution.
 
 ## Corrections after the audit of 28 December 2026
 
-An audit of `12cf2a9` found two defects in the result of the recovery check. The owner approved their correction. Everything above describes `12cf2a9`; this section describes `3a3ce2a`. **The stage is still not accepted.**
+An audit of `12cf2a9` found two defects in the result of the recovery check. The owner approved their correction. Everything above describes `12cf2a9`; this section describes `3a3ce2a`. At that time the stage was not accepted yet.
 
 | | Defect | Correction |
 |---|---|---|
@@ -133,7 +133,7 @@ Limits of the correction:
 
 ## Completion: F3, F4 and the four live results, 28 December 2026
 
-This section describes `d744823`. The owner approved the work on F3 and F4 and the live runs. **The stage is still not accepted.**
+This section describes `d744823`. The owner approved the work on F3 and F4 and the live runs. At that time the stage was not accepted yet.
 
 | | Cause | Correction |
 |---|---|---|
@@ -176,7 +176,7 @@ The figures of all five were counted again from the raw records; the difference 
 
 ## Last corrections after the acceptance audit
 
-This section describes `fbe70b2`. The audit of `48d01b9` found two small defects. The owner approved their correction. **The stage is still not accepted.**
+This section describes `fbe70b2`. The audit of `48d01b9` found two small defects. The owner approved their correction. At that time the stage was not accepted yet.
 
 | | Defect | Correction |
 |---|---|---|
