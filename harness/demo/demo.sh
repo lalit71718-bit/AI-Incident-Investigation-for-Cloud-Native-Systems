@@ -6,7 +6,8 @@
 #   bash harness/demo/demo.sh start     database, API and website; then open http://localhost:3000
 #   bash harness/demo/demo.sh shop      test shop; the first time it asks for the connection key of the Telemetry page
 #   bash harness/demo/demo.sh orders    normal orders until Ctrl+C; 25 minutes before the fault
-#   bash harness/demo/demo.sh fault     half of the payments fail for two minutes
+#   bash harness/demo/demo.sh fault     half of the payments fail for two minutes; "fault 16:05" waits until that time
+#   bash harness/demo/demo.sh restart   API and website only; the shop, the orders and all data stay
 #   bash harness/demo/demo.sh stop      stops everything; accounts and incidents stay for the next start
 set -u
 cd "$(dirname "$0")/../.." || exit 1
@@ -42,6 +43,15 @@ check() {
   [ "$bad" = 0 ] || die "Fix the lines above, then run this again. On a Mac: brew install python@3.12 node, brew install --cask docker-desktop, then open Docker Desktop."
 }
 
+stay_awake() { if command -v caffeinate >/dev/null 2>&1; then caffeinate -i -w $$ & fi; } # a sleeping Mac sends no orders
+
+stop_aegis() {
+  for part in web api; do
+    if running "$part"; then kill "$(cat "$LOGS/$part.pid")" && echo "stopped  $part"; fi
+    rm -f "$LOGS/$part.pid"
+  done
+}
+
 running() { [ -f "$LOGS/$1.pid" ] && kill -0 "$(cat "$LOGS/$1.pid")" 2>/dev/null; }
 
 case "${1:-help}" in
@@ -72,7 +82,9 @@ start)
   if ! running api; then
     busy 8000 && die "Port 8000 is used by another program. Close it first."
     host=127.0.0.1; [ "$(uname)" = Linux ] && host=0.0.0.0 # on Linux, containers cannot reach 127.0.0.1 of the computer
-    AEGIS_REQUIRE_AUTH=1 nohup "$PY" -m uvicorn app.main:app --app-dir backend --host "$host" --port 8000 >"$LOGS/api.log" 2>&1 &
+    # The orders of the shop fill about 3 MB a minute. With the normal limit of 100 MB per company, the storage is full after half an hour.
+    AEGIS_TELEMETRY_MAX_MB="${AEGIS_TELEMETRY_MAX_MB:-1000}" AEGIS_TELEMETRY_TOTAL_MB="${AEGIS_TELEMETRY_TOTAL_MB:-2000}" AEGIS_TELEMETRY_MAX_RECORDS="${AEGIS_TELEMETRY_MAX_RECORDS:-1000000}" \
+      AEGIS_REQUIRE_AUTH=1 nohup "$PY" -m uvicorn app.main:app --app-dir backend --host "$host" --port 8000 >"$LOGS/api.log" 2>&1 &
     echo $! >"$LOGS/api.pid"
   fi
   wait_for http://127.0.0.1:8000/api/health API "$LOGS/api.log"
@@ -103,19 +115,27 @@ shop)
   say "The shop runs and took a test order. Open Telemetry in AEGIS: after some seconds it says Receiving."
   echo "Next, in a window of its own: bash harness/demo/demo.sh orders"
   ;;
-orders) python3.12 harness/demo/orders.py ;;
+orders) stay_awake; python3.12 harness/demo/orders.py ;;
 fault)
+  if [ -n "${2:-}" ]; then
+    case "$2" in [0-2][0-9]:[0-5][0-9]) ;; *) die "Write the time like this: fault 16:05" ;; esac
+    stay_awake
+    echo "The fault starts at $2. Leave this window open."
+    until [ "$(date +%H%M)" -ge "$(printf %s "$2" | tr -d :)" ]; do sleep 1; done
+  fi
   echo "Note the time: $(date '+%Y-%m-%d %H:%M:%S'). Use it as 'Began' in the Workbench."
   python3.12 lab/fault.py errors payment-service --share 0.5 --seconds 120 || die "The fault could not start. Is the shop running?"
   ;;
+restart)
+  stop_aegis
+  n=0; while busy 8000 || busy 3000; do n=$((n + 1)); [ "$n" -gt 20 ] && die "Port 8000 or 3000 is still in use."; sleep 1; done
+  exec bash harness/demo/demo.sh start
+  ;;
 stop)
-  for part in web api; do
-    if running "$part"; then kill "$(cat "$LOGS/$part.pid")" && echo "stopped  $part"; fi
-    rm -f "$LOGS/$part.pid"
-  done
+  stop_aegis
   AEGIS_CONNECTION_KEY=not-needed-here $SHOP down -v
   docker compose stop db
   say "Stopped. Accounts and incidents are kept."
   ;;
-*) sed -n '2,10p' "$0" | cut -c3- ;;
+*) sed -n '2,11p' "$0" | cut -c3- ;;
 esac
