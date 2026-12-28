@@ -4,11 +4,15 @@
 #   bash harness/demo/demo.sh check     are all tools here, and are the ports free?
 #   bash harness/demo/demo.sh setup     once, with internet: install and build
 #   bash harness/demo/demo.sh key       optional: enter the Gemini key for second opinions; it stays on this computer
-#   bash harness/demo/demo.sh start     database, API, website and the agent that may restart a shop service; the first time also a test company
+#   bash harness/demo/demo.sh start     database, API, website and the agent of the test shop; the first time also a test company
 #   bash harness/demo/demo.sh logins    the two test logins, owner and developer
-#   bash harness/demo/demo.sh shop      test shop
-#   bash harness/demo/demo.sh orders    normal orders until Ctrl+C; 25 minutes before the fault
-#   bash harness/demo/demo.sh fault     60% of the payments fail until the service is restarted; "fault 16:05" waits until that time
+#   bash harness/demo/demo.sh shop      the online shop, with its own Git repository and pipeline
+#   bash harness/demo/demo.sh orders    normal orders and the alert rule until Ctrl+C; 25 minutes before the story
+#   bash harness/demo/demo.sh release   THE STORY: a developer pushes a new version, and every UPI payment fails; "release 16:05" waits until that time
+#   bash harness/demo/demo.sh compare   the newest incident: the truth, AEGIS, Gemini and two simple baselines side by side
+#   bash harness/demo/demo.sh history   the commits of the payment service in Git
+#   bash harness/demo/demo.sh undo      takes the new version back by hand, without AEGIS
+#   bash harness/demo/demo.sh fault     another fault, for a restart: 60% of the payments fail until the service is restarted; "fault 16:05" waits
 #   bash harness/demo/demo.sh fault-end ends the fault without a restart
 #   bash harness/demo/demo.sh restart   API, website and agent only; the shop, the orders and all data stay
 #   bash harness/demo/demo.sh phone     the address for a phone on the same Wi-Fi
@@ -17,7 +21,7 @@ set -u
 cd "$(dirname "$0")/../.." || exit 1
 LOGS="${TMPDIR:-/tmp}/aegis-demo"
 PY=backend/.venv/bin/python
-SHOP="docker compose -f lab/compose.yaml -f lab/compose.faults.yaml -f lab/compose.remediation.yaml"
+SHOP="docker compose -f lab/compose.yaml -f lab/compose.faults.yaml -f lab/compose.remediation.yaml -f lab/compose.release.yaml"
 KEEP=lab/.env.remediation # made by lab/remediation_demo.py: the key, the settings of the agent and the two logins. Git ignores it
 mkdir -p "$LOGS"
 
@@ -49,6 +53,13 @@ check() {
 }
 
 has_key() { [ -n "${GEMINI_API_KEY:-}" ] || grep -Eq '^GEMINI_API_KEY=.+' .env 2>/dev/null; }
+
+at() { # a time like 16:05, and what happens then
+  case "$1" in [0-2][0-9]:[0-5][0-9]) ;; *) die "Write the time like this: 16:05" ;; esac
+  stay_awake
+  echo "$2 at $1. Leave this window open."
+  until [ "$(date +%H%M)" -ge "$(printf %s "$1" | tr -d :)" ]; do sleep 1; done
+}
 
 stay_awake() { if command -v caffeinate >/dev/null 2>&1; then caffeinate -i -w $$ & fi; } # a sleeping Mac sends no orders
 
@@ -149,20 +160,31 @@ shop)
   answers http://127.0.0.1:8000/api/health || die "AEGIS is not running. First: bash harness/demo/demo.sh start"
   load
   say "Starting the test shop (the first time takes some minutes)"
-  $SHOP up -d --build --wait || die "The test shop did not start."
-  code=$(curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 10 -X POST http://127.0.0.1:8088/orders -H 'content-type: application/json' -d '{"item":"book","card":"ok"}')
+  docker compose -f lab/compose.yaml build -q api-gateway || die "The program of the shop could not be built. The first time it needs an internet connection."
+  "$PY" lab/pipeline.py start || die "The pipeline could not build the payment service."
+  PAYMENT_IMAGE=$(cat lab/.shop/image) $SHOP up -d --wait || die "The test shop did not start."
+  code=$(curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 10 -X POST http://127.0.0.1:8088/orders -H 'content-type: application/json' -d '{"item":"book","card":"card:hdfc"}')
   [ "$code" = 200 ] || die "The shop answered $code to a test order instead of 200."
   say "The shop runs and took a test order. Open Telemetry in AEGIS: after some seconds it says Receiving."
   echo "Next, in a window of its own: bash harness/demo/demo.sh orders"
   ;;
-orders) stay_awake; python3.12 harness/demo/orders.py ;;
+orders)
+  load; stay_awake
+  python3.12 lab/alert.py &
+  rule=$!; trap 'kill $rule 2>/dev/null' EXIT
+  python3.12 harness/demo/orders.py
+  ;;
+release)
+  load
+  [ -n "${2:-}" ] && at "$2" "The developer pushes the new version"
+  "$PY" lab/pipeline.py release || exit 1
+  say "The pipeline is green, but every UPI payment fails now. In about 40 seconds the alert rule opens an incident in AEGIS (see the window with the orders)."
+  ;;
+undo) load; "$PY" lab/pipeline.py undo ;;
+history) "$PY" lab/pipeline.py log ;;
+compare) load; "$PY" lab/compare.py ;;
 fault)
-  if [ -n "${2:-}" ]; then
-    case "$2" in [0-2][0-9]:[0-5][0-9]) ;; *) die "Write the time like this: fault 16:05" ;; esac
-    stay_awake
-    echo "The fault starts at $2. Leave this window open."
-    until [ "$(date +%H%M)" -ge "$(printf %s "$2" | tr -d :)" ]; do sleep 1; done
-  fi
+  [ -n "${2:-}" ] && at "$2" "The fault starts"
   began=$(date '+%Y-%m-%d %H:%M:%S')
   "$PY" lab/remediation_demo.py fault || die "The fault could not start. Is the shop running?"
   echo "It began at $began. Use this time as 'Began' in the Workbench."
@@ -185,9 +207,9 @@ restart)
   ;;
 stop)
   stop_aegis
-  AEGIS_CONNECTION_KEY=not-needed-here $SHOP down -v
+  AEGIS_CONNECTION_KEY=not-needed-here PAYMENT_IMAGE=not-needed-here $SHOP down -v
   docker compose stop db
   say "Stopped. Accounts and incidents are kept."
   ;;
-*) sed -n '2,15p' "$0" | cut -c3- ;;
+*) sed -n '2,20p' "$0" | cut -c3- ;;
 esac

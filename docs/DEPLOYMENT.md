@@ -59,7 +59,7 @@ Staging has this migration; production does not have it yet. All migrations: [ch
 - **Back up first.** The first start after this update labels every stored record with a company. Make a Neon branch of the database before deploying.
 - Everything stored before goes into one private **Original workspace**. Its owner is the oldest account, leaving out the shared demo account if there is another. Everyone else creates a company, or is invited, at the next sign-in.
 - The older API version cannot store alerts or investigations in an upgraded database. To go back, restore the backup as well.
-- The alert webhook still has one server-wide token, so its incidents go to the Original workspace. Tokens per company do not exist yet.
+- An alert with the key of a telemetry connection opens an incident in the company of that key. The older server-wide token still opens it in the Original workspace.
 - With login switched off (local development) everyone works in the Original workspace. Never switch login off on a public server.
 - The daily Gemini limit is still shared by all companies.
 
@@ -71,7 +71,7 @@ Staging has this migration; production does not have it yet. All migrations: [ch
 
 ## Alert webhook (optional)
 
-Leave `AEGIS_WEBHOOK_TOKEN` unset and the endpoint answers 404. To enable it, add the variable under the Render service's **Environment** tab and give the same value to the alerting tool.
+A company needs no setting: its alerting tool sends the key of a telemetry connection as bearer token ([how](RELEASE_STORY.md#how-each-part-works)). For the older way into the Original workspace, leave `AEGIS_WEBHOOK_TOKEN` unset and that way is closed. To enable it, add the variable under the Render service's **Environment** tab and give the same value to the alerting tool.
 
 ## Invitation emails (optional)
 

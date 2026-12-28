@@ -20,6 +20,7 @@ import { Remediation } from "./Remediation";
 import { RootCauses, WhatIsKnown } from "./RootCauses";
 import { Cite, EvidenceProvider, SavedEvidence } from "./SavedEvidence";
 import { SecondOpinion } from "./SecondOpinion";
+import { WhatChanged } from "./WhatChanged";
 import { behind, mapOf, utc, type RunInfo, type SavedRun } from "@/lib/workbenchView";
 import type { EvalResults } from "@/lib/results";
 import type { AuditEntry, GateState } from "@/lib/decisions";
@@ -418,6 +419,7 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
                 {shot && saved && <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Investigation of {utc(saved.run.at)}. Every small label such as R1 opens the saved evidence behind the sentence.</p>}
                 {result.note && <p className="mt-3 rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm">{result.note}</p>}
                 {analysis && <WhatIsKnown a={analysis} gate={old ? "no-diagnosis" : gate} since={old ? null : sinceRun} />}
+                {shot && <WhatChanged releases={shot.releases ?? []} start={shot.scope.windows.incident.start} />}
                 {!shot && (result.outcome === "no-fault" || result.outcome === "insufficient") && (
                   <div role="status" className="mt-3 rounded-2xl border border-[#050505] p-4">
                     <p className="font-display text-lg">{result.outcome === "no-fault" ? "No fault found in this data" : "Not enough evidence"}</p>

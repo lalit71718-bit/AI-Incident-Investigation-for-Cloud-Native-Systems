@@ -36,7 +36,7 @@ All start with `/api`. The website passes them on, except the telemetry intake, 
 | `POST /decisions` | Confirm, correct, reject, acknowledge; approve or block a dry-run text | decide |
 | `POST /recovery` | Recovery check for **pasted** text | decide |
 | `GET /audit/export` | Audit log of an incident as `csv` or `json` | read |
-| `POST /webhooks/alertmanager` | Alerts of Prometheus Alertmanager. Off without `AEGIS_WEBHOOK_TOKEN` | that token |
+| `POST /webhooks/alertmanager` | Alerts of Prometheus Alertmanager. With a connection key: an incident of that company with its stored telemetry. With `AEGIS_WEBHOOK_TOKEN`: the Original workspace, without stored telemetry | connection key or that token |
 
 Fields, answers and limits: [TELEMETRY_INVESTIGATIONS.md](TELEMETRY_INVESTIGATIONS.md#use).
 

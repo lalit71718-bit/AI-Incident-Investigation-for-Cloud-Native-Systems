@@ -30,6 +30,8 @@ python harness/browser/seed.py $TEST_DB http://127.0.0.1:8000 http://127.0.0.1:3
 python harness/browser/fill.py $TEST_DB http://127.0.0.1:8000 http://127.0.0.1:3000 seed.json notice && WANT=notice node harness/browser/check.mjs http://127.0.0.1:3000 seed.json shots storage
 ```
 
+The story of the demo with the real shop, a release and its way back (needs a running demo and 25 minutes of orders): `node harness/browser/story.mjs http://localhost:3000 shots`.
+
 For the second opinion, start `python harness/browser/api_stand_in.py 8000` instead of the backend, with the same settings and a new database, run `seed.py`, and then the part `opinion`.
 
 The last command again with `strong-warning` and `WANT=strong`, then with `full` and `WANT=full`. `seed.json` holds sessions of the test users: do not commit it.

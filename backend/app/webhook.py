@@ -1,12 +1,14 @@
 """Alert webhook (Prometheus Alertmanager, payload version 4): groups firing alerts into one incident.
 
-Pure functions only. The endpoint in main.py is off unless AEGIS_WEBHOOK_TOKEN is set."""
+Pure functions only. The endpoint in main.py takes two kinds of keys: a telemetry connection key, for an incident of that company with its stored telemetry, and
+the older server-wide AEGIS_WEBHOOK_TOKEN, for the original workspace without stored telemetry. Without the second one, only connection keys work."""
 from __future__ import annotations
 
 import hashlib
 import hmac
 import os
 import re
+from datetime import datetime, timedelta, timezone
 
 from .core import LIMITS, TOO_LARGE, endless, parse_telemetry_text, redact, redact_items
 
@@ -19,6 +21,17 @@ def authorised(header: str) -> bool:
     expected = token()
     scheme, _, given = header.partition(" ")
     return bool(expected) and scheme.lower() == "bearer" and hmac.compare_digest(given.strip().encode(), expected.encode())
+
+
+def scope(first: str, connection: dict, now: datetime) -> dict:
+    """The stored telemetry that belongs to an alert: from its start until now, in the environment of the connection. An alert without a usable start began now."""
+    try:
+        start = datetime.fromisoformat(first)
+        start = start.astimezone(timezone.utc) if start.tzinfo else now
+    except (ValueError, OverflowError):
+        start = now
+    start = max(min(start, now - timedelta(seconds=1)), now - timedelta(hours=5))  # an investigation reads at most 6 hours
+    return {"startedAt": start, "endedAt": None, "environment": connection["environment"], "source": connection["data_class"]}
 
 
 def _one_line(v) -> str:
@@ -88,4 +101,4 @@ def build_incident(payload, org_id: str = "") -> dict:
         "telemetry": redact_items(items),
         "note": "Received from an Alertmanager webhook; no ground truth.",
     }
-    return {"ok": True, "incident": incident, "received": len(firing), "skipped": skipped, "severity": severity(firing)}
+    return {"ok": True, "incident": incident, "received": len(firing), "skipped": skipped, "severity": severity(firing), "first": first}

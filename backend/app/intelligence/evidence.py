@@ -167,6 +167,24 @@ class EvidenceSet:
     rows: int                        # sent by the database for this run
     latency: tuple["Latency", ...]
     facts: "TraceFacts"
+    releases: tuple["Release", ...] = ()  # shown and used for the choice of an action. The scoring never reads them
+
+
+@dataclass(frozen=True, slots=True)
+class Release:
+    """The pipeline of the company said: a new version of this service is live. AEGIS did not measure this."""
+    record: int
+    service: str
+    window: str
+    at: datetime
+    version: str
+    previous: str
+    commit: str | None
+    previous_commit: str | None
+    title: str
+    files: str
+    diff: str
+    takes_back: bool  # it only undoes an earlier release
 
 
 # ---------- calculated by the database over all stored traces, never over the opened ones ----------

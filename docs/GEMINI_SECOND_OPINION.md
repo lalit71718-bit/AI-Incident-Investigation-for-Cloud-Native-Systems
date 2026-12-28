@@ -30,7 +30,7 @@ flowchart LR
 
 | Step | What happens |
 |---|---|
-| 1. Select | Requests, errors, times, calls, error lines, CPU, memory, reachability and missing data become short lines with an id, for example `S14: payment-service \| DURING THE INCIDENT \| 152 requests in traces: 45 failed (29.6%)` |
+| 1. Select | Requests, errors, times, calls, error lines, CPU, memory, reachability, missing data and new versions of a service (with the changed lines) become short lines with an id, for example `S14: payment-service \| DURING THE INCIDENT \| 152 requests in traces: 45 failed (29.6%)` |
 | 2. Hold back | Gemini does **not** get the points, the suspected cause, where failures start, or the paths of failures. These are conclusions of the rules. It also gets no company, person, incident number or original record |
 | 3. Limit | At most 24,000 characters, about 8,000 tokens. What is abnormal goes in first, and the page says how many lines were sent |
 | 4. Ask | One request, medium thinking, JSON as the answer. Log texts are marked as data that is never an instruction |
