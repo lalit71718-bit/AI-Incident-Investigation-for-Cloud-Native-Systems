@@ -67,7 +67,7 @@ export function describe(i: Item): string {
     case "D": return `${i.caller} calls ${i.target}: ${n(i.calls)} calls, ${n(i.failed)} failed`;
     case "B": return `${i.signal}: ${n(i.records)} records, ${i.status}`;
     case "G": return `${i.metric}: ${n(i.missingReadings)} readings missing`;
-    case "N": return `${n(i.stored)} traces, ${n(i.failed)} failed, ${n(i.incomplete)} incomplete`;
+    case "N": return "requestsStored" in i ? `requests of all services together: ${n(i.requestsStored)} in the stored traces, ${n(i.requestsCounted)} counted` : `${n(i.stored)} traces, ${n(i.failed)} failed, ${n(i.incomplete)} incomplete`;
     case "C": return `${i.service}: ${n(i.points)} points, ${pct(i.originFailed)} of the failed requests start here`;
     case "I": return `Incident ${i.incidentId}, ${n(i.records)} records read`;
     default: return "";
@@ -84,8 +84,14 @@ export function originals(i: Item): { records: number[]; traces: string[] } {
 
 // ---------- times ----------
 
-export const utc = (iso: string | null) => (iso ? `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC` : "not known");
-export const utcTime = (iso: string) => iso.slice(11, 19);
+/** The same moment written in UTC. The server sends its database's time zone, for example "+05:30"; a time without a zone counts as UTC. */
+function inUtc(iso: string): string {
+  const d = new Date(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}Z`);
+  return Number.isNaN(d.getTime()) ? iso : d.toISOString();
+}
+export const utcDay = (iso: string) => inUtc(iso).slice(0, 10);
+export const utcTime = (iso: string) => inUtc(iso).slice(11, 19);
+export const utc = (iso: string | null) => (iso ? `${utcDay(iso)} ${utcTime(iso)} UTC` : "not known");
 
 /** Distance from the reported start, for example "+2 min 05 s". */
 export function offset(at: string, start: string): string {

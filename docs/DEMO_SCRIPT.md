@@ -1,6 +1,154 @@
-# Demo script, feature by feature
+# Demo script
 
-One section per feature: how to check it, what to say, and what not to claim. A feature is added here only after it works in the platform.
+First [set up the demo computer](#set-up-the-demo-computer), then the [mentor demo in 10 minutes](#mentor-demo-in-10-minutes), then every feature by itself: how to check it, what to say, and what not to claim. A feature is added here only after it works in the platform.
+
+## Set up the demo computer
+
+For macOS and Linux. Do this the day before, with an internet connection: the first start downloads a lot.
+
+**1. Install the tools.** On a Mac with Homebrew: `brew install python@3.12 node git`, then `brew install --cask docker-desktop` (needs macOS 14 or newer). Open Docker Desktop and wait until it runs.
+
+**2. Get the code and set it up (once, and again after every `git pull`)**
+
+```bash
+git clone https://github.com/lalit71718-bit/AI-Incident-Investigation-for-Cloud-Native-Systems.git aegis
+cd aegis
+bash harness/demo/demo.sh setup
+```
+
+If the file is missing, this branch is not merged yet: `git checkout feature/b-demo-docs`.
+
+**3. Start AEGIS and the test shop**
+
+```bash
+bash harness/demo/demo.sh start
+bash harness/demo/demo.sh shop
+```
+
+The first start makes a test company with two people, an **owner** and a **developer**, and the connection key. They are in `lab/.env.remediation`, which Git ignores. Show the two logins:
+
+```bash
+bash harness/demo/demo.sh logins
+```
+
+Open http://localhost:3000 in **two browsers**, or in a normal and a private window, and sign in as one person in each.
+
+**4. Send normal orders** in a second terminal window, and leave it running. After 25 minutes it says that it is ready:
+
+```bash
+bash harness/demo/demo.sh orders
+```
+
+**5. Start the fault.** 60% of the payments fail until the service is restarted, at most 30 minutes:
+
+```bash
+bash harness/demo/demo.sh fault          # now
+bash harness/demo/demo.sh fault 16:05    # or: wait and start at that time
+```
+
+It shows when the fault began. Report the incident **6 minutes later**: "Began" is that time, "Ended" stays empty, environment `lab`.
+
+**6. The repair in the browser**
+
+| Who | Do |
+|---|---|
+| Developer | Report the incident and **Run Investigation** |
+| Owner | **Confirm Diagnosis** |
+| Developer | Section Remediation: **Request approval**. This person has no button to approve |
+| Owner | Write a reason, **Approve**, then **Dry run** |
+| Owner | **Execute…**, type `payment-service`, **Execute now** |
+| Either | After 5 minutes: **Check recovery**, then **Report (Markdown)** |
+
+Between two runs, wait **25 minutes** with normal orders. `bash harness/demo/demo.sh fault-end` ends a fault without a restart. The other three results (partially recovered, not recovered, insufficient evidence): [lab/README.md](../lab/README.md#remediation-demo).
+
+**Storage.** The orders fill about 3 MB a minute, measured on a Mac. The normal limit of 100 MB per company would be reached after about 33 minutes, so `start` gives the local AEGIS 1000 MB. Telemetry is kept for 7 days. For a new company, delete `lab/.env.remediation` and run `restart`, then `shop`.
+
+**On a real phone.** With AEGIS running, this shows the address for a phone on the same Wi-Fi. Use your own Wi-Fi or a hotspot, because everybody in it can open the page:
+
+```bash
+bash harness/demo/demo.sh phone
+```
+
+Sign in on the phone and look at Dashboard, Workbench, Telemetry and Company. Nothing may stick out at the side, and every button must react.
+
+**7. Stop everything.** Accounts and incidents are kept:
+
+```bash
+bash harness/demo/demo.sh stop
+```
+
+The same steps without the script: [local installation](../README.md#local-installation) and [remediation demo](../lab/README.md#remediation-demo).
+
+**The whole repair, tried on 28 December 2026 with Stage 3 and this script.** On Linux, from start to report, with two people in two browsers (`harness/browser/live.mjs`), after 25 minutes of orders. The Collector was a stand-in and Jaeger an empty page, because their images could not be downloaded there. On a Mac this version was not tried yet.
+
+| Time (UTC) | Result |
+|---|---|
+| 13:43:03 | The fault begins: 60% of the payments fail |
+| 13:49:05 | Investigated: `payment-service`; the restart is recommended |
+| 13:49:07 | The developer asks for it, and has no button to approve |
+| 13:49:11 | The owner has approved it. The dry run says that all five conditions are met |
+| 13:49:22 | `payment-service` was restarted. The page says "This is not a recovery" |
+| 13:55:00 | **Recovered:** 331 of 552 requests failed before the restart, 0 of 554 after it |
+
+| Approval, dry run and the last question | The checked recovery |
+|---|---|
+| ![Dry run with five conditions, and the name to type](screenshots/17-repair-approval.png) | ![Recovery with the figures before and after](screenshots/18-repair-recovered.png) |
+
+An installation with Stage 2.2 was also updated: all accounts, incidents and telemetry stayed.
+
+**Tried on 28 December 2026 with Stage 2.2.** On a Mac with Apple silicon, with an earlier version of this script and a fault of two minutes, the original images and 27 minutes of orders before the fault (Indian time; the page shows UTC):
+
+| Time | Result |
+|---|---|
+| 16:36:00 | The fault begins: half of the payments fail for two minutes |
+| 16:37:15 | First investigation, in 0.7 seconds: `payment-service`, confidence "medium" |
+| 16:46:14 | Second investigation, with an end time of 16:44, in 0.9 seconds: `payment-service`, confidence "high", 109 failed requests, "Recovered" since 16:38:01 |
+
+Afterwards the cause was confirmed and the dry run approved on the Mac. The page says: "Nothing was executed".
+
+While an incident goes on, AEGIS never says more than "medium", because data may still arrive. "High" is possible 2 minutes after the end time at the earliest. The rules compare with the 15 minutes that end 10 minutes before the fault, so 25 minutes of orders fill this time completely. With 10 minutes or less there is nothing to compare with, and the confidence stays "medium" also afterwards.
+
+The same steps also worked on Linux, from a fresh copy: 110 failed orders, and AEGIS counted 110.
+
+![The run on the Mac: the suspected cause, and the recovery in the timeline](screenshots/16-mac-run.png)
+
+![The live incident after the recovery](screenshots/15-live-test-shop.png)
+
+## Mentor demo in 10 minutes
+
+**Everything runs on your computer.** The live site has no test shop, so it cannot show steps 3 to 8.
+
+| When | Prepare |
+|---|---|
+| The day before | `setup` with an internet connection. Do the whole demo once. Take a screenshot of every step, as a plan B |
+| 80 minutes before | `start`, `shop`, `orders` ([steps 3 and 4](#set-up-the-demo-computer)) |
+| 55 minutes before | First `fault`, and one complete repair ([steps 5 and 6](#set-up-the-demo-computer)). Leave its finished result open in a tab: this is step 8 |
+| 10 minutes before | Sign in as owner and as developer in two browsers. Open the Dashboard, the Telemetry page and the Workbench. Close everything else |
+| 6 minutes before step 4 | Second `fault`. It must be at least 25 minutes after the first repair ended |
+
+| Step | Minutes | Show | Say |
+|---|---|---|---|
+| 1 | 1 | Landing page | "When a cloud system breaks, engineers search logs by hand. An AI can guess fast, but it can also invent a cause. AEGIS shows proof for everything it says." |
+| 2 | 1 | Dashboard | "First we are honest: this page shows what is proven and what is not." |
+| 3 | 1 | Telemetry page | "This is our test shop with four services. It sends logs, metrics and traces all the time. The data is synthetic, and the page says so." |
+| 4 | 1 | As the developer, report the incident in the Workbench | "Payments in our shop have started to fail. A person reports it. AEGIS does not detect it by itself yet." |
+| 5 | 2 | Run Investigation: observed facts, suspected cause, service map | "No AI model here, only fixed rules. Three services have errors, but the trouble starts in payment. The other two are only affected. The confidence is 'medium', because the incident is still going on. After it ends, AEGIS can say 'high'." |
+| 6 | 1 | Click a small label like R1, then the checksum | "Every sentence has proof. This is the original record. The checksum shows that nobody changed it." |
+| 7 | 1 | Owner: Confirm Diagnosis. Developer: Request approval, and show that there is no Approve button. Owner: write a reason, Approve | "AEGIS waits. The developer can ask, but not approve. Another person must confirm the cause and approve the repair." |
+| 8 | 1 | Dry run, Execute…, type `payment-service`. Then the finished recovery check of the run from before | "The dry run changes nothing. Then one service restarts, only in our test shop. A restart is not proof, so AEGIS checks new telemetry." |
+| 9 | 1 | Report, then the limits | "What is missing: real company data, automatic detection, and Stage 4. We would like your advice on what to do first." |
+
+**The recovery check needs 5 minutes of new orders after the restart, and the whole repair about 13 minutes.** That is why one full repair runs before the mentor arrives. If there is time at the end, press **Check recovery** in the new one too.
+
+**If something goes wrong**
+
+| Problem | Do |
+|---|---|
+| "Insufficient evidence" | Say: "This is an honest answer: AEGIS does not guess." Then open the finished run from before |
+| The test shop does not start | Show steps 5 to 9 with the finished run from before |
+| The computer fails | Use the screenshots |
+
+**Do not claim:** automatic detection, use in production, accuracy on real systems, or that the restart is proven to be the reason for the recovery.
 
 ## Feature 1: service map
 
@@ -89,21 +237,81 @@ One section per feature: how to check it, what to say, and what not to claim. A 
 - *What if a page has a bug?* The server decides, not the page. The database also refuses a record that belongs to one company but points at another company's incident.
 
 **Do not claim**
-- That AEGIS sends invitation emails. It makes a private link, and you send it.
+- That AEGIS always sends invitation emails. It makes a private link; an email is sent only when the server has a [mail key](DEPLOYMENT.md#invitation-emails-optional), and the demo computer has none.
 - That email addresses are verified, or that there is password reset or multi-factor sign-in. There is not, yet.
 - That it had an outside security audit. It has our own automated tests.
 - Use made-up company names, not real customers.
 
-## Feature: from the cause to a checked recovery (Stage 3)
+## Feature 4: investigation of stored telemetry (Stage 2.2)
 
-**What it does.** AEGIS recommends an action from the saved evidence. A person approves it, AEGIS simulates it, restarts the service in the isolated test shop and then looks at new telemetry to see whether the trouble is over.
+![Suspected cause](screenshots/09-suspected-cause.png)
 
-**Show it** (preparation, at least 25 minutes before: [lab/README.md](../lab/README.md#remediation-demo))
-1. Run `python lab/remediation_demo.py fault` 6 minutes before you begin. Report the incident as the developer and investigate it. The cause names `payment-service`.
-2. Owner: confirm the diagnosis. Developer: **Request approval**. There is no Approve button for the developer.
-3. Owner: approve with a reason, then **Dry run**. Point at "A simulation, nothing was changed" and the five conditions.
-4. **Execute…**, type the name of the service. The page says "This is not a recovery".
-5. While the clock runs (5 minutes), show the audit log and the history. Then **Check recovery**: the table shows failed requests before and after.
-6. Download the report.
+**What it does.** AEGIS reads the logs, metrics and traces around the incident and compares them with the time before. Fixed rules find what is abnormal, follow the calls between the services, and name a suspected cause. No AI model is used, so the same data always gives the same answer.
 
-**Say honestly:** only one action can be executed, and only in the test shop. A restart does not repair the reason behind the failure. If the fault comes back, AEGIS says "Not recovered", although the restart worked ([report of such a run](results/stage3/not-recovered.md)).
+**Check it**
+1. **Workbench**, *Submit your own alert*, "Stored in AEGIS". Fill in the time. The form uses **your local time**; all other times on the page are **UTC**.
+2. **Run Investigation**. It takes a few seconds.
+3. Look at the four boxes: observed facts, suspected cause, confirmed by a person, acknowledged faults.
+4. Open **Service map**: suspected cause in black, affected services in pink.
+5. Click a small label such as `R1`. The saved evidence opens, and from there the original record.
+
+**Show it to the judges (about 60 seconds)**
+
+| Do | Say |
+|---|---|
+| Point at the first two boxes | "Facts and guesses are never mixed. Left is measured. Right is a suspicion." |
+| Point at the service map | "The gateway and the order service also have errors. But they only suffer, because payment fails." |
+| Open one label and the checksum | "You can check every sentence yourself." |
+
+**Likely questions**
+- *Why no AI here?* A rule gives the same answer every time, and everybody can check it. Gemini is still used for pasted text.
+- *What do the points mean?* How well the evidence fits. They are not the chance of being right.
+- *What if it does not know?* It says "insufficient evidence", and which data would help.
+- *How good is it?* 20 of 23 live test runs named the right cause, with no false alarm in 30 runs. All data was synthetic.
+
+**Do not claim**
+- That it was tested with real company data. It was not.
+- That it always names the kind of failure. A paused database is found, but called "errors" instead of "not reachable".
+
+## Feature 5: storage for saved evidence
+
+![Full storage](screenshots/14-storage-full.png)
+
+**What it does.** Every investigation saves its evidence, and AEGIS never deletes it. The page shows how much room is left: a notice from 80%, a warning from 95%, and "full" when no further investigation fits. Then a new run is refused before it starts, and all earlier results stay.
+
+**Say:** "Evidence is never thrown away in silence. When the storage is full, AEGIS says so and stops."
+
+**Check it:** [`harness/browser`](../harness/browser/README.md), part `storage`, at 80%, 95% and full.
+
+## Feature 6: repair and recovery check (Stage 3)
+
+![A checked recovery](screenshots/08-remediation-recovered.png)
+
+**What it does.** After a person has confirmed the cause, fixed rules recommend one of four allowed actions and explain the risk. An Owner, Admin, Manager or SRE approves or rejects with a reason; an approval lasts 60 minutes. The dry run checks five conditions and changes nothing. Then AEGIS can restart one service, only in the test shop. At the end it compares normal times, up to 5 minutes before and 5 minutes after the action.
+
+| Result | Meaning |
+|---|---|
+| Recovered | The new telemetry is normal again |
+| Partially recovered | Better, but not normal |
+| Not recovered | The trouble is still there, or came back |
+| Insufficient evidence | Not enough new telemetry to say |
+
+**Check it:** [steps 5 and 6 of the setup](#set-up-the-demo-computer).
+
+**Show it to the judges (about 2 minutes)**
+
+| Do | Say |
+|---|---|
+| Developer's window: the request without an Approve button | "A developer can ask for a repair, but not approve it." |
+| Dry run: "A simulation, nothing was changed" and the five conditions | "First only a simulation. If one condition is missing, AEGIS does not go on." |
+| After the restart: "This is not a recovery" | "The restart worked. But that is not a repair yet." |
+| Recovery check: failed requests before and after | "Now new telemetry decides. Before, 60 percent of the payments failed. After it, none." |
+
+**Likely questions**
+- *Can AEGIS break our production?* No. It has no credentials for any cluster. The restart works only in our test shop on this computer, and a public server never executes anything.
+- *Can one person approve their own request?* Today yes, and the report says so. Approval by two people is an idea for Stage 4.
+- *How often did it work?* 10 of 10 live repairs were judged correctly: six recovered, one partially, two not, and once there was too little data to say ([record](milestones/STAGE_3_IMPLEMENTATION.md)).
+
+**Do not claim**
+- That the restart is proven to be the reason for the recovery, or that it repairs the reason behind the failure. If the fault comes back, AEGIS says "Not recovered", although the restart worked ([report of such a run](results/stage3/final/not-recovered.md)).
+- That other faults were repaired live. Only errors and once slowness in `payment-service` were tested.

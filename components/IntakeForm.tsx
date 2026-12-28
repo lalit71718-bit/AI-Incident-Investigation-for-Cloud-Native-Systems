@@ -4,9 +4,13 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { makeApi } from "@/lib/api";
 import type { Overview } from "@/lib/telemetryView";
+import { utc } from "@/lib/workbenchView";
 
 const field = "mt-1 w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-3 py-2 outline-none focus:ring-2 focus:ring-[#e048c4]";
 const EMPTY = { title: "", alerts: "", telemetryText: "", severity: "", target: "", start: "", end: "" };
+
+/** The entered local time as UTC, the way the rest of the page shows it. */
+const InUtc = ({ time }: { time: string }) => (time ? <span className="mt-1 block text-xs font-normal text-[rgba(5,5,5,0.68)]">= {utc(new Date(time).toISOString())}</span> : null);
 
 /** A new incident, either about stored telemetry (time, environment, kind of data) or with pasted text. `stored`: the backend is there, so telemetry can be. */
 export function IntakeForm({ api, stored, onSaved }: { api: ReturnType<typeof makeApi>; stored: boolean; onSaved: (id: string) => Promise<void> }) {
@@ -77,11 +81,11 @@ export function IntakeForm({ api, stored, onSaved }: { api: ReturnType<typeof ma
           <select required value={form.target} onChange={set("target")} className={field}><option value="" disabled>{targets === null ? "Loading…" : "Choose"}</option>{targets?.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select>
         </label>
         {targets?.length === 0 && <p role="note" className="text-xs font-semibold">No telemetry has arrived yet. <Link href="/telemetry" className="underline">Connect a source</Link> or paste text.</p>}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block font-medium">Began<input required type="datetime-local" step={1} value={form.start} onChange={set("start")} className={field} /></label>
-          <label className="block font-medium">Ended<input type="datetime-local" step={1} value={form.end} onChange={set("end")} className={field} /></label>
+        <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
+          <label className="block font-medium">Began<input required type="datetime-local" step={1} value={form.start} onChange={set("start")} className={field} /><InUtc time={form.start} /></label>
+          <label className="block font-medium">Ended<input type="datetime-local" step={1} value={form.end} onChange={set("end")} className={field} /><InUtc time={form.end} /></label>
         </div>
-        <p className="text-xs text-[rgba(5,5,5,0.68)]">In your local time, 1 minute to 6 hours. Leave the end empty while the incident is still going on. Fixed rules compare this time with the time before. No AI model is used.</p>
+        <p className="text-xs text-[rgba(5,5,5,0.68)]">Enter your local time; every other time on this page is UTC. 1 minute to 6 hours. Leave the end empty while the incident is still going on. Fixed rules compare this time with the time before. No AI model is used.</p>
       </>}
       <button type="submit" disabled={busy} className="btn-primary !px-5 !py-2.5 text-sm disabled:opacity-60">Save alert</button>
       {msg && <p role={bad ? "alert" : "status"} className="text-xs font-semibold">{msg}</p>}

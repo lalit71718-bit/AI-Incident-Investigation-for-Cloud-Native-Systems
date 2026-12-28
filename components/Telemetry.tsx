@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { makeApi } from "@/lib/api";
+import { copyText } from "@/lib/copy";
 import { ago, bar, day, mb, ms, RANGES, REASONS, short, time, toParams, type Filters, type Log, type Metric, type Overview, type Rec, type Series, type Source, type Trace, type TraceRow } from "@/lib/telemetryView";
 import { utc } from "@/lib/workbenchView";
 import { EvidenceStorage } from "./EvidenceStorage";
@@ -355,7 +356,7 @@ function Connections({ api, o, intake, onChange }: { api: Api; o: Overview; inta
         {made && <div className="mt-4 rounded-2xl bg-[rgba(224,72,196,0.14)] p-4 text-sm" role="status">
           <p><b>Key for {made.name}</b> (shown only now; treat it like a password):</p>
           <input readOnly aria-label="Connection key" value={made.key} onFocus={(e) => e.target.select()} className={`${field} font-mono-ui mt-2 w-full !text-xs`} />
-          <div className="mt-3 flex items-center gap-3"><button type="button" className={`btn-ink ${small}`} onClick={() => navigator.clipboard.writeText(made.key).then(() => setCopied("Copied."), () => setCopied("Could not copy. Select the key and copy it."))}>Copy key</button><span aria-live="polite">{copied}</span></div>
+          <div className="mt-3 flex items-center gap-3"><button type="button" className={`btn-ink ${small}`} onClick={() => copyText(made.key).then(() => setCopied("Copied."), () => setCopied("Could not copy. Select the key and copy it."))}>Copy key</button><span aria-live="polite">{copied}</span></div>
         </div>}
       </section> : <p className="panel px-4 py-3 text-sm">Owners and admins create and revoke connections and replace keys.</p>}
       <section className="panel p-6" aria-labelledby="list">

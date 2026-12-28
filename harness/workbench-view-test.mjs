@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
-import { availability, behind, describe, EVENTS, GROUPS, IMPACT, itemsOf, kindOf, limits, mapOf, offset, originals, OUTCOME, RELATION, statusOf, TABLES, utc } from "../lib/workbenchView.ts";
+import { availability, behind, describe, EVENTS, GROUPS, IMPACT, itemsOf, kindOf, limits, mapOf, offset, originals, OUTCOME, RELATION, statusOf, TABLES, utc, utcDay, utcTime } from "../lib/workbenchView.ts";
 
 const py = (f) => fs.readFileSync(new URL(`../backend/app/intelligence/${f}.py`, import.meta.url), "utf8");
 const words = (s) => [...s.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
@@ -36,6 +36,11 @@ test("the status says who decided, and never that an incident is solved", () => 
 test("times are UTC and distances are signed", () => {
   assert.equal(utc("2026-12-27T20:08:19.123+00:00"), "2026-12-27 20:08:19 UTC");
   assert.equal(utc(null), "not known");
+  // the same moment, sent by a database that is set to Indian time: it was shown as "12:35:30 UTC"
+  assert.equal(utc("2026-12-28T12:35:30+05:30"), "2026-12-28 07:05:30 UTC");
+  assert.equal(utcTime("2026-12-28T12:35:30.123456+05:30"), "07:05:30");
+  assert.equal(utcDay("2026-12-28T02:00:00+05:30"), "2026-12-27");
+  assert.equal(utc("2026-12-28T07:05:30"), "2026-12-28 07:05:30 UTC");
   const a = "2026-12-27T20:00:00Z";
   assert.deepEqual(["2026-12-27T20:00:05Z", "2026-12-27T20:02:05Z", "2026-12-27T19:59:50Z", "2026-12-27T22:03:00Z"].map((x) => offset(x, a)), ["+5 s", "+2 min 05 s", "−10 s", "+2 h 03 min"]);
 });
@@ -62,6 +67,8 @@ test("items are found by id and lead to their originals", () => {
   assert.deepEqual(originals(items.get("L1")), { records: [9, 12], traces: [] });
   assert.deepEqual(originals(items.get("D1")), { records: [], traces: ["ef"] });
   assert.equal(describe(items.get("L1")), '3 × "boom"');
+  assert.equal(describe({ id: "N1", window: "incident", stored: 136, failed: 64, incomplete: 1 }), "136 traces, 64 failed, 1 incomplete");
+  assert.equal(describe({ id: "N4", window: "incident", requestsStored: 544, requestsCounted: 522, share: 1 }), "requests of all services together: 544 in the stored traces, 522 counted");
   assert.equal(kindOf("L1"), "Error lines");
 });
 

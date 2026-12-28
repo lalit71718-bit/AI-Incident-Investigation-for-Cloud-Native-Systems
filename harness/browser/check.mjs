@@ -1,5 +1,5 @@
 // The Workbench in a real browser, against real servers and a real database. See README.md in this folder.
-// Usage: node harness/browser/check.mjs WEB_URL SEED.json SCREENSHOT_DIR PART...     Parts: flow roles decisions data phone remediation storage
+// Usage: node harness/browser/check.mjs WEB_URL SEED.json SCREENSHOT_DIR PART...     Parts: flow roles decisions data phone pages remediation storage
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -86,6 +86,7 @@ const PARTS = {
     await p.getByLabel("Environment and kind of data").selectOption({ label: await p.locator("#incidents form option", { hasText: "staging" }).innerText() });
     await p.getByLabel("Began").fill(await local(seed.start));
     await p.getByLabel("Ended").fill(await local(seed.end));
+    ok("the form shows the entered local time also in UTC", (await text(p, "#incidents form")).includes(`= ${seed.start.slice(0, 10)} ${seed.start.slice(11, 19)} UTC`));
     await shot(p, "01-new-incident", "#incidents");
     await p.getByRole("button", { name: "Save alert" }).click();
     await p.getByText("Saved. You can run the investigation now.").waitFor();
@@ -415,12 +416,46 @@ const PARTS = {
         for (const [n, s] of [["23-phone-timeline", "#timeline"], ["24-phone-related", "#related"], ["25-phone-cause", "#investigation"]]) { await p.locator(s).scrollIntoViewIfNeeded(); await p.evaluate((x) => document.querySelector(x).scrollIntoView(), s); await shot(p, n); }
         await p.locator('#investigation button[aria-label^="Open evidence"]').first().tap();
         await p.locator("dialog[open] dl").waitFor();
+        ok("phone: the service map starts at the suspected cause", await p.evaluate(() => { const box = document.querySelector('#service-map [aria-label^="Service map"]').getBoundingClientRect(), c = document.querySelector('#service-map svg [aria-label*="uspected cause"]').getBoundingClientRect(); return c.left >= box.left - 1 && c.right <= box.right + 1; }));
         ok("phone: evidence opens and fits", await p.evaluate(() => document.querySelector("dialog[open]").getBoundingClientRect().right <= screen.width));
         await shot(p, "26-phone-evidence");
       }
       if (name === "tablet") await shot(p, "27-tablet");
       await p.context().close();
     }
+  },
+
+  /** The other pages on small screens: nothing sticks out, and the browser reports no error. */
+  async pages() {
+    for (const [size, width, height] of [["phone", 390, 844], ["small phone", 320, 640], ["tablet", 820, 1180]]) {
+      for (const [path, word, who] of [["", "AEGIS", null], ["login", "Sign in", null], ["dashboard", "Platform confidence", "owner"], ["telemetry", "Services (", "owner"], ["company", "People (", "owner"]]) {
+        const p = await as(who, { viewport: { width, height }, hasTouch: true, isMobile: width < 500 });
+        await p.goto(`${WEB}/${path}`);
+        await p.getByText(word).first().waitFor({ state: "attached" });
+        await p.waitForTimeout(500);
+        const wide = await p.evaluate((screen) => document.documentElement.scrollWidth - screen, width);
+        ok(`${size}: /${path} is not wider than the screen, no error in the browser`, wide <= 0 && !p.errors.length);
+        if (wide > 0 || p.errors.length) console.log("    ", wide, p.errors);
+        await p.context().close();
+      }
+    }
+    // A phone that opens a computer in the same Wi-Fi has no https, and then no clipboard. The page must say so.
+    const p = await as("owner", { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await p.addInitScript(() => Object.defineProperty(Navigator.prototype, "clipboard", { get: () => undefined }));
+    await p.goto(`${WEB}/telemetry`);
+    await p.getByRole("tab", { name: "Connections" }).or(p.getByRole("button", { name: "Connections" })).first().click();
+    await p.getByLabel("Name").fill(`Phone ${Date.now()}`);
+    await p.getByLabel("Environment").last().fill("lab");
+    await p.getByLabel("Kind of data").last().selectOption("synthetic");
+    await p.getByRole("button", { name: "Create connection" }).click();
+    await p.getByRole("button", { name: "Copy key" }).click();
+    ok("phone without clipboard: \"Copy key\" says that it could not copy", await p.getByText("Could not copy. Select the key and copy it.").isVisible() && !p.errors.length);
+    await p.goto(`${WEB}/company`);
+    await p.getByLabel("Email").fill(`phone-${Date.now()}@example.com`);
+    await p.getByRole("button", { name: "Create invitation link" }).click();
+    await p.getByRole("button", { name: "Copy link" }).click();
+    ok("phone without clipboard: \"Copy link\" says that it could not copy", await p.getByText("Could not copy. Select the link and copy it.").isVisible() && !p.errors.length);
+    await p.context().close();
   },
 
   /** The amount of saved evidence is set by the caller (see README). WANT says which level it must be. */
