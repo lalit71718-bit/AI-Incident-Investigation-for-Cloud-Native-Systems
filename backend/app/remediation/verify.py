@@ -16,7 +16,7 @@ from ..intelligence.errors import RunError
 from ..intelligence.evidence import EvidenceSet
 from ..intelligence.settings import SCORING, TIMELINE, slower
 
-VERSION = "3.0-verify-1"
+VERSION = "3.0-verify-2"
 RECOVERED, PARTLY, NOT, UNKNOWN = "recovered", "partially recovered", "not recovered", "insufficient evidence"
 BEFORE = timedelta(minutes=5)
 SETTLE = timedelta(seconds=15)       # requests that began while the service was away may still end
@@ -31,6 +31,12 @@ FELT = ("errors", "latency", "health", "database")   # what users or callers not
 EXPECTED_LINES = 3  # at this many expected lines, no line at all happens by chance in about 1 of 20 cases
 JUDGED = (*FELT, "logs", "cpu", "memory")
 WORDS = {"errors": "failed requests", "latency": "response time", "health": "reachability", "database": "database", "logs": "error lines", "cpu": "CPU", "memory": "memory"}
+MEANS = {  # what a result says and what it does not say; the first two limits of every check and report
+    RECOVERED: ("The telemetry shows that the trouble ended after the action. It does not prove that the action was the reason.", "The window is short: trouble that returns later is not seen here."),
+    PARTLY: ("The telemetry shows an improvement after the action, but trouble remains. This is not a complete recovery, and it does not prove that the action was the reason for the improvement.", "The window is short: what happens later is not seen here."),
+    NOT: ("The telemetry still shows trouble after the action. That the action itself worked does not change this.", "The window is short: what happens later is not seen here."),
+    UNKNOWN: ("The telemetry is not enough to say what happened to the trouble after the action. This result shows neither a recovery nor a failure of the action.", "The window is short: what happens later is not seen here."),
+}
 _turn = threading.BoundedSemaphore(2)                # protects the memory of this process
 
 
@@ -185,8 +191,12 @@ def compare(content: dict, services: list[str], usual: EvidenceSet, before: Evid
     return {
         "version": VERSION, "verdict": verdict, "reason": reason, "windows": {k: w.public() for k, w in windows.items()}, "services": services, "signals": rows, "newTrouble": new, "silent": quiet,
         "measured": [{"service": s, **v} for s, v in numbers.items()], "rules": RULES, "recordsRead": {k: sum(c.count for c in e.coverage if c.window == "incident") for k, e in (("usual", usual), ("before", before), ("after", after))},
-        "limits": ["The telemetry shows that the trouble ended after the action. It does not prove that the action was the reason.", "The window is short: trouble that returns later is not seen here."] + ([f"Part of the usual values is no longer stored ({', '.join(usual.expired)})."] if usual.expired else []),
+        "limits": [*MEANS[verdict]] + ([f"Part of the usual values is no longer stored ({', '.join(usual.expired)})."] if usual.expired else []),
     }
+
+
+def _share(x: dict) -> float:
+    return x["failedShare"] or 0.0
 
 
 def _verdict(rows: list[dict], new: list[dict], quiet: list[dict], services: list[str], numbers: dict) -> tuple[str, str]:
@@ -196,18 +206,32 @@ def _verdict(rows: list[dict], new: list[dict], quiet: list[dict], services: lis
     felt = [r for r in rows if r["signal"] in FELT] or rows
     by = lambda state, xs=rows: [r for r in xs if r["state"] == state]
     still, better, missing = by("still there"), by("improved"), by("not measured")
-    helped = by("gone", felt) + by("improved", felt)
-    if by("still there", felt) and not helped:
-        return NOT, f"The trouble is still there: {names(by('still there', felt))}."
-    if missing or quiet:
-        if still or better or new:
+    silent = {q["service"] for q in quiet}
+    # Failing answers can be fast, and a service that answers again can still fail. So as long as its requests fail as before, or fail now and did not before,
+    # nothing else at this service counts as better. A service that fell silent did not show that it is better either.
+    failing = {r["service"] for r in rows if r["signal"] == "errors" and r["state"] in ("still there", "not measured")} | {x["service"] for x in new if x["signal"] == "errors"}
+    helped = [r for r in by("gone", felt) + by("improved", felt) if r["service"] not in silent and (r["signal"] == "errors" or r["service"] not in failing)]
+    # Worse: a larger share of the requests fails than before, and it was judged on enough requests. Then no other improvement makes it a partial recovery.
+    more = lambda s: _share(numbers[s]["after"]) > _share(numbers[s]["before"])
+    errors = [r for r in by("still there", felt) if r["signal"] == "errors" or r["signal"] == "database" and numbers[r["service"]]["before"]["failed"]]
+    fresh = [x for x in new if x["signal"] == "errors" and x["service"] in services]
+    worse = [x for x in errors + fresh if more(x["service"])]
+    # Too few requests for a judgement, but some of them failed: not judged as failing, but not as well either.
+    few = [s for s in services if numbers[s]["after"]["failed"] and numbers[s]["after"]["requests"] < RULES["minimumRequests"]]
+    count = lambda ss: "; ".join(f"{s}: {n['after']['failed']} of {n['after']['requests']} requests failed after the action, {n['before']['failed']} of {n['before']['requests']} before" for s in dict.fromkeys(ss) for n in (numbers[s],))
+    bad = by("still there", felt)
+    if worse or (bad or fresh) and not helped:
+        text = (f"The trouble is still there: {names(bad)}. " if bad else f"New trouble: {', '.join(x['service'] + ': ' + x['text'] for x in fresh)}. ") + (f"A larger share of requests fails than before: {count(x['service'] for x in worse)}." if worse else "")
+        return NOT, text.strip()
+    if missing or quiet or few:
+        if helped and (still or better or new):
             return PARTLY, f"Better, but not over: {names(still + better) or ', '.join(x['service'] for x in new)}. Not everything could be measured."
-        silent = ", ".join(q["service"] for q in quiet)
-        return UNKNOWN, "Missing telemetry is not a recovery. " + (f"Not enough data after the action for: {names(missing)}. " if missing else "") + (f"No telemetry up to the end of the window from: {silent}." if quiet else "")
+        return UNKNOWN, " ".join(x for x in (
+            "Missing telemetry is not a recovery.", f"Not enough data after the action for: {names(missing)}." if missing else "", f"No telemetry up to the end of the window from: {', '.join(q['service'] for q in quiet)}." if quiet else "",
+            f"Still abnormal: {names(still + better)}." if still or better else "", f"New trouble: {', '.join(x['service'] for x in new)}." if new else "", f"Too few requests to judge, but some failed: {count(few)}." if few else "") if x)
     if still or better:
-        return PARTLY, f"Part of the trouble is over, but not: {names(still + better)}."
+        return PARTLY, f"Part of the trouble is over or less, but trouble remains: {names(still + better)}."
     if new:
         return PARTLY, f"The earlier trouble is over, but there is new trouble: {', '.join(x['service'] + ': ' + x['text'] for x in new[:3])}."
-    first = numbers[services[0]]
-    text = f"{services[0]}: {first['after']['failed']} of {first['after']['requests']} requests failed after the action, {first['before']['failed']} of {first['before']['requests']} before" if first["after"]["requests"] else names(rows)
+    text = count(services[:1]) if numbers[services[0]]["after"]["requests"] else names(rows)
     return RECOVERED, f"All {len(rows)} abnormal signals are normal again over the whole window. {text}."

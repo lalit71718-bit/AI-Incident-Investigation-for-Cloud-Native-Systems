@@ -530,6 +530,82 @@ def test_partially_recovered(shop):
     assert v["verdict"] == "partially recovered" and "improved" in {s["state"] for s in v["content"]["signals"]}
 
 
+# A result may not be better than the telemetry. Before the action 38 of 75 requests failed in every one of these cases.
+
+def test_few_requests_that_all_fail_are_no_improvement(shop):
+    """The case that was once called "Better, but not over": 8 requests after the action, and all of them failed."""
+    a, _ = shop
+    q = executed(a)
+    traffic(a, a.at + 20 * SEC, a.at + 319 * SEC, 40, fail=1)
+    v = checked(a, q)
+    assert v["verdict"] == "insufficient evidence" and "Better" not in v["content"]["reason"]
+    assert "Still abnormal: payment-service (error lines)" in v["content"]["reason"] and "payment-service: 8 of 8 requests failed after the action, 38 of 75 before" in v["content"]["reason"]
+
+
+def test_fast_failures_are_no_improvement(shop):
+    """Slow, and half of the requests fail. Afterwards all fail, and quickly: the response time is normal again, but the service got worse."""
+    a, _ = shop
+    traffic(a, a.start, a.now, every=8, slow=1)
+    q = executed(a)
+    traffic(a, a.at + 5 * SEC, a.at + 6 * MIN, 4, fail=1)
+    v = checked(a, q)
+    assert ("payment-service", "latency", "gone") in {(s["service"], s["signal"], s["state"]) for s in v["content"]["signals"]}
+    assert v["verdict"] == "not recovered" and "A larger share of requests fails than before: payment-service: 75 of 75" in v["content"]["reason"]
+
+
+def test_a_worse_target_is_no_partial_recovery(shop):
+    """The caller gets along without the target, which now fails every time."""
+    a, _ = shop
+    q = executed(a)
+    traffic(a, a.at + 5 * SEC, a.at + 6 * MIN, 4, fail=1, services=("payment-service",))
+    traffic(a, a.at + 5 * SEC, a.at + 6 * MIN, 4, services=("api-gateway",))
+    v = checked(a, q)
+    assert v["verdict"] == "not recovered" and ("api-gateway", "errors", "gone") in {(s["service"], s["signal"], s["state"]) for s in v["content"]["signals"]}
+
+
+def _numbers(before, after):
+    f = lambda failed, total: {"requests": total, "failed": failed, "failedShare": failed / total if total else None, "p95Ms": 20.0, "errorLines": 0}
+    return {"usual": f(0, 200), "before": f(*before), "after": f(*after)}
+
+
+HALF, NONE, ALL, GOOD, LESS = (38, 75), (0, 75), (75, 75), (0, 75), (9, 75)
+
+
+@pytest.mark.parametrize("rows,new,quiet,before,after,verdict", [
+    ("errors:gone", "", "", HALF, GOOD, "recovered"),
+    ("errors:gone logs:gone", "", "", HALF, GOOD, "recovered"),
+    ("errors:improved", "", "", HALF, LESS, "partially recovered"),
+    ("errors:gone latency:still there", "", "", HALF, GOOD, "partially recovered"),
+    ("errors:gone logs:still there", "", "", HALF, GOOD, "partially recovered"),
+    ("errors:gone", "latency", "", HALF, GOOD, "partially recovered"),
+    ("errors:improved logs:not measured", "", "", HALF, LESS, "partially recovered"),
+    ("errors:still there", "", "", HALF, HALF, "not recovered"),
+    ("errors:still there latency:gone", "", "", HALF, HALF, "not recovered"),            # as many failures, only faster
+    ("errors:still there health:gone", "", "", HALF, ALL, "not recovered"),              # it answers again, with failures
+    ("latency:gone", "errors", "", NONE, ALL, "not recovered"),                          # slow before, failing now
+    ("health:gone", "errors", "", (0, 0), ALL, "not recovered"),
+    ("health:gone", "", "", NONE, (8, 8), "insufficient evidence"),                      # too few requests to judge, but they fail
+    ("health:gone errors:not measured logs:still there", "", "", HALF, (8, 8), "insufficient evidence"),
+    ("errors:not measured logs:still there", "", "", HALF, (8, 8), "insufficient evidence"),
+    ("errors:not measured", "latency", "", HALF, (0, 0), "insufficient evidence"),
+    ("errors:gone", "", "pay", HALF, GOOD, "insufficient evidence"),
+    ("errors:gone logs:still there", "", "pay", HALF, GOOD, "insufficient evidence"),     # it went silent halfway
+    ("", "", "", NONE, GOOD, "insufficient evidence"),
+])
+def test_the_result_is_never_better_than_the_telemetry(rows, new, quiet, before, after, verdict):
+    row = lambda signal, state: {"service": "pay", "signal": signal, "label": verify.WORDS[signal], "state": state, "text": f"abnormal {signal}"}
+    got, reason = verify._verdict([row(*r.split(":")) for r in re.split(r" (?=\w+:)", rows) if r], [row(n, "new") for n in new.split()], [{"service": s} for s in quiet.split()], ["pay"], {"pay": _numbers(before, after)})
+    assert got == verdict, reason
+    assert ("Better" in reason or "is over" in reason) <= (verdict == "partially recovered") and ("normal again" in reason) == (verdict == "recovered")
+
+
+def test_one_better_service_beside_an_unchanged_one_is_partly():
+    row = lambda s, state: {"service": s, "signal": "errors", "label": "failed requests", "state": state}
+    got = verify._verdict([row("pay", "gone"), row("api", "still there")], [], [], ["pay", "api"], {"pay": _numbers(HALF, GOOD), "api": _numbers(HALF, HALF)})
+    assert got == ("partially recovered", "Part of the trouble is over or less, but trouble remains: api (failed requests).")
+    assert verify._verdict([row("pay", "gone"), row("api", "still there")], [], [], ["pay", "api"], {"pay": _numbers(HALF, GOOD), "api": _numbers(HALF, ALL)})[0] == "not recovered"
+
+
 def test_a_relapse_inside_the_window_is_no_recovery(shop):
     a, _ = shop
     q = executed(a)
@@ -616,6 +692,48 @@ def test_the_report_tells_the_whole_story(shop):
         assert f"## {n}. {title}" in m.text
     assert "*Simulation, nothing was changed.*" in m.text and "*Really executed in the isolated test shop.*" in m.text and "(in normal times: 0" in m.text and "failed (before:" not in m.text.split("## 7")[1]
     assert "**Recovered**" in m.text and TOKEN not in m.text and a.get(url + "?format=pdf").status_code == 400
+
+
+ENDED = re.compile(r"trouble ended|trouble is over|trouble that returns|normal again|repaired|It can come back", re.I)
+
+
+@pytest.mark.parametrize("fail,status,first,risk", [
+    (0, "recovered", "The telemetry shows that the trouble ended after the action. It does not prove that the action was the reason.", "The reason behind the failure is not repaired"),
+    (8, "partially recovered", "The telemetry shows an improvement after the action, but trouble remains. This is not a complete recovery", "Trouble remains."),
+    (2, "not recovered", "The telemetry still shows trouble after the action.", "The trouble is not over."),
+    (None, "insufficient evidence", "The telemetry is not enough to say what happened to the trouble after the action.", "It is not known whether the trouble is over."),
+])
+def test_the_words_of_the_report_fit_the_result(shop, fail, status, first, risk):
+    a, _ = shop
+    q = executed(a)
+    if fail is not None:
+        traffic(a, a.at + 5 * SEC, a.at + 6 * MIN, 4, fail=fail)
+    v = checked(a, q)
+    r, m = a.get(f"{base(a)}/{q['id']}/report").json(), a.get(f"{base(a)}/{q['id']}/report?format=md").text
+    assert v["verdict"] == r["finalStatus"]["status"] == r["verification"]["verdict"] == status and f"| **Final status** | **{status.capitalize()}**." in m
+    assert r["limitations"][0].startswith(first) and r["remainingRisks"][0].startswith(risk) and v["content"]["limits"] == r["limitations"][:2]
+    assert f"- {first}" in m and f"- {risk}" in m
+    others = [x for k, both in verify.MEANS.items() if k != status for x in both if x not in verify.MEANS[status]]
+    assert not [x for x in others if x in m]
+    if status in ("not recovered", "insufficient evidence"):
+        said = [r["finalStatus"]["reason"], *r["limitations"], r["remainingRisks"][0].replace("whether the trouble is over", "")]
+        assert not [x for x in said if ENDED.search(x)] and "Better" not in r["finalStatus"]["reason"]
+    if status == "partially recovered":
+        assert "trouble remains" in r["finalStatus"]["reason"] and "trouble ended" not in m
+
+
+def test_a_report_of_an_old_check_does_not_repeat_its_wrong_sentence(shop, monkeypatch):
+    """Checks of version 1 are stored with the sentences of a recovery. They cannot be changed, but the report must not repeat them."""
+    a, _ = shop
+    q = executed(a)
+    traffic(a, a.at + 5 * SEC, a.at + 6 * MIN, 4, fail=2)
+    with monkeypatch.context() as old:
+        old.setitem(verify.MEANS, verify.NOT, verify.MEANS[verify.RECOVERED])
+        v = checked(a, q)
+    assert v["verdict"] == "not recovered" and "trouble ended" in v["content"]["limits"][0]
+    r = a.get(f"{base(a)}/{q['id']}/report").json()
+    assert r["limitations"][:2] == list(verify.MEANS[verify.NOT]) and "trouble ended" not in a.get(f"{base(a)}/{q['id']}/report?format=md").text
+    assert a.get(base(a)).json()["requests"][0]["verifications"][-1] == v  # the stored record is unchanged
 
 
 def test_a_report_without_the_later_steps_says_so(shop):

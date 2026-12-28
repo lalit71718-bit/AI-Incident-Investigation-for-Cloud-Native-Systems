@@ -9,10 +9,23 @@ from datetime import datetime, timezone
 from .. import repo
 from ..intelligence import snapshots
 from ..intelligence.errors import RunError
+from . import verify
 from .workflow import one
 
-VERSION = "3.0-report-1"
+VERSION = "3.0-report-2"
 NOT_CHECKED = "not checked"
+LEFT = {  # the first remaining risk, after each result
+    verify.PARTLY: "Trouble remains. Keep watching, and investigate again.",
+    verify.NOT: "The trouble is not over. Investigate again.",
+    verify.UNKNOWN: "It is not known whether the trouble is over. Keep watching, and check again when there is more telemetry.",
+}
+
+
+def _limits(check: dict | None) -> list[str]:
+    """The limits stored with the check. Checks of version 1 stored the sentences of a recovery with every result, so those are replaced by the ones of their result."""
+    if not check or not check["checksumOk"]:
+        return []
+    return [*verify.MEANS[check["verdict"]], *(x for x in check["content"]["limits"] if not any(x in m for m in verify.MEANS.values()))]
 
 
 def _final(q: dict) -> tuple[str, str]:
@@ -44,8 +57,8 @@ def build(conn, org_id: str, org_name: str, incident: dict, request_id: str) -> 
     trail = [e for i, e in enumerate(audit) if i == begin or diagnosis and e["id"] == diagnosis["id"] or e["action"].startswith("remediation_") and (any(x in e["detail"] for x in mine) or e["action"] == "remediation_refused" and e["at"] >= q["requestedAt"])]
     status, why = _final(q)
     risks = list(rec["sideEffects"][2:]) if status == "recovered" else list(rec["sideEffects"])
-    left = [*(["The trouble is not proven to be over. Keep watching, and investigate again."] if status != "recovered" else ["The reason behind the failure is not repaired by a restart. It can come back."] if rec["action"]["id"] == "restart-service" else []), *risks, *rec["limits"]]
-    limits = [*(check["content"]["limits"] if check and check["checksumOk"] else []), f"The data is {rec['source']}. " + ("It comes from an isolated test shop, not from a real system." if rec["source"] == "synthetic" else ""), "The root cause is a hypothesis of fixed rules that a person confirmed. It is not a proof."]
+    left = [*([LEFT.get(status, "The trouble is not proven to be over. Keep watching, and investigate again.")] if status != "recovered" else ["The reason behind the failure is not repaired by a restart. It can come back."] if rec["action"]["id"] == "restart-service" else []), *risks, *rec["limits"]]
+    limits = [*_limits(check), f"The data is {rec['source']}. " + ("It comes from an isolated test shop, not from a real system." if rec["source"] == "synthetic" else ""), "The root cause is a hypothesis of fixed rules that a person confirmed. It is not a proof."]
     if q["selfApproved"]:
         limits.append("The same person requested and approved the action.")
     return {
