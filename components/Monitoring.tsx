@@ -61,8 +61,8 @@ export function Monitoring({ orgId, server }: { orgId: string; server: string })
       {data && (
         <>
           <section aria-labelledby="live" className="panel p-6">
-            <h2 id="live" className="font-display text-xl">Live checks</h2>
-            <p className={`mt-1 text-sm ${muted}`}>Three failures in a row open an incident. Your code and passwords are not needed.</p>
+            <h2 id="live" className="font-display text-xl">Is your website open?</h2>
+            <p className={`mt-1 text-sm ${muted}`}>AEGIS opens these addresses every minute. If one does not answer three times in a row, your team gets an alarm. We do not need your code or passwords.</p>
             {data.checks.length ? (
               <ul className="mt-3 divide-y divide-[rgba(5,5,5,0.09)]">
                 {data.checks.map((c) => (
@@ -92,15 +92,15 @@ export function Monitoring({ orgId, server }: { orgId: string; server: string })
                 <button type="submit" disabled={busy} className={`btn-primary ${small}`}>Check this address</button>
               </form>
             )}
-            <p className={`mt-3 text-xs ${muted}`}>Checks stop while the free AEGIS server sleeps. The time of the last check shows whether they are running.</p>
+            <p className={`mt-3 text-xs ${muted}`}>The free AEGIS server can fall asleep, and then it does not check. Look at the time of the last check.</p>
           </section>
 
           <DetectionPanel watched={data.detection} canManage={data.canManage} send={api.send} act={act} busy={busy} />
           <CodeSources sources={data.code} server={server} canManage={data.canManage} send={api.send} act={act} busy={busy} />
 
           <section aria-labelledby="alerts" className="panel p-6">
-            <h2 id="alerts" className="font-display text-xl">Who is told</h2>
-            <p className={`mt-1 text-sm ${muted}`}>Only critical and high incidents send an alert.</p>
+            <h2 id="alerts" className="font-display text-xl">Who gets the alarm?</h2>
+            <p className={`mt-1 text-sm ${muted}`}>You get a message only when something serious breaks.</p>
 
             <h3 className="mt-5 text-sm font-bold">Email <span className="badge ml-1">{!data.alerts.emailReady ? "Not set up" : data.alerts.email ? "On" : "Off"}</span></h3>
             <p className="mt-1 text-sm">Every member of your company gets an email, at most 20 people. Each of them can switch it off.</p>

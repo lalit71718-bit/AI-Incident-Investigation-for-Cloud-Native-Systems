@@ -9,11 +9,11 @@ const s = (x = {}) => ({ canManage: true, website: false, slack: false, people: 
 test("full monitoring is only claimed when traces arrive and are watched", () => {
   assert.equal(coverage(s()).level, "none");
   assert.equal(coverage(s({ website: true })).level, "limited");
-  assert.match(coverage(s({ website: true })).text, /not which service is broken/);
+  assert.match(coverage(s({ website: true })).text, /not which part is broken/);
   for (const state of ["waiting", "silent", "off", "too much data"]) assert.equal(coverage(s({ website: true, telemetry: [c({ state })] })).level, "limited", state);
   assert.equal(coverage(s({ telemetry: [c({ state: "learning" })] })).level, "learning");
   assert.equal(coverage(s({ telemetry: [c({ state: "on" })] })).level, "full");
-  assert.match(coverage(s({ telemetry: [c({ state: "on", signals: { logs: true, metrics: true, traces: false } })] })).text, /Traces are missing/);
+  assert.match(coverage(s({ telemetry: [c({ state: "on", signals: { logs: true, metrics: true, traces: false } })] })).text, /traces\) is missing/);
   assert.equal(coverage(s({ full: true, telemetry: [c({ state: "on" })] })).level, "limited");
   assert.deepEqual(doneSteps(s({ people: 2, telemetry: [c()] })), { website: false, telemetry: false, slack: false, people: true });
 });

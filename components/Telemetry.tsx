@@ -106,8 +106,8 @@ function Health({ o, onConnect }: { o: Overview; onConnect: () => void }) {
   const by = new Map(o.connections.map((c) => [c.id, c]));
   if (!o.connections.length) return (
     <section className="panel p-8 text-center"><h2 className="font-display text-xl">Nothing is connected yet</h2>
-      <p className={`mx-auto mt-2 max-w-md text-sm ${muted}`}>Create a connection. Your OpenTelemetry Collector then sends logs, metrics and traces to AEGIS with its key.</p>
-      <button type="button" onClick={onConnect} className={`btn-primary mt-4 ${small}`}>Go to connections</button></section>
+      <p className={`mx-auto mt-2 max-w-md text-sm ${muted}`}>Your app can send AEGIS its messages (logs), numbers (metrics) and the path of its requests (traces). The set-up page shows how.</p>
+      <div className="mt-4 flex flex-wrap justify-center gap-2"><a href="/start" className={`btn-primary ${small}`}>Connect your app</a><button type="button" onClick={onConnect} className={`btn-secondary ${small}`}>Do it by hand</button></div></section>
   );
   const text = { receiving: "Receiving", silent: "Silent for more than 5 minutes", waiting: "Waiting for first data", revoked: "Key revoked" };
   return (

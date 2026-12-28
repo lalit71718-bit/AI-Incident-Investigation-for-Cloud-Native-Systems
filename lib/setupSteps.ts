@@ -19,10 +19,10 @@ const START: Record<Language, string> = {
   dotnet: "./MyApp",
 };
 export const NOTES: Record<Language, string> = {
-  node: "Log lines are sent when the app uses Pino, Winston or Bunyan. console.log is not sent.",
-  python: "Log lines are sent when the app uses Python's logging. print is not sent.",
-  java: "Works with Java 8 and newer. Log lines are sent when the app uses Logback, Log4j or java.util.logging.",
-  dotnet: "Log lines are sent when the app uses ILogger. We have not tested .NET ourselves yet.",
+  node: "Messages are sent if your app writes them with Pino, Winston or Bunyan. console.log is not sent.",
+  python: "Messages are sent if your app writes them with Python's logging. print is not sent.",
+  java: "Works with Java 8 and newer. Messages are sent if your app writes them with Logback, Log4j or java.util.logging.",
+  dotnet: "Messages are sent if your app writes them with ILogger. We have not tested .NET ourselves yet.",
 };
 
 /** A name that is safe inside a command; the same rule for every service. */
@@ -86,19 +86,19 @@ export type SetupState = { canManage: boolean; website: boolean; slack: boolean;
 /** One honest sentence about what AEGIS can see now. `level` full: nothing is missing. */
 export function coverage(s: SetupState): { level: "none" | "limited" | "learning" | "full"; text: string } {
   const has = (...states: Connection["state"][]) => s.telemetry.some((c) => states.includes(c.state));
-  if (s.full) return { level: "limited", text: "The telemetry storage is full, so new data is not stored and new problems inside your services can be missed." };
+  if (s.full) return { level: "limited", text: "The storage is full. AEGIS cannot save new data now, so it can miss new problems inside your app." };
   if (has("on")) {
     const c = s.telemetry.filter((x) => x.state === "on");
-    return c.some((x) => x.signals.traces) ? { level: "full", text: "Full monitoring is on: AEGIS watches the services that send data." }
-      : { level: "limited", text: "Traces are missing. Without them AEGIS cannot follow a problem from one service to the next." };
+    return c.some((x) => x.signals.traces) ? { level: "full", text: "Full monitoring is on. AEGIS watches every part of your app that sends data." }
+      : { level: "limited", text: "The path of the requests (traces) is missing. Without it AEGIS cannot follow a problem from one part of your app to the next." };
   }
-  if (has("learning")) return { level: "learning", text: "Your data arrives. AEGIS learns for about 30 minutes what is normal, then the monitoring starts." };
-  const web = s.website ? "AEGIS can only see whether your website answers, not which service is broken." : "Nothing is monitored yet.";
-  if (has("silent")) return { level: "limited", text: `Your telemetry has stopped arriving. ${web}` };
-  if (has("too much data")) return { level: "limited", text: "More data arrives than AEGIS can look at in time. Send fewer services or fewer traces." };
-  if (has("off")) return { level: "limited", text: "The automatic detection is switched off on the Monitoring page." };
-  if (has("waiting")) return { level: s.website ? "limited" : "none", text: `No telemetry has arrived yet. ${web}` };
-  return { level: s.website ? "limited" : "none", text: `${web} Connect your telemetry to find the broken service.` };
+  if (has("learning")) return { level: "learning", text: "Your data arrives. AEGIS first learns what is normal. This takes about 30 minutes. Then it starts to watch." };
+  const web = s.website ? "AEGIS can only see if your website opens, not which part is broken." : "AEGIS does not watch anything yet.";
+  if (has("silent")) return { level: "limited", text: `Your app has stopped sending data. ${web}` };
+  if (has("too much data")) return { level: "limited", text: "Your app sends more data than AEGIS can check in time. Connect fewer parts of it." };
+  if (has("off")) return { level: "limited", text: "The automatic check is switched off. You can switch it on again on the Monitoring page." };
+  if (has("waiting")) return { level: s.website ? "limited" : "none", text: `No data from your app has arrived yet. ${web}` };
+  return { level: s.website ? "limited" : "none", text: `${web} Connect your app to find the broken part.` };
 }
 
 /** The steps of the page that are done, of four. */
