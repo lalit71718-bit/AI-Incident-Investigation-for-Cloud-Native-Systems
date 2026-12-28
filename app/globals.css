@@ -246,6 +246,8 @@ h1, h2 { text-wrap: balance; }
 .aegis-app .badge { background: var(--color-background-muted); color: var(--color-text-primary); border-color: var(--color-border); border-radius: 6px; font-weight: 600; }
 .aegis-app .badge-ink { background: var(--color-accent); color: var(--color-on-accent); }
 .aegis-app :focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; }
+/* Fields: one thin line in the colour of the focus, never a second ring around it. */
+.aegis-app :is(select, textarea, input:not([type="checkbox"], [type="radio"])):is(:focus, :focus-visible) { outline: none; border-color: var(--focus-outline-color); box-shadow: 0 0 0 1px var(--focus-outline-color); }
 .aegis-app select, .aegis-app input:not([type="checkbox"]), .aegis-app textarea { color: inherit; }
 
 /* The isometric line figures of the landing page (Hairline), in the inks of the porcelain. */

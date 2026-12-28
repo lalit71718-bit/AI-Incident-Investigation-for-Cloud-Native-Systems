@@ -33,8 +33,11 @@ async function as(name, options = {}) {
 }
 async function open(page, id) {
   if (!page.url().includes("/workbench")) await page.goto(`${WEB}/workbench`);
-  await page.locator(`#incident-bar option[value="${id}"]`).waitFor({ state: "attached" });
-  await page.selectOption("#incident-bar select", id);
+  await page.locator(`#incident-bar [data-value="${id}"][role=option]`).waitFor({ state: "attached" });
+  if ((await page.locator("#incident-bar button[aria-haspopup]").getAttribute("data-value")) !== id) {
+    await page.locator("#incident-bar button[aria-haspopup]").click();
+    await page.locator(`#incident-bar [data-value="${id}"][role=option]`).click();
+  }
   await page.waitForFunction((x) => new URL(window.location.href).searchParams.get("incident") === x, id);
   await go(page, "#overview");
 }
@@ -164,9 +167,14 @@ const PARTS = {
     ok(`"Next" leads through all pages: ${seen.join(", ")}`, seen.length === 11 && new Set(seen).size === 11);
     await p.getByRole("navigation").getByRole("link", { name: "Service map", exact: true }).first().click();
     await p.locator("#service-map").waitFor();
-    ok("the sidebar opens a page, and the incident stays", (await p.locator("h1").innerText()) === "Service map" && new URL(p.url()).searchParams.get("incident") === (await p.locator("#incident-bar select").inputValue()));
+    ok("the sidebar opens a page, and the incident stays", (await p.locator("h1").innerText()) === "Service map" && new URL(p.url()).searchParams.get("incident") === (await p.locator("#incident-bar button[aria-haspopup]").getAttribute("data-value")));
     await p.reload();
     await p.locator("#service-map svg").first().waitFor();
+    const pick = p.locator("#incident-bar button[aria-haspopup]");
+    await pick.focus(); await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown");
+    const under = await p.evaluate(() => document.querySelector("#incident-bar [role=listbox]").getBoundingClientRect().top >= document.querySelector("#incident-bar button[aria-haspopup]").getBoundingClientRect().bottom);
+    await p.keyboard.press("Escape");
+    ok("the list of incidents opens below its field, by keyboard, and Escape gives the focus back", under && (await pick.getAttribute("aria-expanded")) === "false" && (await pick.evaluate((e) => e === document.activeElement)));
     ok("after a reload the same page shows the same incident", (await p.locator("h1").innerText()) === "Service map" && (await text(p, "#service-map")).includes("payment-service"));
     // acknowledge, then confirm
     await go(p, "#approvals");
@@ -325,9 +333,9 @@ const PARTS = {
     // the other company
     const p = await as("rival");
     await p.goto(`${WEB}/workbench`);
-    await p.locator("#incident-bar option").first().waitFor({ state: "attached" });
-    const list = await text(p, "#incident-bar select");
-    ok("the other company sees only its own incidents and the samples", !/Checkout errors|Demo shop|False alarm/.test(list) && (await p.locator("#incident-bar option", { hasText: "RIVAL-SECRET" }).count()) === 1);
+    await p.locator("#incident-bar [role=option]").first().waitFor({ state: "attached" });
+    const list = await p.locator("#incident-bar [role=listbox]").textContent();
+    ok("the other company sees only its own incidents and the samples", !/Checkout errors|Demo shop|False alarm/.test(list) && (await p.locator("#incident-bar [role=option]", { hasText: "RIVAL-SECRET" }).count()) === 1);
     await open(p, seed.ids.theirs);
     await ready(p);
     await go(p, "#related");

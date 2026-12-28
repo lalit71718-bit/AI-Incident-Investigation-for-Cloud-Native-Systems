@@ -21,7 +21,7 @@ async function as(email, options = {}) {
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
   page.at = (part = "remediation") => page.goto(`${WEB}/workbench${part && `/${part}`}?incident=${page.incident}`); // every part has its own page
-  page.open = async (id, part) => { page.incident = id; await page.at(part); await page.locator(`#incident-bar option[value="${id}"]`).waitFor({ state: "attached" }); };
+  page.open = async (id, part) => { page.incident = id; await page.at(part); await page.locator(`#incident-bar [data-value="${id}"][role=option]`).waitFor({ state: "attached" }); };
   page.shot = (name, sel = box) => page.locator(sel).screenshot({ path: `${DIR}/${name}.png` });
   page.button = (name) => page.locator(box).getByRole("button", { name });
   page.badge = (word) => page.getByTestId("request").first().locator(".state", { hasText: new RegExp(word) }).first();
