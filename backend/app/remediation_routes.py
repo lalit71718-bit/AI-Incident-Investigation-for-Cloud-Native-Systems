@@ -55,7 +55,8 @@ async def dry_run(incident_id: str, request_id: str, ctx: Ctx = Depends(require(
 
 
 @router.post(ONE + "/execute")
-async def execute(incident_id: str, request_id: str, request: Request, ctx: Ctx = Depends(require("remediation:execute"))):
+async def execute(incident_id: str, request_id: str, request: Request, ctx: Ctx = Depends(require("investigate"))):
+    """Needs the right to execute. It is checked in the workflow, so that a refused attempt is in the audit log."""
     b = await _body(request)
     return await _do(ctx, incident_id, workflow.execute, _uuid(request_id), b.get("revision"), b.get("confirm"))
 

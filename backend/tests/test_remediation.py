@@ -233,6 +233,8 @@ def test_roles(shop, app):  # noqa: F811
         assert people[r].get(base(a)).status_code == 200
         assert [decide(people[r], a, q, d).status_code for d in ("approve", "reject")] == [403, 403]
         assert execute(people[r], a, q).status_code == 403
+    refused = [(x[1], x[2]) for x in log_of(a) if x[0] == "remediation_refused" and x[2] == people["developer"].email]
+    assert sum(x[0].startswith("decide refused") for x in refused) == 2 and sum(x[0].startswith("execute refused") for x in refused) == 1
     assert decide(people["auditor"], a, q, "cancel").status_code == 403 and dry(people["auditor"], a, q).status_code == 403
     done = decide(people["developer"], a, q, "cancel", "a mistake")  # people may take back their own request
     assert done.json()["state"] == "cancelled" and done.json()["cancelledBy"] == people["developer"].email

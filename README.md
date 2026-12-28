@@ -162,7 +162,7 @@ Development uses `gemini-3.5-flash-lite` (`GEMINI_MODEL` in `.env.example`); the
 
 ## Safety design
 
-- **Read-only by default.** No cluster or Kubernetes credentials exist anywhere; actions are text proposals marked dry-run.
+- **Nothing is executed by default.** No cluster or Kubernetes credentials exist anywhere. One action, the restart of a service, can be executed, and only in the isolated test shop on the same computer, after a person approved it ([how](docs/STAGE_3_REMEDIATION.md)).
 - **Approval is server-enforced** and recorded in an append-only audit table (a PostgreSQL trigger blocks updates and deletes).
 - **Redaction** before analysis and before display: emails, bearer tokens, JWTs, private key blocks, Google, AWS and GitHub key formats, passwords in connection strings and `password=`/`token=` style values. It is pattern matching, not a guarantee. Ground-truth labels never leave the server.
 - **No cluster access** at all today; the read-only role a collector would need is written down in [`docs/LEAST_PRIVILEGE.md`](docs/LEAST_PRIVILEGE.md) (not applied).
