@@ -61,6 +61,10 @@ Status words: **Done** = built and checked, with the check named. **Open** = not
 
 The proofs in this table come from one development machine. The main functions were then checked on staging; the backend, overload and limit tests were not repeated there. All traffic was synthetic. Nothing here shows how AEGIS behaves with a real company's traffic.
 
-## Stages 2.2, 2.3, 3 and 4
+## Stage 2.2: Investigation Intelligence
+
+Steps 0 to 7 are done on a development machine; nothing is pushed or deployed. Results, the acceptance checklist and open points: [milestone record](milestones/STAGE_2_2_IMPLEMENTATION.md). The stage waits for the owner's decision about the missed S05 target.
+
+## Stages 2.3, 3 and 4
 
 Not started. See [ROADMAP.md](ROADMAP.md).

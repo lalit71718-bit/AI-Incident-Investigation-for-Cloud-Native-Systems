@@ -1,6 +1,6 @@
 # Investigating stored telemetry
 
-Part of Stage 2.2 (in development, not deployed). The design is in [STAGE_2_2_DESIGN.md](STAGE_2_2_DESIGN.md).
+Part of Stage 2.2 (built and verified locally, not deployed; [results](milestones/STAGE_2_2_IMPLEMENTATION.md)). The design is in [STAGE_2_2_DESIGN.md](STAGE_2_2_DESIGN.md).
 
 **What works now:** AEGIS reads the telemetry of one incident, finds abnormal signals, shows who calls whom, looks for the root cause with fixed rules, builds the timeline with the end of the trouble, and saves everything as evidence that cannot be changed. The same data always gives the same answer. It never calls Gemini. Incidents with pasted text are investigated as before.
 It also suggests related incidents; a person decides about them.
@@ -36,6 +36,7 @@ The design left open when failing requests are one problem and when they are two
 |---|---|---|
 | Two services fail in the **same requests** (`group_requests`, `group_overlap`) | At least 3 shared requests, and at least 10% of the smaller one | `a` and `b` each fail in 30 requests of their own. With 3 shared requests each has 33: 3 is less than 3.3, so there are two problems. With 4 shared requests each has 34: one problem |
 | The fault of one lies **inside** the other (`group_explained`) | At least 50% | `order` fails 20 times, 10 of them because `payment` below it failed: one problem. It fails 21 times, 10 because of `payment`: two problems, because `order` also fails by itself |
+| A service **above** two problems, like a common entry service, joins neither of them to the other | It belongs to the one it shares most requests with | `red` is slow and `blue` fails behind one `gateway`. The gateway also had 1 slow request of its own: still two problems. Until 28 December 2026 that one request joined them, and only the stronger cause was named |
 | The traces show where failures **start** (`origin_minimum`) | At least 10% of the failed requests, or of the extra time | `order` starts 4 of 50 failed requests: it cannot be named as their cause, however many other signs it has. With 5 of 50 it can |
 
 The same time, a similar name or a name in a log text never connects two services.
