@@ -26,7 +26,7 @@ Every step has its own page in the menu on the left. The bar **Incident** at the
 | 4 | Open **Your decision** and click **Yes, this is the cause**; note that the approval buttons appear only now; click **Approve the practice run** | The command is shown as a "Dry-run preview"; nothing is executed | Mandatory human approval, read-only by default (R4, S2) |
 | 5 | On the same page, paste a line of newer data, for example `10:20:00 [span] paymentservice: payment.Charge = 90`, and click **Check if it works again** | A before and after verdict for the affected service | Verification after approval (workflow) |
 | 6 | Pick another sample, find and confirm its cause, then click **Stop it, not safe** | "Blocked and recorded. No action taken." | The user can block proposed actions (R4) |
-| 7 | Open **Audit log** | Run, decision and recovery entries, each with your account | Traceability |
+| 7 | Open **Audit log**, and pick *Checkout latency spike* again in the bar **Incident** (the log shows one incident at a time) | Run, decision and recovery entries, each with your account | Traceability |
 | 8 | On **Incident**, click **Report a problem yourself**, "I paste text". Put `Authorization: Bearer test_FAKE_1234567890` and `jane.doe@example.com` into a line of the telemetry. Save it and click **Find the cause** | On **Proof**, both appear redacted | Secrets redacted before the model and the browser (S2) |
 | 9 | Report another one, and leave the telemetry empty | "No data, not investigated", and no model call | Honest missing-data handling (R5, C) |
 | 10 | Report another one with only a few log lines | A "Partial telemetry" note on **Investigation** | Partial-data handling |
