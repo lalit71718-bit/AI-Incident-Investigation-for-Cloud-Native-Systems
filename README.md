@@ -357,7 +357,7 @@ Copy `.env.example` to `.env` and set `GEMINI_API_KEY` (git-ignored) to use Gemi
 | `npm run typecheck`, `npm run build` | type check and production build |
 | `npm run workbench:test` | intake, approval gate, recovery, audit (Next.js side) |
 | `npm run backend:test` | backend tests against a real throwaway PostgreSQL (needs the `db` container); 1080 at the Stage 3 milestone. macOS and Linux: `backend/.venv/bin/python -m pytest -c backend/pytest.ini backend/tests -q -W ignore` |
-| `python3 harness/demo/orders.py` | sends normal orders to the test shop, for the demo |
+| `bash harness/demo/demo.sh` | the whole local demo: `check`, `setup`, `start`, `shop`, `orders`, `fault`, `stop` |
 | [`harness/browser`](harness/browser/README.md) | checks of the pages in a real browser, computer and phone sizes |
 | `npm run harness:test` | fault-harness self-tests (no Docker needed) |
 | `npm run secret:scan` | fails if a file (with `-- --history`, any commit) holds something shaped like a secret |

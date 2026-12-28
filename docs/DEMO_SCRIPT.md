@@ -4,9 +4,55 @@ First [set up the demo computer](#set-up-the-demo-computer), then the [mentor de
 
 ## Set up the demo computer
 
-For macOS and Linux. You need Git, Docker Desktop (running), Node 20 or newer and Python 3.12. Do this the day before, with an internet connection: the first start downloads a lot.
+For macOS and Linux. Do this the day before, with an internet connection: the first start downloads a lot.
 
-**1. Get the code and install it (once)**
+**1. Install the tools.** On a Mac with Homebrew: `brew install python@3.12 node git`, then `brew install --cask docker-desktop` (needs macOS 14 or newer). Open Docker Desktop and wait until it runs.
+
+**2. Get the code and set it up (once)**
+
+```bash
+git clone -b feature/b-demo-docs https://github.com/lalit71718-bit/AI-Incident-Investigation-for-Cloud-Native-Systems.git aegis
+cd aegis
+bash harness/demo/demo.sh setup
+```
+
+**3. Start AEGIS**
+
+```bash
+bash harness/demo/demo.sh start
+```
+
+Open http://localhost:3000, create an account and a company with an invented name. Then **Telemetry**, tab **Connections**: any name, environment `lab`, kind of data "Synthetic demonstration". Copy the key and keep it in a private place: it is shown only once, and the shop needs it at every start. Lost it? "New key" on the same page makes another one.
+
+**4. Start the test shop.** It asks for the key:
+
+```bash
+bash harness/demo/demo.sh shop
+```
+
+**5. Send normal orders** in a second window, 25 minutes before the fault. The window says when it is ready:
+
+```bash
+bash harness/demo/demo.sh orders
+```
+
+**6. Start the fault.** Half of the payments fail for two minutes:
+
+```bash
+bash harness/demo/demo.sh fault
+```
+
+Report the incident in the Workbench: "Began" is the time that the command shows, "Ended" stays empty. For the recovery, wait until payments were normal for 5 minutes, report it once more with an end time 6 minutes after the fault, and run the investigation again.
+
+**7. Stop everything.** Accounts and incidents are kept:
+
+```bash
+bash harness/demo/demo.sh stop
+```
+
+<details><summary>The same steps without the script</summary>
+
+**Get the code and install it**
 
 ```bash
 git clone -b feature/b-demo-docs https://github.com/lalit71718-bit/AI-Incident-Investigation-for-Cloud-Native-Systems.git aegis
@@ -17,7 +63,7 @@ backend/.venv/bin/python -m pip install -r backend/requirements.txt
 BACKEND_URL=http://localhost:8000 npm run build
 ```
 
-**2. Start AEGIS.** Three terminal windows, all in the folder `aegis`:
+**Start AEGIS.** Three terminal windows, all in the folder `aegis`:
 
 | Window | Command |
 |---|---|
@@ -27,26 +73,26 @@ BACKEND_URL=http://localhost:8000 npm run build
 
 Open http://localhost:3000, create an account and a company with an invented name.
 
-**3. Start the test shop.** On the page **Telemetry**, tab **Connections**, make a new connection: environment `lab`, kind of data "Synthetic demonstration". Copy the key; it is shown only once.
+**Start the test shop.** On the page **Telemetry**, tab **Connections**, make a new connection: environment `lab`, kind of data "Synthetic demonstration". Copy the key; it is shown only once.
 
 ```bash
 export AEGIS_CONNECTION_KEY=<the key>
 docker compose -f lab/compose.yaml -f lab/compose.faults.yaml up -d --build --wait
 ```
 
-**4. Check that everything arrives.** All lines must say PASS:
+**Check that everything arrives.** All lines must say PASS:
 
 ```bash
 AEGIS_EMAIL=<email> AEGIS_PASSWORD=<password> python3 lab/check.py
 ```
 
-**5. Send normal orders** in a window of its own, 25 minutes before the fault. The window says when it is ready:
+**Send normal orders** in a window of its own, 25 minutes before the fault. The window says when it is ready:
 
 ```bash
 python3 harness/demo/orders.py
 ```
 
-**6. Start the fault.** Half of the payments fail for two minutes:
+**Start the fault.** Half of the payments fail for two minutes:
 
 ```bash
 python3 lab/fault.py errors payment-service --share 0.5 --seconds 120
@@ -54,9 +100,11 @@ python3 lab/fault.py errors payment-service --share 0.5 --seconds 120
 
 Then report the incident in the Workbench: "Began" is the time of the fault, "Ended" stays empty. For the recovery, wait until payments were normal for 5 minutes, report it once more with an end time 6 minutes after the fault, and run the investigation again.
 
-**7. Stop everything.** `AEGIS_CONNECTION_KEY=x docker compose -f lab/compose.yaml down -v` (without a key, any value, Docker refuses the command), then `docker compose stop db`, and Ctrl+C in the other windows.
+**Stop everything.** `AEGIS_CONNECTION_KEY=x docker compose -f lab/compose.yaml down -v` (without a key, any value, Docker refuses the command), then `docker compose stop db`, and Ctrl+C in the other windows.
 
-**Tried on 28 December 2026** (Stage 2.2, Linux): AEGIS named `payment-service` 75 seconds after the fault began, and the answer was on the page in under one second. After 6 normal minutes it showed the recovery. It counted 110 failed requests, exactly the 110 orders that failed. With only 7 minutes of orders before the fault the confidence was "medium", so do not shorten the 25 minutes. The Collector was replaced by a stand-in and Jaeger was left out, because their images could not be downloaded there. **Not tried on a Mac yet.** The repair of Stage 3 needs the steps in [lab/README.md](../lab/README.md) of that version.
+</details>
+
+**Tried on 28 December 2026** (Stage 2.2, Linux, also from a fresh copy with the script): AEGIS named `payment-service` 75 seconds after the fault began, and the answer was on the page in under one second. After 6 normal minutes it showed the recovery. It counted 110 failed requests, exactly the 110 orders that failed. With only 7 minutes of orders before the fault the confidence was "medium", so do not shorten the 25 minutes. The Collector was replaced by a stand-in and Jaeger was left out, because their images could not be downloaded there. **Not tried on a Mac yet.** The repair of Stage 3 needs the steps in [lab/README.md](../lab/README.md) of that version.
 
 ![The live incident after the recovery](screenshots/15-live-test-shop.png)
 
