@@ -1,4 +1,4 @@
-"""Invitation emails, through Brevo's web API (free Render servers block the usual email ports).
+"""Emails (invitations here, alerts in alerts.py), through Brevo's web API (free Render servers block the usual email ports).
 
 Off until all three settings are there: AEGIS_MAIL_KEY, AEGIS_MAIL_FROM, AEGIS_WEB_URL. An email that cannot be sent never stops the
 invitation: the person who invites still gets the link. The secret link and the key are never logged.
@@ -29,7 +29,7 @@ CAN = {  # what the role may do, in one sentence
 }
 
 
-def _settings() -> tuple[str, str, str] | None:
+def settings() -> tuple[str, str, str] | None:
     key, sender, web = (os.environ.get(n, "").strip() for n in ("AEGIS_MAIL_KEY", "AEGIS_MAIL_FROM", "AEGIS_WEB_URL"))
     u = urlsplit(web)
     if not (key and "@" in sender and u.hostname and (u.scheme == "https" or u.hostname in ("localhost", "127.0.0.1"))):
@@ -38,7 +38,7 @@ def _settings() -> tuple[str, str, str] | None:
 
 
 def enabled() -> bool:
-    return _settings() is not None
+    return settings() is not None
 
 
 def _looks_like_a_link(text: str) -> bool:
@@ -87,7 +87,7 @@ def _why(r: httpx.Response, key: str) -> str:
 
 def send_invitation(company: str, role: str, role_label: str, invited_by: str, email: str, token: str, days: int) -> tuple[bool, str]:
     """(sent, what to tell the person who invites). Anyone can open an account, so the number of emails is limited."""
-    s = _settings()
+    s = settings()
     if not s:
         return False, "Emails are not set up on this server. Send the link yourself."
     if _looks_like_a_link(company):  # otherwise strangers could advertise a website through the company name
@@ -95,15 +95,24 @@ def send_invitation(company: str, role: str, role_label: str, invited_by: str, e
     wait = guard.limiter.check_all([(f"mail-to:{email}", 3), (f"mail-by:{invited_by}", 20), ("mail:global", guard._int("AEGIS_MAIL_PER_DAY", 100))], DAY)
     if wait:
         return False, "The daily limit for emails is reached. Send the link yourself."
-    key, sender, web = s
-    subject, html = invitation(company, role, role_label, invited_by, email, f"{web}/invite#{token}", days)
+    subject, html = invitation(company, role, role_label, invited_by, email, f"{s[2]}/invite#{token}", days)
+    sent, note = post(email, subject, html, "invitation")
+    return sent, note if sent else f"{note} Send the link yourself."
+
+
+def post(email: str, subject: str, html: str, what: str) -> tuple[bool, str]:
+    """One email to one person. `what` is only for the log."""
+    s = settings()
+    if not s:
+        return False, "Emails are not set up on this server."
+    key, sender, _ = s
     try:
         r = httpx.post(API, headers={"api-key": key, "accept": "application/json"}, timeout=10,
                        json={"sender": {"name": "AEGIS", "email": sender}, "to": [{"email": email}], "subject": subject, "htmlContent": html})
     except httpx.HTTPError as e:
-        log.warning("invitation email not sent: %s", type(e).__name__)
-        return False, "The email could not be sent. Send the link yourself."
+        log.warning("%s email not sent: %s", what, type(e).__name__)
+        return False, "The email could not be sent."
     if r.status_code not in (200, 201, 202):
-        log.warning("invitation email refused with status %s: %s", r.status_code, _why(r, key))
-        return False, "The email service refused the email. Send the link yourself."
+        log.warning("%s email refused with status %s: %s", what, r.status_code, _why(r, key))
+        return False, "The email service refused the email."
     return True, f"Email sent to {email}."

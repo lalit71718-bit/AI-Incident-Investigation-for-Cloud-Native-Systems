@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { safeNext } from "@/lib/next";
 
 type Mode = "login" | "signup";
 
-// Only one known page, so that a crafted link cannot send people to another site after signing in.
-const after = () => (new URLSearchParams(window.location.search).get("next") === "/invite" ? "/invite" : "/dashboard");
+const after = () => safeNext(new URLSearchParams(window.location.search).get("next"));
 
 export function AuthForm() {
   const [mode, setMode] = useState<Mode>("login");
