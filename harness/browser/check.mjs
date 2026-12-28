@@ -109,7 +109,7 @@ const PARTS = {
     let o = await text(p, "#overview");
     ok("overview before a run: company, environment, severity, UTC time, not investigated", ["Acme Shop", "staging", "Critical", seed.start.slice(11, 19), "Not investigated yet", "Synthetic data."].every((x) => o.includes(x)));
     const began = Date.now();
-    await p.getByRole("button", { name: "Run Investigation" }).click();
+    await go(p, "#overview").then(() => p.getByRole("button", { name: "Run Investigation" }).click());
     await ready(p);
     console.log(`     run and page ready after ${Date.now() - began} ms`);
     o = await text(p, "#overview");
@@ -189,7 +189,7 @@ const PARTS = {
     await shot(p, "10-confirmed", "#investigation section[aria-label='Conclusion of a person']");
     await p.reload();
     await open(p, seed.ids.pasted);
-    await p.getByRole("button", { name: "Run Investigation" }).click();
+    await go(p, "#overview").then(() => p.getByRole("button", { name: "Run Investigation" }).click());
     await p.locator("#investigation").getByText("Offline rules").first().waitFor();
     for (const sel of ["#timeline", "#related", "#ai-agent"]) { await go(p, sel); ok(`pasted text: the page of ${sel} says why it is empty`, (await p.locator(sel).count()) === 0 && (await p.getByText("only with stored telemetry").count()) === 1); }
     ok("pasted text still works as before, without timeline and related incidents", (await text(p, "#evidence")).includes("ERROR timeout"));
@@ -310,7 +310,7 @@ const PARTS = {
       await open(p, seed.ids.partial);
       await ready(p);
       const n = (name) => p.getByRole("button", { name }).count();
-      const run = await p.getByRole("button", { name: "Run Investigation" }).isEnabled();
+      const run = await go(p, "#overview").then(() => p.getByRole("button", { name: "Run Investigation" }).isEnabled());
       await go(p, "#approvals");
       await p.locator("#approvals section").first().waitFor();
       const see = { confirm: await n("Confirm Diagnosis"), acknowledge: (await n(/^Acknowledge/)) > 0 ? 1 : 0 };
@@ -381,7 +381,8 @@ const PARTS = {
     r = await text(q, "#related");
     ok("the second person is refused, sees why, and the list is loaded again", r.includes("already rejected by sre@example.com") && r.includes("nothing was decided") && (await q.locator("#related section[aria-label=Rejected]").count()) === 1);
     await shot(q, "14-second-person-refused", "#related [role=alert]");
-    await p.getByRole("button", { name: "Run Investigation" }).click();
+    await go(p, "#overview").then(() => p.getByRole("button", { name: "Run Investigation" }).click());
+    await p.waitForURL((u) => u.pathname.endsWith("/investigation"));
     await go(p, "#overview");
     await p.getByText("Investigation history (2)").waitFor();
     await ready(p);
@@ -567,7 +568,7 @@ const PARTS = {
     await shot(p, `28-storage-${want}`, "#incidents section[aria-label='Storage for saved evidence']");
     if (want === "full") {
       const before = (await text(p, "#overview")).match(/Investigation history \((\d+)/)[1];
-      await p.getByRole("button", { name: "Run Investigation" }).click();
+      await go(p, "#overview").then(() => p.getByRole("button", { name: "Run Investigation" }).click());
       await p.locator("[role=alert]", { hasText: "a new telemetry investigation cannot be saved" }).waitFor();
       await ready(p);
       ok("full: the run is refused with a clear message, and earlier results stay", (await text(p, "#overview")).includes(`Investigation history (${before}`) && !(await text(p, "#incidents")).includes("Try again"));

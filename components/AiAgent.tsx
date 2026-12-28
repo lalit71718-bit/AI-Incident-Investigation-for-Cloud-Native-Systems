@@ -74,7 +74,7 @@ export function AiAgent({ api, id, newest, canAsk }: { api: ReturnType<typeof ma
       <div aria-live="polite" className="grid gap-5 empty:hidden">
         {!state && <Empty title="Loading…" />}
         {state?.whyNot && !r && <HowItWorks title="The AI helper is switched off here"><p>{state.whyNot}</p><p className="mt-1 text-ui-ink2">AEGIS still finds the cause without it, on the Investigation page.</p></HowItWorks>}
-        {state && !state.whyNot && !last && <HowItWorks title={newest ? "Let the AI explain this incident" : "First run an investigation"}>{newest ? button || <p>Your role can read answers, but not ask for one.</p> : <p>The AI reads what the investigation saved. Press “Run Investigation” at the top.</p>}</HowItWorks>}
+        {state && !state.whyNot && !last && <HowItWorks title={newest ? "Let the AI explain this incident" : "First run an investigation"}>{newest ? button || <p>Your role can read answers, but not ask for one.</p> : <><p>The AI reads what the investigation saved.</p><Link href={`/workbench/investigation?incident=${encodeURIComponent(id)}`} className="btn-primary mt-4 text-sm">Go to the investigation</Link></>}</HowItWorks>}
         {running && <HowItWorks title="The AI is reading the records…"><p className="inline-flex items-center gap-3"><span aria-hidden="true" className="h-2.5 w-2.5 animate-pulse rounded-full bg-ui-brand" />This takes up to two minutes. You can go on working.</p></HowItWorks>}
         {last?.state === "failed" && <Card title="The AI gave no answer this time" action={button}><p className="text-[15px] leading-relaxed">{last.problem}</p><p className="mt-1 text-[15px] text-ui-ink2">The result of the investigation is not affected.</p></Card>}
       </div>
