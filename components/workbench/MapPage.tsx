@@ -21,14 +21,14 @@ function InShort({ a }: { a: Analysis }) {
 
 export function MapPage() {
   const { analysis, result, sel, hyp, opening, loading } = useWorkbench();
-  if (!result) return <Empty title={opening || loading ? "Loading the service map…" : "No map yet"}>{!opening && !loading && "Run an investigation to see which services call each other and where the failures are."}</Empty>;
+  if (!result) return <Empty title={opening || loading ? "Loading the map…" : "No map yet"}>{!opening && !loading && "Press “Find the cause” to see which services work together and where it breaks."}</Empty>;
   return (
     <div id="service-map" className="grid gap-4">
       {analysis ? <>
         <Card aria-label="The map in short"><InShort a={analysis} />
           <div className="mt-5"><ServiceMap key={result.investigationId} map={mapOf(analysis)} items={[]} hasResult cite={(ids) => <Cite ids={ids} />} details={(name) => {
             const i = analysis.impact.find((x) => x.service === name), seen = analysis.observed.filter((o) => o.service === name);
-            return <><p className="text-lg font-bold">{name}</p><p className="mt-1">{i ? <>{i.text} <Cite ids={i.evidence} /></> : "It sent no telemetry itself. Only its callers name it."}</p>
+            return <><p className="text-lg font-bold">{name}</p><p className="mt-1">{i ? <>{i.text} <Cite ids={i.evidence} /></> : "It sent no data itself. Only its callers name it."}</p>
               {i && i.path.length > 1 && <p className="mt-2"><span className="block text-[13px] text-ui-ink2">Way of the failure</span>{[...i.path].reverse().join(" → ")}</p>}
               {seen.length > 0 && <div className="mt-3"><p className="text-[13px] text-ui-ink2">Observed</p><ul className="mt-1 space-y-1.5">{seen.map((o) => <li key={o.signal}>{o.text} <Cite ids={o.evidence} /></li>)}</ul></div>}</>;
           }} /></div>

@@ -24,12 +24,12 @@ test("every word of the backend has a word on the page", () => {
 
 test("the status says who decided, and never that an incident is solved", () => {
   const run = (x) => ({ diagnoses: 0, outcome: null, ...x });
-  assert.equal(statusOf("no-diagnosis", undefined, false), "Not investigated yet");
-  assert.equal(statusOf("pending", run({ diagnoses: 1, outcome: "diagnosis" }), true), "Suspected cause, waiting for a person");
-  assert.equal(statusOf("no-diagnosis", run({ outcome: "no-fault" }), true), "Investigated: no fault found in the data");
-  assert.equal(statusOf("no-diagnosis", run({ outcome: "insufficient" }), true), "Investigated: no cause named");
+  assert.equal(statusOf("no-diagnosis", undefined, false), "Nobody has looked for the cause yet");
+  assert.equal(statusOf("pending", run({ diagnoses: 1, outcome: "diagnosis" }), true), "Likely cause found, waiting for a person");
+  assert.equal(statusOf("no-diagnosis", run({ outcome: "no-fault" }), true), "Checked: no problem found in the data");
+  assert.equal(statusOf("no-diagnosis", run({ outcome: "insufficient" }), true), "Checked: no cause found");
   assert.equal(statusOf("confirmed", run({ diagnoses: 1 }), true), "Cause confirmed by a person");
-  assert.equal(statusOf("rejected", run({ diagnoses: 1 }), true), "Diagnosis rejected by a person");
+  assert.equal(statusOf("rejected", run({ diagnoses: 1 }), true), "A person said: this is not the cause");
   for (const g of ["no-diagnosis", "pending", "confirmed", "corrected", "approved", "blocked", "rejected"]) assert.ok(!/solved|resolved|closed|fixed/i.test(statusOf(g, run({}), true)));
 });
 
@@ -54,7 +54,7 @@ test("limits of the data are said, and only when they exist", () => {
     coverage: [cover("a", "logs", { status: "missing" }), cover("b", "logs", { status: "missing", usuallySent: false }), cover("c", "traces", { arrivalTimeUsed: 2 })],
     traces: [{ id: "N1", window: "incident", stored: 10, incomplete: 4 }] }), 7);
   const t = all.map((l) => l.text).join("\n");
-  for (const w of ["Preliminary", "7 record(s)", "Expired", "a logs. Missing data is not a sign of health", "in 4 of 10 traces", "1 gap(s)", "c traces", "10 of 2,000", "3 evidence"]) assert.ok(t.includes(w), w);
+  for (const w of ["Preliminary", "7 record(s)", "Deleted", "a logs. No data does not mean that all is well", "missing step: 4 of 10", "1 gap(s)", "c traces", "10 of 2,000", "3 evidence"]) assert.ok(t.includes(w), w);
   assert.ok(!t.includes("b logs"), "a signal that is never sent is not called missing");
   assert.deepEqual(availability(snap()).map((r) => [r.service, Object.keys(r.signals)]), [["a", ["logs"]]]);
 });

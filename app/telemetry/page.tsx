@@ -13,7 +13,7 @@ export default async function TelemetryPage() {
   return (
     <AppFrame active="telemetry" {...signedIn}>
       <div className="mx-auto max-w-[1440px] px-4 pb-12 md:px-7">
-        <PageHead title="Telemetry" text="Logs, metrics and traces that your services sent. Secrets and email addresses are hidden." />
+        <PageHead title="What your app tells us" text="Messages (logs), numbers (metrics) and the path of requests (traces). Passwords and email addresses are hidden when AEGIS recognises them." />
         {s.mode === "no-backend" ? <p role="status" className="panel px-4 py-3 text-sm">Local mode: telemetry needs the backend and its database. Set BACKEND_URL.</p>
           : s.mode === "error" ? <p role="status" className="panel px-4 py-3 text-sm">The server did not answer ({s.message}). The free API may be waking up: reload in a minute.</p>
           : <Telemetry key={s.mode === "user" ? s.org?.id : "open"} orgId={s.mode === "user" ? s.org?.id : null} intake={`${backendUrl()}/api/otlp`} />}

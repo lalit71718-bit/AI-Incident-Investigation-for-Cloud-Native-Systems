@@ -86,11 +86,11 @@ export function PlatformDashboard({ user, platform, notice, org, orgs }: Company
         <>
             <section aria-labelledby="conf" className={`panel grid ${a.scored ? "xl:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]" : ""}`}>
               <div className="min-w-0 p-6 md:p-8">
-                <h2 id="conf" className="font-display text-xl">Platform confidence</h2>
+                <h2 id="conf" className="font-display text-xl">Can you trust AEGIS?</h2>
                 {a.scored ? (
                   <>
                     <p className="figure font-display mt-5 text-[4.75rem] leading-none tracking-[-0.04em]">{a.top3}<span className="text-[2.25rem] tracking-[-0.02em]"> of {a.scored}</span></p>
-                    <p className="mt-3 max-w-[34ch] text-base font-semibold leading-snug">faults had their true cause among the first three answers. The accuracy is {a.label.toLowerCase()}.</p>
+                    <p className="mt-3 max-w-[34ch] text-base font-semibold leading-snug">tests: AEGIS had the true cause in its first three answers. The accuracy is {a.label.toLowerCase()}.</p>
                     <dl className="mt-7 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3" aria-label="Share of faults with the true cause among the first three answers">
                       <Bar name="AEGIS" share={share(a.top3)} text={`${share(a.top3)}%`} strong />
                       <Bar name="Baseline" share={share(a.baselineTop3)} text={`${share(a.baselineTop3)}%`} />
@@ -100,10 +100,10 @@ export function PlatformDashboard({ user, platform, notice, org, orgs }: Company
                   </>
                 ) : <p className="mt-4 max-w-[60ch] text-base"><b>No measured results yet.</b> {a.detail}</p>}
                 <details className="mt-6 text-sm">
-                  <summary className="min-h-11 cursor-pointer content-center font-semibold">How this level is decided</summary>
+                  <summary className="min-h-11 cursor-pointer content-center font-semibold">How we decide this</summary>
                   <div className={`space-y-2 leading-relaxed ${soft}`}>
                     <p>{platform.headline}</p>
-                    <p>The levels are: not established, low, moderate, meets target. {a.rule} The {a.targetTop3Percent}% figure is a target that we set in advance, not a result. Source of the scored faults: {a.source}.</p>
+                    <p>The levels are: not known yet, low, medium, goal reached. {a.rule} The {a.targetTop3Percent}% figure is the goal we set before the tests, not a result. The results come from {a.source}.</p>
                   </div>
                 </details>
               </div>
@@ -111,15 +111,15 @@ export function PlatformDashboard({ user, platform, notice, org, orgs }: Company
                 <div className={`min-w-0 border-t ${rule} p-6 md:p-8 xl:border-l xl:border-t-0`}>
                   <h3 className="font-display mb-3 text-xl">What we broke, and what AEGIS answered</h3>
                   <Ledger rows={a.rows} />
-                  {open > 0 && <p className={`mt-3 text-sm ${soft}`}>{open} of {a.planned} planned faults have no valid score yet and are not counted on this page (see docs/SCENARIOS.md).</p>}
+                  {open > 0 && <p className={`mt-3 text-sm ${soft}`}>{open} of {a.planned} planned tests have no valid result yet and are not counted on this page (see docs/SCENARIOS.md).</p>}
                 </div>
               )}
             </section>
 
             <div className="mt-12 grid gap-x-14 gap-y-12 xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
               <section aria-labelledby="areas" className="min-w-0">
-                <h2 id="areas" className="font-display text-2xl">What stands behind each part</h2>
-                <p className={`mt-1 max-w-[65ch] text-[15px] leading-relaxed ${soft}`}>These ratings are the team&apos;s own judgement, sorted by the kind of evidence.</p>
+                <h2 id="areas" className="font-display text-2xl">What works, and how well did we check it?</h2>
+                <p className={`mt-1 max-w-[65ch] text-[15px] leading-relaxed ${soft}`}>Our own judgement, with the reason for each part.</p>
                 <div className={`mt-5 border-b ${rule}`}>
                   {groups.map((g) => (
                     <section key={g.level} aria-label={g.areas[0].levelLabel} className={`grid gap-x-8 gap-y-3 border-t ${rule} py-5 md:grid-cols-[11rem_minmax(0,1fr)]`}>
@@ -142,9 +142,9 @@ export function PlatformDashboard({ user, platform, notice, org, orgs }: Company
                 <p className={`mt-1 text-[15px] leading-relaxed ${soft}`}>From the database of this server.</p>
                 <dl className={`mt-5 border-b ${rule}`}>
                   {([
-                    ["Investigations", String(platform.runs.total), `${platform.runs.modelRuns} with an AI model, ${platform.runs.failedRuns} fell back to offline rules, ${platform.runs.retries} retries`],
-                    ["Claims with every citation verified", platform.verification.rate === null ? "None yet" : `${Math.round(platform.verification.rate * 100)}%`, platform.verification.modelHypotheses ? `${platform.verification.fullyVerified} of ${platform.verification.modelHypotheses} model hypotheses (${platform.verification.scope})` : "It appears after the first investigation with an AI model"],
-                    ["Requirements done", `${platform.completion.percent}%`, `Strict count as of ${platform.completion.asOf}: built and verified work only`],
+                    ["Searches for a cause", String(platform.runs.total), `${platform.runs.modelRuns} with the AI. In ${platform.runs.failedRuns} the AI did not answer and fixed rules took over. ${platform.runs.retries} second tries`],
+                    ["Answers with proof", platform.verification.rate === null ? "None yet" : `${Math.round(platform.verification.rate * 100)}%`, platform.verification.modelHypotheses ? `In ${platform.verification.fullyVerified} of ${platform.verification.modelHypotheses} answers of the AI, every line named as proof really exists (${platform.verification.scope}). This does not mean the answer is right` : "The AI has not answered here yet"],
+                    ["Work finished", `${platform.completion.percent}%`, `Counted on ${platform.completion.asOf}. Only work that is built and tested counts in full`],
                   ] as const).map(([name, value, note]) => (
                     <div key={name} className={`grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-5 border-t ${rule} py-4`}>
                       <dt className="text-[15px] font-bold">{name}</dt>
@@ -156,9 +156,9 @@ export function PlatformDashboard({ user, platform, notice, org, orgs }: Company
               </section>
             </div>
         </>
-      ) : <p role="status" className="panel px-5 py-4">The confidence data could not be loaded. The free API may be waking up: reload in a minute.</p>}
+      ) : <p role="status" className="panel px-5 py-4">The numbers could not be loaded. The free server may be waking up: reload in a minute.</p>}
       <p className={`mt-10 max-w-[90ch] text-sm leading-relaxed ${soft}`}>
-        The prototype proposes actions and never acts by itself. It is not ready for production. The fault results come from {platform?.accuracy.source ?? "the repository"}. How the requirements are counted: {platform?.completion.rule ?? "see docs/REQUIREMENTS_PROGRESS.md"}
+        AEGIS is a prototype. It does not repair your app by itself and is not ready for real companies yet. The test results come from {platform?.accuracy.source ?? "the repository"}. How finished work is counted: {platform?.completion.rule ?? "see docs/REQUIREMENTS_PROGRESS.md"}
       </p>
     </div>
   );

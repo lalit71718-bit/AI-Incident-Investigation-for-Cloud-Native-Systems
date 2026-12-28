@@ -111,24 +111,24 @@ export function offset(at: string, start: string): string {
 export function statusOf(gate: GateState, newest: RunInfo | undefined, investigated: boolean): string {
   if (gate === "confirmed") return "Cause confirmed by a person";
   if (gate === "corrected") return "Cause entered by a person";
-  if (gate === "approved") return "Cause confirmed, dry run approved";
+  if (gate === "approved") return "Cause confirmed, practice run approved";
   if (gate === "blocked") return "Cause confirmed, action blocked";
-  if (gate === "rejected") return "Diagnosis rejected by a person";
-  if (!newest) return investigated ? "Investigated, waiting for a person" : "Not investigated yet";
-  if (newest.outcome === "no-fault") return "Investigated: no fault found in the data";
-  if (newest.outcome === "insufficient" || !newest.diagnoses) return "Investigated: no cause named";
-  return "Suspected cause, waiting for a person";
+  if (gate === "rejected") return "A person said: this is not the cause";
+  if (!newest) return investigated ? "Checked, waiting for a person" : "Nobody has looked for the cause yet";
+  if (newest.outcome === "no-fault") return "Checked: no problem found in the data";
+  if (newest.outcome === "insufficient" || !newest.diagnoses) return "Checked: no cause found";
+  return "Likely cause found, waiting for a person";
 }
 
-export const OUTCOME: Record<string, string> = { diagnosis: "suspected cause", insufficient: "not enough evidence", "no-fault": "no fault found" };
+export const OUTCOME: Record<string, string> = { diagnosis: "likely cause", insufficient: "not enough proof", "no-fault": "no problem found" };
 
 export const PARTS: [letter: string, label: string, sign: 1 | -1][] = [
-  ["O", "Failures or extra time start here", 1], ["F", "Fault of its own", 1], ["K", "Several kinds of signals", 1], ["T", "Its signals began first", 1], ["C", "Affected requests pass through", 1], ["E", "Explained by a service it calls", -1], ["N", "Nothing abnormal there", -1], ["L", "Later than others", -1],
+  ["O", "The trouble starts here", 1], ["F", "It has its own error", 1], ["K", "Several kinds of data show it", 1], ["T", "Its trouble began first", 1], ["C", "Broken requests pass through it", 1], ["E", "Another service explains it", -1], ["N", "Nothing unusual there", -1], ["L", "Later than others", -1],
 ];
 
 export const IMPACT: Record<string, { label: string; tone: Tone; order: number }> = {
-  "suspected cause": { label: "Suspected cause", tone: "cause", order: 0 }, direct: { label: "Direct impact", tone: "direct", order: 1 }, indirect: { label: "Indirect impact", tone: "indirect", order: 2 },
-  "possibly affected": { label: "Possibly affected", tone: "possible", order: 3 }, "separate problem": { label: "Separate problem", tone: "separate", order: 4 }, "no observed fault": { label: "No fault observed", tone: "ok", order: 5 }, "not known": { label: "Not enough evidence", tone: "unknown", order: 6 },
+  "suspected cause": { label: "Likely cause", tone: "cause", order: 0 }, direct: { label: "Has trouble because of it", tone: "direct", order: 1 }, indirect: { label: "Also has trouble", tone: "indirect", order: 2 },
+  "possibly affected": { label: "Maybe has trouble", tone: "possible", order: 3 }, "separate problem": { label: "Another problem", tone: "separate", order: 4 }, "no observed fault": { label: "No problem seen", tone: "ok", order: 5 }, "not known": { label: "Not enough data", tone: "unknown", order: 6 },
 };
 export type Tone = "cause" | "direct" | "indirect" | "possible" | "separate" | "ok" | "unknown";
 
@@ -147,10 +147,10 @@ export function mapOf(a: Analysis): ServiceMapData {
 }
 
 export type Group = "signals" | "logs" | "metrics" | "traces" | "health" | "recovery" | "incident";
-export const GROUPS: [Group, string][] = [["signals", "Abnormal signals"], ["logs", "Logs"], ["metrics", "Metrics"], ["traces", "Traces"], ["health", "Service health"], ["recovery", "Recovery"], ["incident", "Incident"]];
+export const GROUPS: [Group, string][] = [["signals", "Unusual things"], ["logs", "Messages"], ["metrics", "Numbers"], ["traces", "Request paths"], ["health", "Health"], ["recovery", "Works again"], ["incident", "Incident"]];
 export const EVENTS: Record<string, [label: string, group: Group]> = {
-  incident: ["Incident", "incident"], created: ["Created in AEGIS", "incident"], "first-signal": ["First signal", "signals"], errors: ["Errors", "signals"], latency: ["Slow", "signals"], logs: ["Logs", "logs"], metric: ["Metric", "metrics"], database: ["Database", "signals"],
-  "failed-traces": ["Trace, failed", "traces"], "slow-traces": ["Trace, slow", "traces"], health: ["Health", "health"], "health-change": ["Health", "health"], "telemetry-stops": ["No more data", "health"], recovered: ["Recovery", "recovery"],
+  incident: ["Incident", "incident"], created: ["Created in AEGIS", "incident"], "first-signal": ["First sign", "signals"], errors: ["Errors", "signals"], latency: ["Slow", "signals"], logs: ["Message", "logs"], metric: ["Number", "metrics"], database: ["Database", "signals"],
+  "failed-traces": ["Failed request", "traces"], "slow-traces": ["Slow request", "traces"], health: ["Health", "health"], "health-change": ["Health", "health"], "telemetry-stops": ["No more data", "health"], recovered: ["Works again", "recovery"],
 };
 
 /** What the reader must know about the data before trusting the answer. Items are ids of the snapshot. */
@@ -161,12 +161,12 @@ export function limits(s: Snapshot, late: number | null): { text: string; items:
   const missing = pick((c) => c.status === "missing" && c.usuallySent), gone = pick((c) => c.status === "no longer stored"), arrival = pick((c) => c.arrivalTimeUsed > 0);
   const cut = s.traces.filter((t) => t.window === "incident" && t.incomplete > 0);
   const out = [
-    s.scope.preliminary && { text: "Preliminary: the incident was still going on, or had just ended, when the telemetry was read. More data may have arrived.", items: [] },
-    !!late && { text: `${late.toLocaleString("en")} record(s) for these times arrived after this investigation. They are not part of it. Run it again to use them.`, items: [] },
-    s.noLongerStored.length > 0 && { text: `Expired: part of the telemetry was already deleted when it was read (${s.noLongerStored.join(", ")}).`, items: gone.map((c) => c.id) },
-    missing.length > 0 && { text: `Missing: usually sent, but not in this incident: ${names(missing)}. Missing data is not a sign of health.`, items: missing.map((c) => c.id) },
-    cut.length > 0 && { text: `Incomplete traces: in ${cut.reduce((a, t) => a + t.incomplete, 0).toLocaleString("en")} of ${cut.reduce((a, t) => a + t.stored, 0).toLocaleString("en")} traces a step is missing.`, items: cut.map((t) => t.id) },
-    s.gaps.length > 0 && { text: `${s.gaps.length} gap(s) in the metrics. Nothing was filled in.`, items: s.gaps.map((g) => g.id) },
+    s.scope.preliminary && { text: "Preliminary: the incident was still going on, or had just ended, when AEGIS read the data. More data may have arrived.", items: [] },
+    !!late && { text: `${late.toLocaleString("en")} record(s) for these times arrived after this search. Search again to use them.`, items: [] },
+    s.noLongerStored.length > 0 && { text: `Deleted: a part of the data was already too old (${s.noLongerStored.join(", ")}).`, items: gone.map((c) => c.id) },
+    missing.length > 0 && { text: `Missing: usually sent, but not in this incident: ${names(missing)}. No data does not mean that all is well.`, items: missing.map((c) => c.id) },
+    cut.length > 0 && { text: `Request paths with a missing step: ${cut.reduce((a, t) => a + t.incomplete, 0).toLocaleString("en")} of ${cut.reduce((a, t) => a + t.stored, 0).toLocaleString("en")}.`, items: cut.map((t) => t.id) },
+    s.gaps.length > 0 && { text: `${s.gaps.length} gap(s) in the numbers. We did not fill them in.`, items: s.gaps.map((g) => g.id) },
     arrival.length > 0 && { text: `Some records have no usable time of their own, so their arrival time was used: ${names(arrival)}.`, items: arrival.map((c) => c.id) },
     s.shortened.length > 0 && { text: `Too much data for one run, so a part was used: ${s.shortened.map((x) => `${x.what} ${x.used.toLocaleString("en")} of ${x.available.toLocaleString("en")}`).join("; ")}.`, items: [] },
     Object.keys(s.leftOut).length > 0 && { text: `Left out of the saved evidence because of its size, never something that a statement names: ${Object.entries(s.leftOut).map(([k, v]) => `${v} ${k}`).join(", ")}.`, items: [] },
@@ -200,4 +200,4 @@ export type Related = {
   state: "suggested" | "accepted" | "rejected"; revision: number; decidedBy: string | null; decidedAt: string | null; rejectedBefore: number; warnings: string[]; rules: { version: string };
 };
 export type RelatedList = { incidentId: string; suggestions: Related[]; moreSuggestions: number; accepted: Related[]; rejected: Related[]; repeatedPattern: { incidents: string[]; text: string } | null };
-export const RELATION: Record<string, string> = { duplicate: "DUPLICATE", "shared cause": "SHARED CAUSE · SEPARATE INCIDENTS", similar: "SIMILAR · SEPARATE INCIDENTS", unrelated: "UNRELATED" };
+export const RELATION: Record<string, string> = { duplicate: "DUPLICATE", "shared cause": "SAME CAUSE · TWO INCIDENTS", similar: "SIMILAR · TWO INCIDENTS", unrelated: "NOT RELATED" };

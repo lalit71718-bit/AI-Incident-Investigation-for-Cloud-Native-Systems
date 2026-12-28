@@ -11,8 +11,8 @@ export function EvidencePage() {
   return (
     <div id="evidence">
       {incident!.scope ? saved ? <SavedEvidence key={`${saved.run.id}-${hyp?.service}`} saved={saved} cited={analysis && hyp ? behind(analysis, hyp.service) : []} about={hyp?.service ?? null} />
-        : <Empty title={opening || loading ? "Loading the evidence…" : "No evidence yet"}>{!opening && !loading && "Available after an investigation. AEGIS then saves everything that it used, with a checksum."}</Empty>
-        : <EvidencePanel key={result ? `${sel}-${picked}` : sel} items={result?.telemetry ?? []} citations={hyp?.evidence ?? []} sourceLabel={incident!.source === "collected" ? "Collected run" : incident!.source === "submitted" ? "User-submitted" : "Synthetic fixture"} />}
+        : <Empty title={opening || loading ? "Loading the proof…" : "No proof yet"}>{!opening && !loading && "First press “Find the cause”. AEGIS then saves everything that it used, with a checksum."}</Empty>
+        : <EvidencePanel key={result ? `${sel}-${picked}` : sel} items={result?.telemetry ?? []} citations={hyp?.evidence ?? []} sourceLabel={incident!.source === "collected" ? "Recorded test" : incident!.source === "submitted" ? "Typed in by a person" : "Made-up example"} />}
     </div>
   );
 }

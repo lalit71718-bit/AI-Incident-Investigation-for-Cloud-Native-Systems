@@ -397,6 +397,19 @@ def tree(spans: list[dict]) -> list[dict]:
     return out
 
 
+def _usage(conn, org_id: str) -> dict:
+    return conn.execute("SELECT coalesce(max(records) FILTER (WHERE org_id=%s), 0) AS records, coalesce(max(bytes) FILTER (WHERE org_id=%s), 0) AS bytes, coalesce(sum(bytes), 0) AS shared FROM telemetry_usage", (org_id, org_id)).fetchone()
+
+
+def _full(use: dict) -> tuple[bool, bool]:
+    """The company's own storage, and the storage of all companies together."""
+    return use["records"] >= max_records() or use["bytes"] >= 0.99 * max_bytes(), use["shared"] >= 0.99 * total_bytes()
+
+
+def is_full(conn, org_id: str) -> bool:
+    return any(_full(_usage(conn, org_id)))
+
+
 def overview(conn, org_id: str) -> dict:
     write_failures(conn, org_id)
     conns = conn.execute("SELECT id,name,environment,data_class,token_hint,created_by,created_at,key_changed_at,last_received_at,revoked_at FROM telemetry_connections WHERE org_id=%s ORDER BY created_at DESC", (org_id,)).fetchall()
@@ -407,7 +420,7 @@ def overview(conn, org_id: str) -> dict:
     up = conn.execute(
         """SELECT DISTINCT ON (connection_id,service) connection_id,service,value,ts FROM telemetry_records
            WHERE org_id=%s AND kind='metric' AND name='up' AND ts > now() - interval '15 minutes' ORDER BY connection_id,service,ts DESC""", (org_id,)).fetchall()
-    use = conn.execute("SELECT coalesce(max(records) FILTER (WHERE org_id=%s), 0) AS records, coalesce(max(bytes) FILTER (WHERE org_id=%s), 0) AS bytes, coalesce(sum(bytes), 0) AS shared FROM telemetry_usage", (org_id, org_id)).fetchone()
+    use = _usage(conn, org_id)
     now = datetime.now(timezone.utc)
     health = {(r["connection_id"], r["service"]): r for r in up}
     last = {c["id"]: c["last_received_at"] for c in conns if c["last_received_at"]}
@@ -431,6 +444,6 @@ def overview(conn, org_id: str) -> dict:
         "failures": [{"connectionId": str(r["connection_id"]), "kind": r["kind"], "reason": r["reason"], "count": r["count"], "lastAt": r["last_at"].isoformat(), "example": r["sample"]} for r in fail],
         "limits": {"days": retention_days(), "records": max_records(), "bytes": max_bytes(), "series": max_series()},
         "usage": {"records": use["records"], "bytes": use["bytes"]},
-        "full": use["records"] >= max_records() or use["bytes"] >= 0.99 * max_bytes(),
-        "sharedFull": use["shared"] >= 0.99 * total_bytes(),
+        "full": _full(use)[0],
+        "sharedFull": _full(use)[1],
     }

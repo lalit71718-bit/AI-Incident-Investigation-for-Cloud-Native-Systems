@@ -17,14 +17,14 @@ import { Empty } from "./ui";
 
 function AgentPage() {
   const { backend, incident, api, runs, can } = useWorkbench();
-  if (!backend || incident!.source !== "submitted") return <Empty title="The AI agent works with incidents of your company">Choose one with stored telemetry.</Empty>;
+  if (!backend || incident!.source !== "submitted") return <Empty title="The AI agent works with incidents of your company">Choose one with data from the app.</Empty>;
   if (!runs) return <div id="ai-agent"><Empty title="Loading…" /></div>; // not yet known whether somebody investigated
   return <AiAgent key={incident!.id} api={api} id={incident!.id} newest={runs?.[0]?.id ?? ""} canAsk={can("investigate")} />;
 }
 
 function RemediationPage() {
   const { backend, api, sel, org, user, can, runs, gate, refreshAudit } = useWorkbench();
-  if (!backend) return <Empty title="Remediation needs the AEGIS server" />;
+  if (!backend) return <Empty title="The repair page needs the AEGIS server" />;
   return <div id="remediation"><Remediation key={sel} api={api} incidentId={sel} orgId={org?.id} me={user?.email ?? null} role={org?.roleLabel} can={can} tick={`${runs?.[0]?.id ?? ""}-${gate}`} onChanged={() => refreshAudit(sel)} /></div>;
 }
 

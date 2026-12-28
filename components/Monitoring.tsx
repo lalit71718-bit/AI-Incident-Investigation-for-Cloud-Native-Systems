@@ -62,8 +62,8 @@ export function Monitoring({ orgId, server }: { orgId: string; server: string })
       {data && (
         <>
           <section aria-labelledby="live" className="panel p-6 lg:col-span-2">
-            <h2 id="live" className="font-display text-xl">Live checks</h2>
-            <p className={`mt-1 text-sm ${muted}`}>Is it answering right now? Your code and passwords are not needed.</p>
+            <h2 id="live" className="font-display text-xl">Is your website open?</h2>
+            <p className={`mt-1 text-sm ${muted}`}>AEGIS opens these addresses every minute. If one does not answer three times in a row, your team gets an alarm. We do not need your code or passwords.</p>
             {data.checks.length ? (
               <ul className="mt-3 divide-y divide-ui-line">
                 {data.checks.map((c) => (
@@ -93,7 +93,7 @@ export function Monitoring({ orgId, server }: { orgId: string; server: string })
                 <button type="submit" disabled={busy} className={`btn-primary ${small}`}>Check this address</button>
               </form>
             )}
-            <p className={`mt-3 text-xs ${muted}`}>Checks stop while the free AEGIS server sleeps. The time of the last check shows whether they are running.</p>
+            <p className={`mt-3 text-xs ${muted}`}>The free AEGIS server can fall asleep, and then it does not check. Look at the time of the last check.</p>
           </section>
 
           <DetectionPanel watched={data.detection} canManage={data.canManage} send={api.send} act={act} busy={busy} />
@@ -110,11 +110,11 @@ export function Monitoring({ orgId, server }: { orgId: string; server: string })
           </section>
 
           <section aria-labelledby="alerts" className="panel p-6">
-            <h2 id="alerts" className="font-display text-xl">Who is told</h2>
-            <p className={`mt-1 text-sm ${muted}`}>Only critical and high incidents send an alert.</p>
+            <h2 id="alerts" className="font-display text-xl">Who gets the alarm?</h2>
+            <p className={`mt-1 text-sm ${muted}`}>You get a message only when something serious breaks.</p>
 
             <h3 className="mt-5 text-sm font-bold">Email <span className="badge ml-1">{!data.alerts.emailReady ? "Not set up" : data.alerts.email ? "On" : "Off"}</span></h3>
-            <p className="mt-1 text-sm">Owners, admins, managers and SREs of your company get an email.</p>
+            <p className="mt-1 text-sm">Every member of your company gets an email, at most 20 people. Each of them can switch it off.</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {data.canManage && <button type="button" disabled={busy} className={`btn-secondary ${small}`} onClick={() => alerts({ email: !data.alerts.email }, data.alerts.email ? "Alert emails are off for the company." : "Alert emails are on for the company.")}>{data.alerts.email ? "Switch off for everyone" : "Switch on"}</button>}
               {data.alerts.youGetThem && <button type="button" disabled={busy} className={`btn-secondary ${small}`} onClick={() => act(async () => { await api.send("PATCH", "/api/monitoring/me", { muted: !data.alerts.muted }); return data.alerts.muted ? "You get alert emails again." : "You get no more alert emails from this company."; })}>{data.alerts.muted ? "Send them to me again" : "Not to me"}</button>}

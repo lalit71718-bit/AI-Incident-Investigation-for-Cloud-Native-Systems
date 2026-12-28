@@ -7,7 +7,7 @@ import { Cite } from "./SavedEvidence";
 import { Card, Figures } from "./workbench/ui";
 
 const muted = "text-ui-ink2";
-const FROM = { telemetry: "Time from the telemetry", incident: "As reported", AEGIS: "Time of AEGIS" };
+const FROM = { telemetry: "Time from the data", incident: "As reported", AEGIS: "Time of AEGIS" };
 
 const lasts = (ms: number) => { const s = Math.round(ms / 1000); return s < 90 ? `${s} s` : s < 5400 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${(s / 3600).toFixed(1)} h`; };
 
@@ -29,9 +29,9 @@ export function IncidentTimeline({ a, start }: { a: Analysis; start: string }) {
   return (
     <div className="grid gap-4">
       {figures.length > 1 && <Figures rows={figures} />}
-      <Card title={`${t.recovery.status === "recovered" ? "Recovered" : t.recovery.status === "not shown" ? "Recovery is not shown" : "Recovery"}`}>
+      <Card title={`${t.recovery.status === "recovered" ? "Recovered" : t.recovery.status === "not shown" ? "We cannot see that it works again" : "Recovery"}`}>
         <p className="max-w-[80ch] text-[15px] leading-relaxed">{t.recovery.text} <Cite ids={t.recovery.evidence} /></p>
-        {t.recovery.status === "not shown" && <p className={`mt-1.5 max-w-[80ch] text-[15px] leading-relaxed ${muted}`}>This timeline ends when the investigation read the data. A repair after that has its own recovery check, under <Link href="/workbench/remediation" className="font-semibold text-ui-ink underline">Remediation</Link>.</p>}
+        {t.recovery.status === "not shown" && <p className={`mt-1.5 max-w-[80ch] text-[15px] leading-relaxed ${muted}`}>This timeline ends when AEGIS read the data. After a repair, check if it works again under <Link href="/workbench/remediation" className="font-semibold text-ui-ink underline">Repair</Link>.</p>}
         {t.recovery.services.length > 0 && <details className="mt-3 text-[15px]"><summary className="w-fit cursor-pointer font-semibold">Per service</summary><ul className="mt-3 space-y-2 leading-relaxed">{t.recovery.services.map((s) => <li key={s.service}><b>{s.service}:</b> {s.text} <Cite ids={s.evidence} /></li>)}</ul><p className={`mt-3 text-sm ${muted}`}>Rule: {t.recovery.rule}</p></details>}
       </Card>
       <Card title="What happened, in order" note={`All times are UTC, ${utcDay(start)}. The distance is counted from the reported start.`}>

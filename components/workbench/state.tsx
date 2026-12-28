@@ -50,7 +50,7 @@ export type Result = {
 export type Step = { name: string; detail: string };
 
 /** How a result was made, in words. A configured key alone never counts as a model that ran. */
-export const methodOf = (r: Result) => r.mode === "telemetry" ? "Found with fixed rules on stored telemetry. No AI model was used." : r.failed ? "The AI model gave no answer." : r.mode === "gemini" || r.mode === "gemini-adk" ? `Proposed by the AI model ${r.model ?? "Gemini"}.` : r.mode === "no-data" ? "Nothing was investigated: there is no telemetry." : "Found with offline rules. No AI model was used.";
+export const methodOf = (r: Result) => r.mode === "telemetry" ? "Found with fixed rules. No AI was used." : r.failed ? "The AI gave no answer." : r.mode === "gemini" || r.mode === "gemini-adk" ? `Proposed by the AI, ${r.model ?? "Gemini"}.` : r.mode === "no-data" ? "There is no data, so nothing to check." : "Found with fixed rules. No AI was used.";
 
 /** A saved run in the form of every other result, so that the page needs no second way to show it. */
 function resultOf(d: SavedRun): Result | null {
@@ -287,7 +287,7 @@ function useWorkbenchState(user: { email: string; name: string } | null, org: Or
   }
   const correction = [...sinceRun].reverse().find((e) => e.action === "correct")?.correction;
   const reviewLabel = (i: number) =>
-    old ? "Earlier investigation" : review?.hypothesisIndex !== i ? "Not reviewed by a person" : review.action === "confirm" ? "Confirmed by a person" : review.action === "correct" ? "Corrected by a person" : "Rejected by a person";
+    old ? "Older result" : review?.hypothesisIndex !== i ? "No person has checked it yet" : review.action === "confirm" ? "What a person says" : review.action === "correct" ? "Corrected by a person" : "Rejected by a person";
   const finalService = gate === "no-diagnosis" || gate === "rejected" ? hyp?.service : (correction?.service ?? hyp?.service);
 
   async function checkRecovery(afterText: string) {

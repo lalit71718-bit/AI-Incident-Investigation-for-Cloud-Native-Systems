@@ -37,11 +37,11 @@ export function EvaluationPage() {
     <div id="evaluation" className="grid gap-4">
       <Card title="AEGIS against the raw logs" note="Collected incidents with a known cause are solved twice: by AEGIS, and by the same AI model with only the raw logs pasted in. The smoke test uses made-up samples, so it says nothing about accuracy." flush
         action={<div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => run()} disabled={busy} className="btn-primary !min-h-10 !px-4 !py-2 text-sm">{busy ? "Evaluating…" : "Run Evaluation"}</button>
-          <button type="button" onClick={() => run(true)} disabled={busy} className="btn-secondary !min-h-10 !px-4 !py-2 text-sm" title="Synthetic fixtures only: a smoke test, not evidence of accuracy">Smoke test on fixtures</button>
+          <button type="button" onClick={() => run()} disabled={busy} className="btn-primary !min-h-10 !px-4 !py-2 text-sm">{busy ? "Testing…" : "Start the accuracy test"}</button>
+          <button type="button" onClick={() => run(true)} disabled={busy} className="btn-secondary !min-h-10 !px-4 !py-2 text-sm" title="Made-up examples only. This does not show how accurate AEGIS is.">Quick test with examples</button>
         </div>}>
         {error && <p role="alert" className="px-5 py-4 text-[15px] font-semibold md:px-6">{error}</p>}
-        {!results ? <p className="px-5 py-6 text-[15px] leading-relaxed text-ui-ink2 md:px-6">No evaluation has been run on this server yet. Numbers appear only after it has produced them. The measured quality of the investigation of stored telemetry is on the dashboard, under &ldquo;Platform confidence&rdquo;.</p> : <>
+        {!results ? <p className="px-5 py-6 text-[15px] leading-relaxed text-ui-ink2 md:px-6">No test was run on this server yet. The numbers appear after the test. How often AEGIS finds the right cause is on the dashboard, under &ldquo;Can you trust AEGIS?&rdquo;.</p> : <>
           <Table label="Evaluation" head={["What is measured", `AEGIS (${model})`, "Raw logs in one prompt"]} min="36rem">
             {evalRows(results).map(([name, raw, aegis]) => <tr key={name}><th scope="row">{name}</th><td className="figure font-semibold">{aegis}</td><td className="figure text-ui-ink2">{raw}</td></tr>)}
           </Table>
@@ -56,9 +56,9 @@ export function EvaluationPage() {
         </Card>
       )}
       {stats && <section aria-label="Investigations so far" data-testid="run-stats">
-        <h2 className="mb-3 mt-4 text-[17px] font-semibold">{org ? "Investigations of your company so far" : "All stored investigations so far"}</h2>
+        <h2 className="mb-3 mt-4 text-[17px] font-semibold">{org ? "Searches of your company so far" : "All searches so far"}</h2>
         <Figures rows={[
-          { name: "Investigations", value: stats.runs.toLocaleString("en"), text: `${stats.model_runs} of them with an AI model` },
+          { name: "Searches", value: stats.runs.toLocaleString("en"), text: `${stats.model_runs} of them with the AI` },
           { name: "Model failures", value: stats.failed_runs.toLocaleString("en"), text: `${stats.retries} repeated requests` },
           { name: "Sent to a model", value: `${stats.avg_items_sent} of ${stats.avg_items_in}`, text: "records for one incident, on average" },
           { name: "Tokens for one incident", value: `~${stats.avg_tokens_sent.toLocaleString("en")}`, text: stats.redacted_items !== undefined ? `${stats.redacted_items} records with hidden secrets` : "on average" },

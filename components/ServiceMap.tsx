@@ -66,7 +66,7 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
 
   return (
     <>
-      {!hasResult && <p className="mt-2 text-sm text-ui-ink2">Run an investigation to see which services call each other and where the failures are.</p>}
+      {!hasResult && <p className="mt-2 text-sm text-ui-ink2">Press “Find the cause” to see which services work together and where it breaks.</p>}
       {hasResult && !map && <p className="mt-2 text-sm text-ui-ink2">The service map needs the AEGIS backend.</p>}
       {map && map.edges.length === 0 && <p className="mt-2 text-sm text-ui-ink2">This incident has no information about which service called which, so no map can be drawn.</p>}
       {map && map.edges.length > 0 && (
@@ -110,7 +110,7 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
               {drawn.map((n) => {
                 const p = pos.get(n.service)!;
                 const bad = n.status === "trouble", look = n.tone && LOOK[n.tone], deep = look ? !!look.dark : map.deepest.includes(n.service);
-                const word = n.role ?? (deep ? "Deepest trouble" : bad ? "Trouble" : n.status === "ok" ? "No trouble seen" : "No telemetry");
+                const word = n.role ?? (deep ? "Deepest trouble" : bad ? "Trouble" : n.status === "ok" ? "No trouble seen" : "No data");
                 return (
                   <g
                     key={n.service}
@@ -136,7 +136,7 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
           <div className="min-w-0">
           {!node && (
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl border border-dashed border-ui-line2 px-5 py-4 text-[15px]">
-              <p className="min-w-0 leading-relaxed"><b>Ask a service.</b> <span className="text-ui-ink2">Select one in the map. What is known about it appears here, with the evidence behind it.</span></p>
+              <p className="min-w-0 leading-relaxed"><b>Ask a service.</b> <span className="text-ui-ink2">Select one in the map. What is known about it appears here, with the proof behind it.</span></p>
               {main && <button type="button" onClick={() => setPicked(main.service)} className="btn-secondary text-sm">Why {main.service}?</button>}
             </div>
           )}
@@ -145,7 +145,7 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
           {node && !details && (
             <div className="rounded-b-xl border border-t-0 border-ui-line bg-ui-field px-4 pb-4 text-sm leading-relaxed" role="status">
               <p className="font-bold">{node.service}{node.service === diagnosed ? " (the selected diagnosis)" : ""}</p>
-              <p className="mt-1">{node.reasons.length ? `Signs of trouble: ${node.reasons.join(", ")}.` : node.status === "ok" ? "No sign of trouble in its telemetry." : "No telemetry was collected from this service."}</p>
+              <p className="mt-1">{node.reasons.length ? `Signs of trouble: ${node.reasons.join(", ")}.` : node.status === "ok" ? "No sign of trouble in its data." : "This service sent no data."}</p>
               {node.evidence.length > 0 && (
                 <ul className="font-mono-ui mt-2 space-y-1 text-xs">
                   {node.evidence.map((id) => items.find((i) => i.id === id)).map((i) => i && <li key={i.id} className="break-words"><b>{i.id}</b> [{i.kind}] {i.text}{i.value !== undefined ? ` = ${i.value}` : ""}</li>)}
@@ -157,7 +157,7 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
           </div>
           <details className="mt-5 border-t border-ui-line pt-4" open>
             <summary className="w-fit cursor-pointer text-[15px] font-semibold">All calls</summary>
-            <div className="mt-3 overflow-hidden rounded-xl border border-ui-line"><Table label="All calls" head={["Caller", "Calls", "How often", "Failed", cite ? "Evidence" : "Slowest"]} min="36rem">
+            <div className="mt-3 overflow-hidden rounded-xl border border-ui-line"><Table label="All calls" head={["Caller", "Calls", "How often", "Failed", cite ? "Proof" : "Slowest"]} min="36rem">
               {map.edges.map((e) => <tr key={`${e.from}>${e.to}`}><th scope="row">{e.from}</th><td>{e.to}</td><td className="figure">{e.calls.toLocaleString("en")}</td><td className={`figure ${e.errors ? "font-semibold text-ui-bad" : ""}`}>{e.errors.toLocaleString("en")}{e.errors > 0 && e.calls > 0 && ` (${Math.round((e.errors / e.calls) * 100)}%)`}</td><td>{cite ? cite(e.evidence ?? []) : e.maxMs == null ? "Not known" : `${e.maxMs} ms`}</td></tr>)}
             </Table></div>
           </details>
