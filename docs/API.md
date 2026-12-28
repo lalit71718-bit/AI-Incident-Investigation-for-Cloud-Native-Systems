@@ -64,4 +64,4 @@ Rules and answers to senders: [TELEMETRY.md](TELEMETRY.md).
 
 Refusals are JSON with `error`, often with `code`: 400 invalid, 401 no login, 403 no right, 404 not found, 409 wrong state or changed meanwhile, 413 larger than 256 KB, 425 too early, 429 too many, 503 database or server busy, 507 telemetry storage full (a full storage for saved evidence is a 409).
 
-**Known fault:** very deeply nested data gives a 500 at `/auth/login`, `/incidents` and `/decisions`. A character that cannot be stored (such as a zero character) gives a 500 at `/auth/login`, `/incidents` and `/orgs`. Other addresses that read data in the same way are probably affected too. The remediation addresses refuse both with 400.
+Malformed data (invalid JSON, more than 32 objects or lists inside each other, characters that the database cannot store, values of the wrong kind) is refused with 400 at every address that reads JSON, before anything is stored. One check does this: `backend/app/body.py`. The telemetry intake has its own.

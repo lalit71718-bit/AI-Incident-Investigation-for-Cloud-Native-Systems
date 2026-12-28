@@ -54,23 +54,34 @@ class RateLimiter:
             self._hits.clear()
             self._ends.clear()
 
+    def _place(self, key: str, limit: int, now: float) -> tuple[str, int]:
+        """The key itself, or the common one when there is no room for a new key."""
+        if key not in self._hits and len(self._hits) >= self.MAX_KEYS:
+            if now - self._tidied >= 1:
+                self._tidied = now
+                for k in [k for k, end in self._ends.items() if end <= now]:
+                    del self._hits[k], self._ends[k]
+            if len(self._hits) >= self.MAX_KEYS:
+                return "overflow:" + key.split(":")[0], limit * 20  # new visitors share one limit until there is room; never no limit
+        return key, limit
+
     def check(self, key: str, limit: int, window_s: float = 60.0) -> int:
+        return self.check_all([(key, limit)], window_s)
+
+    def check_all(self, limits: list[tuple[str, int]], window_s: float = 60.0) -> int:
+        """Several limits for one attempt. It is counted only when all of them allow it: a refused attempt must not use up what others share."""
         now = time.monotonic()
         with self._lock:
-            if key not in self._hits and len(self._hits) >= self.MAX_KEYS:
-                if now - self._tidied >= 1:
-                    self._tidied = now
-                    for k in [k for k, end in self._ends.items() if end <= now]:
-                        del self._hits[k], self._ends[k]
-                if len(self._hits) >= self.MAX_KEYS:
-                    key, limit = "overflow:" + key.split(":")[0], limit * 20  # new visitors share one limit until there is room; never no limit
-            q = self._hits[key]
-            while q and now - q[0] >= window_s:
-                q.popleft()
-            if limit and len(q) >= limit:
-                return max(1, int(window_s - (now - q[0])) + 1)
-            q.append(now)
-            self._ends[key] = now + window_s
+            places = [self._place(key, limit, now) for key, limit in limits]
+            for key, limit in places:
+                q = self._hits.get(key, ())
+                while q and now - q[0] >= window_s:
+                    q.popleft()
+                if limit and len(q) >= limit:
+                    return max(1, int(window_s - (now - q[0])) + 1)
+            for key, _ in places:
+                self._hits[key].append(now)
+                self._ends[key] = now + window_s
             return 0
 
 
@@ -83,14 +94,12 @@ def client_key(request: Request) -> str:
     return first or (request.client.host if request.client else "unknown")
 
 
-def check_rate(request: Request, bucket: str, per_visitor: int, global_limit: int, always: bool = False) -> int:
-    """Returns 0 if allowed, else retry-after seconds. Enforced on a public deployment, or always when asked to."""
+def check_rate(request: Request, bucket: str, per_visitor: int, global_limit: int, always: bool = False, also: list[tuple[str, int]] | None = None) -> int:
+    """Returns 0 if allowed, else retry-after seconds. Enforced on a public deployment, or always when asked to.
+    The visitor's own limit comes first, then `also`, then the limit that all visitors share. Attempts that are refused count for none of them."""
     if not always and not is_public():
         return 0
-    wait = limiter.check(f"{bucket}:global", global_limit)
-    if wait:
-        return wait
-    return limiter.check(f"{bucket}:{client_key(request)}", per_visitor)
+    return limiter.check_all([(f"{bucket}:{client_key(request)}", per_visitor), *(also or []), (f"{bucket}:global", global_limit)])
 
 
 def investigate_limits() -> tuple[int, int]:

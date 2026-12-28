@@ -62,10 +62,7 @@ def _known_id(value) -> str | None:
 
 async def _flat(request: Request) -> dict:
     """The body of a step: a flat list of short values. Everything else is refused here, with a message that repeats nothing of it."""
-    try:
-        b = await _body(request)
-    except RecursionError:
-        raise _bad("The data is nested too deeply.") from None
+    b = await _body(request)
     if any(isinstance(v, (dict, list)) for v in b.values()):
         raise _bad("The data must not be nested.")
     if any(unicodedata.category(c) in ("Cc", "Cs") and c not in "\t\n\r" for v in b.values() if isinstance(v, str) for c in v):

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import auth, db, guard, org_routes, repo
+from . import auth, body, db, guard, org_routes, repo
 
 router = APIRouter(prefix="/api/auth")
 
@@ -18,32 +18,22 @@ def _throttle(request: Request, bucket: str, per_visitor: int, global_limit: int
     on = auth.required() or guard.is_public()
     if not on:
         return None
-    wait = guard.check_rate(request, bucket, per_visitor, global_limit, always=True)
-    if not wait and email:
-        wait = guard.limiter.check(f"{bucket}:email:{email}", 5)
+    wait = guard.check_rate(request, bucket, per_visitor, global_limit, always=True, also=[(f"{bucket}:email:{email}", 5)] if email else None)
     return _err(429, f"Too many attempts. Try again in {wait} seconds.", **{"Retry-After": str(wait)}) if wait else None
-
-
-async def _json(request: Request) -> dict | None:
-    try:
-        b = await request.json()
-    except ValueError:
-        return None
-    return b if isinstance(b, dict) else None
 
 
 @router.post("/signup")
 async def signup(request: Request):
     if (limited := _throttle(request, "signup", 5, 30)):
         return limited
-    b = await _json(request)
-    if b is None:
-        return _err(400, "invalid JSON")
+    b = await body.read(request)
     email = auth.normalize_email(b.get("email"))
     if not email:
         return _err(400, "Enter a valid email address.")
     if problem := auth.password_problem(b.get("password")):
         return _err(400, problem)
+    if isinstance(b.get("name"), (dict, list)):
+        return _err(400, "The name must be text.")
     name = str(b.get("name") or "").strip()[:80] or email.split("@")[0]
 
     def work():
@@ -66,9 +56,7 @@ async def signup(request: Request):
 
 @router.post("/login")
 async def login(request: Request):
-    b = await _json(request)
-    if b is None:
-        return _err(400, "invalid JSON")
+    b = await body.read(request)
     email = auth.normalize_email(b.get("email"))
     if (limited := _throttle(request, "login", 10, 60, email)):
         return limited
