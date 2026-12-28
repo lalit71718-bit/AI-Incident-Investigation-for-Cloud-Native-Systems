@@ -1,0 +1,2388 @@
+[
+ {
+  "id": "U1-ledger-errors",
+  "faults": [
+   "ledger errors"
+  ],
+  "wanted": [
+   "ledger"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: ledger: requests fail (2 more affected)"
+  ],
+  "causes": [
+   "ledger"
+  ],
+  "messages": [
+   "High: ledger: requests fail (2 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.83,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 4,
+   "problem": null,
+   "rules": [
+    "ledger"
+   ],
+   "steps": [
+    {
+     "why": "Ledger is the root cause of the incident.",
+     "what": "Check ledger service status and internal logs to identify why it fails to complete requests.",
+     "needsApproval": false
+    },
+    {
+     "why": "Restoring ledger will allow basket-api and gate to succeed again.",
+     "what": "Restart the ledger service if the errors persist or are due to a transient lock/connection issue.",
+     "needsApproval": true
+    }
+   ],
+   "tools": [
+    "service_calls",
+    "service_details",
+    "error_logs",
+    "code_changes",
+    "error_logs",
+    "error_logs",
+    "service_details",
+    "service_details"
+   ],
+   "causes": [
+    {
+     "why": "The ledger service itself started failing requests with server errors and logging 'request could not be completed', causing its callers (basket-api and gate) to fail as well.",
+     "kind": "errors",
+     "service": "ledger",
+     "evidence": [
+      {
+       "id": "A5",
+       "text": "ledger: 21 of 64 requests failed (before: 0%)"
+      },
+      {
+       "id": "A6",
+       "text": "ledger: 21 error lines like \"request could not be completed\" (before: 0)"
+      },
+      {
+       "id": "L3",
+       "text": "ledger: 21 lines like \"request could not be completed\" (during the incident)"
+      },
+      {
+       "id": "D13",
+       "text": "basket-api called ledger 60 times, 21 failed (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "deeper internal application logs or database query diagnostics for ledger"
+   ],
+   "removed": 0,
+   "summary": "An incident occurred where ledger began failing requests with 'request could not be completed' errors, causing basket-api and gate to also return server errors.",
+   "affected": [
+    "gate",
+    "basket-api",
+    "ledger"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "U2-tiles-slow",
+  "faults": [
+   "tiles slow"
+  ],
+  "wanted": [
+   "tiles"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: tiles: answers are slow (2 more affected)"
+  ],
+  "causes": [
+   "tiles"
+  ],
+  "messages": [
+   "High: tiles: answers are slow (2 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.91,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 4,
+   "problem": null,
+   "rules": [
+    "tiles"
+   ],
+   "steps": [
+    {
+     "why": "To determine why tiles requests became slow.",
+     "what": "Check tiles service infrastructure and resource limits.",
+     "needsApproval": false
+    },
+    {
+     "why": "To clear any potential thread pool exhaustion or transient blockage.",
+     "what": "Restart tiles service if necessary.",
+     "needsApproval": true
+    }
+   ],
+   "tools": [
+    "service_calls",
+    "code_changes",
+    "error_logs",
+    "service_details",
+    "service_details",
+    "service_details",
+    "service_details",
+    "service_details"
+   ],
+   "causes": [
+    {
+     "why": "The tiles service experienced significant slowness (p95 latency rose from ~87 ms to ~2368 ms), which propagated upwards to atlas and gate. Reason not visible.",
+     "kind": "slow",
+     "service": "tiles",
+     "evidence": [
+      {
+       "id": "A1",
+       "text": "atlas: The slowest 5% of the requests took 2,372 ms or more (before: 99 ms)"
+      },
+      {
+       "id": "A2",
+       "text": "gate: The slowest 5% of the requests took 2,352 ms or more (before: 243 ms)"
+      },
+      {
+       "id": "A3",
+       "text": "tiles: The slowest 5% of the requests took 2,368 ms or more (before: 87.02 ms)"
+      },
+      {
+       "id": "Q5",
+       "text": "atlas: 53 requests, 0 failed, slowest 5% took 2,372 ms or more (during the incident)"
+      },
+      {
+       "id": "Q23",
+       "text": "gate: 65 requests, 0 failed, slowest 5% took 2,352 ms or more (during the incident)"
+      },
+      {
+       "id": "Q50",
+       "text": "tiles: 58 requests, 0 failed, slowest 5% took 2,368 ms or more (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "low"
+    }
+   ],
+   "missing": [
+    "Detailed application logs for tiles and atlas during the incident window."
+   ],
+   "removed": 0,
+   "summary": "An incident caused high latency in the tiles service, which propagated up to atlas and gate.",
+   "affected": [
+    "atlas",
+    "gate",
+    "tiles"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "U3-stamp-down",
+  "faults": [
+   "stamp-svc down"
+  ],
+  "wanted": [
+   "stamp-svc"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "critical: stamp-svc: is not reachable (2 more affected)"
+  ],
+  "causes": [
+   "stamp-svc"
+  ],
+  "messages": [
+   "Critical: stamp-svc: is not reachable (2 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.88,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 3,
+   "problem": null,
+   "rules": [
+    "stamp-svc"
+   ],
+   "steps": [
+    {
+     "why": "It is not reachable and stopped sending metrics/logs.",
+     "what": "Restart stamp-svc container or check its deployment status.",
+     "needsApproval": true
+    },
+    {
+     "why": "To ensure basket-api can reach stamp-svc once it is back up.",
+     "what": "Verify network connectivity between basket-api and stamp-svc.",
+     "needsApproval": false
+    }
+   ],
+   "tools": [
+    "service_calls",
+    "error_logs",
+    "code_changes",
+    "service_details",
+    "service_details"
+   ],
+   "causes": [
+    {
+     "why": "stamp-svc became completely unreachable during the incident window, causing basket-api calls to fail and returning 500 errors to gate.",
+     "kind": "not reachable",
+     "service": "stamp-svc",
+     "evidence": [
+      {
+       "id": "A4",
+       "text": "stamp-svc: 64 of 64 calls recorded by its callers failed (before: 0%), because it was not reachable"
+      },
+      {
+       "id": "A5",
+       "text": "stamp-svc: Not reachable from 18:09:39 UTC to the end of the window"
+      },
+      {
+       "id": "D14",
+       "text": "basket-api called stamp-svc 64 times, 64 failed (during the incident)"
+      },
+      {
+       "id": "S16",
+       "text": "stamp-svc: 64 of 64 calls failed, 0 were unusually slow, slowest 5% took 4 ms or more (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "Reason why stamp-svc became unreachable (e.g. crashed or network issue) because logs and metrics for stamp-svc stopped updating."
+   ],
+   "removed": 0,
+   "summary": "The stamp-svc service became unreachable during the incident window, causing basket-api calls to fail and resulting in 500 errors for gate.",
+   "affected": [
+    "gate",
+    "basket-api",
+    "stamp-svc"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "U4-mongodb-down",
+  "faults": [
+   "db:mongodb down"
+  ],
+  "wanted": [
+   "db:mongodb"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: the database mongodb: database trouble (3 more affected)"
+  ],
+  "causes": [
+   "db:mongodb"
+  ],
+  "messages": [
+   "High: the database mongodb: database trouble (3 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.89,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 3,
+   "problem": null,
+   "rules": [
+    "db:mongodb"
+   ],
+   "steps": [
+    {
+     "why": "MongoDB is not reachable, which is the root cause of the incident.",
+     "what": "Check MongoDB service status and restart the container/service if down.",
+     "needsApproval": true
+    },
+    {
+     "why": "To prevent future recurrences and ensure the database is fully functional.",
+     "what": "Check MongoDB network connectivity and logs to see why it stopped accepting connections.",
+     "needsApproval": true
+    }
+   ],
+   "tools": [
+    "error_logs",
+    "service_calls",
+    "code_changes",
+    "service_details",
+    "service_details"
+   ],
+   "causes": [
+    {
+     "why": "MongoDB became completely unreachable during the incident, causing all dependent service calls from ledger, basket-api, and gate to fail.",
+     "kind": "database",
+     "service": "db:mongodb",
+     "evidence": [
+      {
+       "id": "A4",
+       "text": "db:mongodb: 64 of 64 database calls failed (before: 0%), because it was not reachable"
+      },
+      {
+       "id": "S7",
+       "text": "db:mongodb: 64 of 64 calls failed, 64 were unusually slow, slowest 5% took 2,000 ms or more (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [],
+   "removed": 0,
+   "summary": "A failure of MongoDB made it unreachable, causing errors and high latency in ledger, basket-api, and gate.",
+   "affected": [
+    "gate",
+    "basket-api",
+    "ledger",
+    "db:mongodb"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "U5-atlas-memory",
+  "faults": [
+   "atlas memory"
+  ],
+  "wanted": [
+   "atlas"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: atlas: memory is nearly full"
+  ],
+  "causes": [],
+  "messages": [
+   "High: atlas: memory is nearly full"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.98,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 3,
+   "problem": null,
+   "rules": [],
+   "steps": [
+    {
+     "why": "Memory utilization has spiked to 97%.",
+     "what": "Restart the atlas service to free up the memory usage.",
+     "needsApproval": true
+    },
+    {
+     "why": "To prevent future out-of-memory or high memory incidents.",
+     "what": "Investigate potential memory leak or increase memory limits for atlas if necessary.",
+     "needsApproval": true
+    }
+   ],
+   "tools": [
+    "service_details",
+    "error_logs",
+    "code_changes",
+    "service_calls"
+   ],
+   "causes": [
+    {
+     "why": "Atlas service memory utilization spiked to 97% during the incident window.",
+     "kind": "memory",
+     "service": "atlas",
+     "evidence": [
+      {
+       "id": "A1",
+       "text": "atlas: Memory reached 97% of the limit (before: 28%)"
+      },
+      {
+       "id": "M8",
+       "text": "atlas: memory 0.96 (highest 0.97) (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "detailed container logs or heap dumps for atlas"
+   ],
+   "removed": 0,
+   "summary": "The atlas service experienced a high memory spike reaching 97% utilization during the incident window.",
+   "affected": [
+    "atlas"
+   ],
+   "agreement": "only the agent"
+  }
+ },
+ {
+  "id": "U6-basket-errors-and-tiles-slow",
+  "faults": [
+   "basket-api errors",
+   "tiles slow"
+  ],
+  "wanted": [
+   "basket-api",
+   "tiles"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: basket-api: requests fail (3 more affected)"
+  ],
+  "causes": [
+   "basket-api",
+   "tiles"
+  ],
+  "messages": [
+   "High: basket-api: requests fail (3 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 1.15,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 5,
+   "problem": null,
+   "rules": [
+    "basket-api",
+    "tiles"
+   ],
+   "steps": [
+    {
+     "why": "To find the root cause of the code exception or failure inside basket-api.",
+     "what": "Inspect basket-api application code and deployment logs to determine why requests fail with internal server errors.",
+     "needsApproval": true
+    }
+   ],
+   "tools": [
+    "service_calls",
+    "service_details",
+    "service_details",
+    "error_logs",
+    "code_changes",
+    "service_details",
+    "service_details",
+    "service_details",
+    "error_logs",
+    "error_logs",
+    "error_logs"
+   ],
+   "causes": [
+    {
+     "why": "basket-api fails 18 requests and returns 500 errors to gate.",
+     "kind": "errors",
+     "service": "basket-api",
+     "evidence": [
+      {
+       "id": "A2",
+       "text": "basket-api: 18 of 66 requests failed (before: 0%)"
+      },
+      {
+       "id": "A3",
+       "text": "basket-api: 18 error lines like \"request could not be completed\" (before: 0)"
+      },
+      {
+       "id": "L1",
+       "text": "basket-api: 18 lines like \"request could not be completed\" (during the incident)"
+      },
+      {
+       "id": "Q13",
+       "text": "basket-api: 66 requests, 18 failed (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [],
+   "removed": 0,
+   "summary": "During the incident, basket-api encountered errors returning 500 responses, causing dependent requests from gate to fail. Concurrently, atlas and tiles experienced significant latency increases.",
+   "affected": [
+    "basket-api",
+    "gate",
+    "atlas",
+    "tiles"
+   ],
+   "agreement": "partly"
+  }
+ },
+ {
+  "id": "U7-basket-slow",
+  "faults": [
+   "basket-api slow"
+  ],
+  "wanted": [
+   "basket-api"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: basket-api: answers are slow (1 more affected)"
+  ],
+  "causes": [
+   "basket-api"
+  ],
+  "messages": [
+   "High: basket-api: answers are slow (1 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.9,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 4,
+   "problem": null,
+   "rules": [
+    "basket-api"
+   ],
+   "steps": [
+    {
+     "why": "To identify the root cause of internal slowness in basket-api",
+     "what": "Inspect application source code and deployment configuration of basket-api",
+     "needsApproval": true
+    }
+   ],
+   "tools": [
+    "service_calls",
+    "code_changes",
+    "error_logs",
+    "service_details",
+    "service_details",
+    "service_details",
+    "error_logs",
+    "error_logs",
+    "error_logs"
+   ],
+   "causes": [
+    {
+     "why": "basket-api is slow by itself, reason not visible (internal slowness without downstream issues)",
+     "kind": "other",
+     "service": "basket-api",
+     "evidence": [
+      {
+       "id": "A1",
+       "text": "basket-api: The slowest 5% of the requests took 2,233 ms or more (before: 98.48 ms)"
+      },
+      {
+       "id": "A2",
+       "text": "gate: The slowest 5% of the requests took 2,388 ms or more (before: 242 ms)"
+      },
+      {
+       "id": "Q14",
+       "text": "basket-api: 64 requests, 0 failed, slowest 5% took 2,233 ms or more (during the incident)"
+      },
+      {
+       "id": "Q23",
+       "text": "gate: 64 requests, 0 failed, slowest 5% took 2,388 ms or more (during the incident)"
+      },
+      {
+       "id": "S5",
+       "text": "basket-api: 0 of 63 calls failed, 63 were unusually slow, slowest 5% took 1,050 ms or more (during the incident)"
+      },
+      {
+       "id": "S11",
+       "text": "gate: 0 of 63 calls failed, 63 were unusually slow, slowest 5% took 1,130 ms or more (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "Application-level code logs or profiling for basket-api"
+   ],
+   "removed": 0,
+   "summary": "basket-api experienced severe latency spikes during the incident, causing gate (which calls basket-api) to become slow as well. The cause lies within basket-api itself, while its downstream dependencies remained healthy and fast.",
+   "affected": [
+    "basket-api",
+    "gate"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "U8-gate-errors",
+  "faults": [
+   "gate errors"
+  ],
+  "wanted": [
+   "gate"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: gate: requests fail"
+  ],
+  "causes": [
+   "gate"
+  ],
+  "messages": [
+   "High: gate: requests fail"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.94,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 3,
+   "problem": null,
+   "rules": [
+    "gate"
+   ],
+   "steps": [
+    {
+     "why": "To understand what triggers the request completion failures in the gate service.",
+     "what": "Check the gate service configuration and recent deployments or environment variable changes.",
+     "needsApproval": false
+    }
+   ],
+   "tools": [
+    "error_logs",
+    "service_details",
+    "service_calls",
+    "code_changes"
+   ],
+   "causes": [
+    {
+     "why": "Gate service started returning server errors (\\\"request could not be completed\\\") during the incident window, while its downstream service basket-api and other services show no errors or failure in service calls.",
+     "kind": "errors",
+     "service": "gate",
+     "evidence": [
+      {
+       "id": "A1",
+       "text": "gate: 14 of 60 requests failed (before: 0%)"
+      },
+      {
+       "id": "A2",
+       "text": "gate: 15 error lines like \"request could not be completed\" (before: 0)"
+      },
+      {
+       "id": "L1",
+       "text": "gate: 15 lines like \"request could not be completed\" (during the incident)"
+      },
+      {
+       "id": "Q22",
+       "text": "gate: 60 requests, 14 failed (during the incident)"
+      },
+      {
+       "id": "Q24",
+       "text": "gate: 61 requests, 15 failed (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "medium"
+    }
+   ],
+   "missing": [
+    "detailed internal stack traces or error causes inside the gate service"
+   ],
+   "removed": 0,
+   "summary": "During the incident, the gate service experienced server errors and logged \\\"request could not be completed\\\" for multiple requests, while downstream services remained healthy.",
+   "affected": [
+    "gate",
+    "basket-api"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "N01-cart-errors-half",
+  "faults": [
+   "otter-cart errors"
+  ],
+  "wanted": [
+   "otter-cart"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: otter-cart: requests fail (1 more affected)"
+  ],
+  "causes": [
+   "otter-cart"
+  ],
+  "messages": [
+   "High: otter-cart: requests fail (1 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.57,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 2,
+   "problem": null,
+   "rules": [
+    "otter-cart"
+   ],
+   "steps": [
+    {
+     "why": "To recover from any transient internal failure state causing requests to fail.",
+     "what": "Restart otter-cart service",
+     "needsApproval": true
+    },
+    {
+     "why": "To ensure otter-cart can communicate properly with its backend database.",
+     "what": "Check database connectivity and pool status for otter-cart",
+     "needsApproval": true
+    }
+   ],
+   "tools": [
+    "service_calls",
+    "service_details",
+    "service_details",
+    "service_details",
+    "error_logs",
+    "request_paths",
+    "code_changes"
+   ],
+   "causes": [
+    {
+     "why": "otter-cart returns internal server errors (500) for requests, causing callers like tiger-web to fail.",
+     "kind": "errors",
+     "service": "otter-cart",
+     "evidence": [
+      {
+       "id": "A1",
+       "text": "otter-cart: 32 of 67 requests failed (before: 0%)"
+      },
+      {
+       "id": "A2",
+       "text": "otter-cart: 32 error lines like \"request could not be completed\" (before: 0)"
+      },
+      {
+       "id": "L1",
+       "text": "otter-cart: 32 lines like \"request could not be completed\" (during the incident)"
+      },
+      {
+       "id": "Q22",
+       "text": "otter-cart: 67 requests, 32 failed (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "More detailed internal application stack traces or error logs from otter-cart to pinpoint why requests could not be completed."
+   ],
+   "removed": 0,
+   "summary": "A subset of requests to otter-cart failed with internal server errors during the incident window, causing dependent requests in tiger-web to fail with 500 status responses.",
+   "affected": [
+    "otter-cart",
+    "tiger-web"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "N02-cart-errors-15-percent",
+  "faults": [
+   "otter-cart errors"
+  ],
+  "wanted": [
+   "otter-cart"
+  ],
+  "opened_after_s": 187,
+  "incidents": [
+   "high: otter-cart: requests fail (1 more affected)"
+  ],
+  "causes": [
+   "otter-cart"
+  ],
+  "messages": [
+   "High: otter-cart: requests fail (1 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.6,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 3,
+   "problem": null,
+   "rules": [
+    "otter-cart"
+   ],
+   "steps": [
+    {
+     "why": "To check if recent configuration or upstream dependency issues exist.",
+     "what": "Inspect otter-cart application deployment configuration or environment variables.",
+     "needsApproval": true
+    },
+    {
+     "why": "To clear out transient faults causing the 500 internal errors.",
+     "what": "Restart otter-cart service.",
+     "needsApproval": true
+    }
+   ],
+   "tools": [
+    "error_logs",
+    "error_logs",
+    "service_details",
+    "code_changes",
+    "service_calls"
+   ],
+   "causes": [
+    {
+     "why": "otter-cart returns 500 errors causing failures in tiger-web calls.",
+     "kind": "errors",
+     "service": "otter-cart",
+     "evidence": [
+      {
+       "id": "L1",
+       "text": "otter-cart: 14 lines like \"request could not be completed\" (during the incident)"
+      },
+      {
+       "id": "L2",
+       "text": "tiger-web: 14 lines like \"otter-cart answered 500\" (during the incident)"
+      },
+      {
+       "id": "A1",
+       "text": "otter-cart: 13 of 92 requests failed (before: 0%)"
+      },
+      {
+       "id": "A3",
+       "text": "tiger-web: 13 of 86 requests failed (before: 0%)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "Exact exception stack traces or internal logs from otter-cart to pinpoint why requests could not be completed."
+   ],
+   "removed": 0,
+   "summary": "otter-cart began failing with internal errors ('request could not be completed'), causing tiger-web requests targeting it to fail with 500 status codes.",
+   "affected": [
+    "otter-cart",
+    "tiger-web"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "N03-pictures-slow",
+  "faults": [
+   "lynx-pictures slow"
+  ],
+  "wanted": [
+   "lynx-pictures"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: lynx-pictures: answers are slow (1 more affected)"
+  ],
+  "causes": [
+   "lynx-pictures"
+  ],
+  "messages": [
+   "High: lynx-pictures: answers are slow (1 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.6,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 4,
+   "problem": null,
+   "rules": [
+    "lynx-pictures"
+   ],
+   "steps": [
+    {
+     "why": "To identify if lynx-pictures is hitting resource bottlenecks or waiting on external resources.",
+     "what": "Check the resource usage and connection pools of lynx-pictures.",
+     "needsApproval": false
+    },
+    {
+     "why": "To clear any potential hanging connections or temporary state issues.",
+     "what": "Restart lynx-pictures service if necessary.",
+     "needsApproval": true
+    }
+   ],
+   "tools": [
+    "service_calls",
+    "service_details",
+    "service_details",
+    "error_logs",
+    "error_logs",
+    "code_changes",
+    "request_paths"
+   ],
+   "causes": [
+    {
+     "why": "lynx-pictures became extremely slow (p95 latency jumped from ~48 ms to 5,455 ms), causing dependent requests in tiger-web to time out and fail.",
+     "kind": "slow",
+     "service": "lynx-pictures",
+     "evidence": [
+      {
+       "id": "A1",
+       "text": "lynx-pictures: The slowest 5% of the requests took 5,000 ms or more (before: 48.87 ms)"
+      },
+      {
+       "id": "S8",
+       "text": "lynx-pictures: 0 of 87 calls failed, 63 were unusually slow, slowest 5% took 5,455 ms or more (during the incident)"
+      },
+      {
+       "id": "Q14",
+       "text": "lynx-pictures: 79 requests, 0 failed, slowest 5% took 5,000 ms or more (during the incident)"
+      },
+      {
+       "id": "P1",
+       "text": "39 failed requests look alike in the traces"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "More detailed internal error logs or metrics from lynx-pictures to determine why it became slow."
+   ],
+   "removed": 0,
+   "summary": "An increase in latency in lynx-pictures caused requests from tiger-web to slow down and fail.",
+   "affected": [
+    "tiger-web",
+    "lynx-pictures"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "N04-search-slow-a-third",
+  "faults": [
+   "heron-search slow"
+  ],
+  "wanted": [
+   "heron-search"
+  ],
+  "opened_after_s": 187,
+  "incidents": [
+   "high: heron-search: answers are slow (1 more affected)"
+  ],
+  "causes": [
+   "heron-search"
+  ],
+  "messages": [
+   "High: heron-search: answers are slow (1 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.7,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 4,
+   "problem": null,
+   "rules": [
+    "heron-search"
+   ],
+   "steps": [
+    {
+     "why": "To mitigate the increased latency in search requests",
+     "what": "Restart or scale up the heron-search service instances",
+     "needsApproval": true
+    }
+   ],
+   "tools": [
+    "service_details",
+    "service_details",
+    "service_calls",
+    "code_changes",
+    "error_logs",
+    "error_logs",
+    "error_logs"
+   ],
+   "causes": [
+    {
+     "why": "heron-search is slow by itself, reason not visible",
+     "kind": "slow",
+     "service": "heron-search",
+     "evidence": [
+      {
+       "id": "A1",
+       "text": "heron-search: The slowest 5% of the requests took 324 ms or more (before: 98.51 ms)"
+      },
+      {
+       "id": "A2",
+       "text": "tiger-web: The slowest 5% of the requests took 525 ms or more (before: 245 ms)"
+      },
+      {
+       "id": "D5",
+       "text": "tiger-web called heron-search 438 times, 0 failed (during the incident)"
+      },
+      {
+       "id": "Q5",
+       "text": "heron-search: 437 requests, 0 failed, slowest 5% took 324 ms or more (during the incident)"
+      },
+      {
+       "id": "Q32",
+       "text": "tiger-web: 437 requests, 0 failed, slowest 5% took 525 ms or more (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "low"
+    }
+   ],
+   "missing": [
+    "Internal profiling data for heron-search service"
+   ],
+   "removed": 0,
+   "summary": "Users experienced high latency on tiger-web and heron-search services during the incident window. The slowdown originates within heron-search itself, while underlying databases and downstream services remain healthy and fast.",
+   "affected": [
+    "tiger-web",
+    "heron-search"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "N05-search-down",
+  "faults": [
+   "heron-search down"
+  ],
+  "wanted": [
+   "heron-search"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "critical: heron-search: is not reachable (1 more affected)"
+  ],
+  "causes": [
+   "heron-search"
+  ],
+  "messages": [
+   "Critical: heron-search: is not reachable (1 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.57,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 7,
+   "problem": null,
+   "rules": [
+    "heron-search"
+   ],
+   "steps": [
+    {
+     "why": "To verify if the service process has crashed or is down.",
+     "what": "Check status of heron-search container or deployment",
+     "needsApproval": false
+    },
+    {
+     "why": "To restore service availability and resolve the reachability issue.",
+     "what": "Restart heron-search service",
+     "needsApproval": true
+    }
+   ],
+   "tools": [
+    "service_details",
+    "error_logs",
+    "code_changes",
+    "service_details",
+    "error_logs",
+    "service_calls"
+   ],
+   "causes": [
+    {
+     "why": "heron-search became completely unreachable during the incident window, causing all requests from tiger-web to fail.",
+     "kind": "not reachable",
+     "service": "heron-search",
+     "evidence": [
+      {
+       "id": "A1",
+       "text": "heron-search: 61 of 61 calls recorded by its callers failed (before: 0%), because it was not reachable"
+      },
+      {
+       "id": "A2",
+       "text": "heron-search: Not reachable from 18:12:42 UTC to the end of the window"
+      },
+      {
+       "id": "S5",
+       "text": "heron-search: 61 of 61 calls failed, 0 were unusually slow, slowest 5% took 4 ms or more (during the incident)"
+      },
+      {
+       "id": "D10",
+       "text": "tiger-web called heron-search 61 times, 61 failed (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "Container/process logs or deployment events for heron-search to determine why it crashed or became unreachable."
+   ],
+   "removed": 0,
+   "summary": "The heron-search service became completely unreachable during the incident window, causing all calls from tiger-web to fail with server errors.",
+   "affected": [
+    "tiger-web",
+    "heron-search"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "N06-database-full",
+  "faults": [
+   "db:mysql errors"
+  ],
+  "wanted": [
+   "db:mysql"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: the database mysql: database trouble (2 more affected)"
+  ],
+  "causes": [
+   "db:mysql"
+  ],
+  "messages": [
+   "High: the database mysql: database trouble (2 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.61,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 3,
+   "problem": null,
+   "rules": [
+    "db:mysql"
+   ],
+   "steps": [
+    {
+     "why": "To determine why 37 of 61 database calls failed during the incident window.",
+     "what": "Check database server status, logs, and query errors for db:mysql",
+     "needsApproval": false
+    }
+   ],
+   "tools": [
+    "service_calls",
+    "error_logs",
+    "error_logs",
+    "error_logs",
+    "code_changes",
+    "service_details",
+    "service_details"
+   ],
+   "causes": [
+    {
+     "why": "Database calls are failing, which causes otter-cart to fail requests, resulting in tiger-web errors.",
+     "kind": "database",
+     "service": "db:mysql",
+     "evidence": [
+      {
+       "id": "A1",
+       "text": "db:mysql: 37 of 61 database calls failed (before: 0%)"
+      },
+      {
+       "id": "D9",
+       "text": "otter-cart called db:mysql 61 times, 37 failed (during the incident)"
+      },
+      {
+       "id": "S2",
+       "text": "db:mysql: 37 of 61 calls failed, 0 were unusually slow, slowest 5% took 4 ms or more (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "MySQL error logs or connection status details"
+   ],
+   "removed": 0,
+   "summary": "Database failures in db:mysql caused requests in otter-cart to fail, leading to 500 error responses and failures in tiger-web.",
+   "affected": [
+    "tiger-web",
+    "otter-cart",
+    "db:mysql"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "N07-web-front-errors",
+  "faults": [
+   "tiger-web errors"
+  ],
+  "wanted": [
+   "tiger-web"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: tiger-web: requests fail"
+  ],
+  "causes": [
+   "tiger-web"
+  ],
+  "messages": [
+   "High: tiger-web: requests fail"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.62,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 4,
+   "problem": null,
+   "rules": [
+    "tiger-web"
+   ],
+   "steps": [
+    {
+     "why": "The service is throwing errors internally without underlying service failures.",
+     "what": "Restart the tiger-web service to clear any internal request handling or thread pool issues.",
+     "needsApproval": true
+    },
+    {
+     "why": "Internal failures began suddenly without dependency degradation.",
+     "what": "Check and roll back any unrecorded configuration or deployment changes on tiger-web if a restart does not resolve the issue.",
+     "needsApproval": true
+    }
+   ],
+   "tools": [
+    "error_logs",
+    "service_details",
+    "code_changes",
+    "service_details",
+    "service_details",
+    "service_details",
+    "service_details",
+    "request_paths",
+    "service_calls"
+   ],
+   "causes": [
+    {
+     "why": "tiger-web encountered server errors and logged 'request could not be completed', but all downstream services (heron-search, otter-cart, lynx-pictures, db:mysql) operated normally without errors or high latency.",
+     "kind": "errors",
+     "service": "tiger-web",
+     "evidence": [
+      {
+       "id": "A1",
+       "text": "tiger-web: 16 of 59 requests failed (before: 0%)"
+      },
+      {
+       "id": "A2",
+       "text": "tiger-web: 17 error lines like \"request could not be completed\" (before: 0)"
+      },
+      {
+       "id": "L1",
+       "text": "tiger-web: 17 lines like \"request could not be completed\" (during the incident)"
+      },
+      {
+       "id": "S14",
+       "text": "tiger-web: 17 of 59 calls failed, 0 were unusually slow, slowest 5% took 143 ms or more (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "medium"
+    }
+   ],
+   "missing": [
+    "Application source code or detailed stack traces for tiger-web to identify why requests failed internally."
+   ],
+   "removed": 0,
+   "summary": "During the incident window, tiger-web experienced 17 server errors and logged 'request could not be completed' (signs A1, A2, L1), while all downstream services and dependencies functioned normally.",
+   "affected": [
+    "tiger-web"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "N08-pictures-memory",
+  "faults": [
+   "lynx-pictures memory"
+  ],
+  "wanted": [
+   "lynx-pictures"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: lynx-pictures: memory is nearly full"
+  ],
+  "causes": [],
+  "messages": [
+   "High: lynx-pictures: memory is nearly full"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.57,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 5,
+   "problem": null,
+   "rules": [],
+   "steps": [
+    {
+     "why": "Memory utilization reached 98% of the limit.",
+     "what": "Restart the lynx-pictures service to clear its memory pressure.",
+     "needsApproval": true
+    },
+    {
+     "why": "To prevent future memory exhaustion.",
+     "what": "Increase the memory limit or optimize the image handling in lynx-pictures.",
+     "needsApproval": true
+    }
+   ],
+   "tools": [
+    "service_details",
+    "error_logs",
+    "code_changes",
+    "service_details",
+    "service_details",
+    "service_details",
+    "service_calls",
+    "error_logs"
+   ],
+   "causes": [
+    {
+     "why": "The memory usage of the lynx-pictures service spiked to 98% during the incident.",
+     "kind": "memory",
+     "service": "lynx-pictures",
+     "evidence": [
+      {
+       "id": "A1",
+       "text": "lynx-pictures: Memory reached 98% of the limit (before: 31%)"
+      },
+      {
+       "id": "M17",
+       "text": "lynx-pictures: memory 0.97 (highest 0.98) (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "detailed out-of-memory logs or crash dump from lynx-pictures"
+   ],
+   "removed": 0,
+   "summary": "During the incident, the lynx-pictures service suffered a severe memory shortage, reaching 98% utilization, while other services continued to run normally.",
+   "affected": [
+    "lynx-pictures"
+   ],
+   "agreement": "only the agent"
+  }
+ },
+ {
+  "id": "N09-search-cpu-only",
+  "faults": [
+   "heron-search cpu"
+  ],
+  "wanted": [
+   "heron-search"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "medium: heron-search: uses much more CPU than usual"
+  ],
+  "causes": [],
+  "messages": [],
+  "looks": 18,
+  "slowest_look_s": 0.65,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 2,
+   "problem": null,
+   "rules": [],
+   "steps": [
+    {
+     "why": "To ensure it has enough CPU capacity to handle search requests.",
+     "what": "Check the resource allocation and scaling configuration for heron-search.",
+     "needsApproval": false
+    },
+    {
+     "why": "To identify why CPU usage spiked.",
+     "what": "Inspect application logs or metrics inside heron-search for expensive search queries or algorithmic bottlenecks.",
+     "needsApproval": false
+    }
+   ],
+   "tools": [
+    "service_details",
+    "service_calls",
+    "error_logs",
+    "code_changes"
+   ],
+   "causes": [
+    {
+     "why": "CPU usage rose significantly from 0.02 to 1.64 cores during the incident window.",
+     "kind": "cpu",
+     "service": "heron-search",
+     "evidence": [
+      {
+       "id": "A1",
+       "text": "heron-search: CPU rose from 0.02 to 1.64 cores at 18:13:51 UTC"
+      },
+      {
+       "id": "M2",
+       "text": "heron-search: cpu 1.5 (highest 1.64) (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "Container resource limits or profiling data for heron-search"
+   ],
+   "removed": 0,
+   "summary": "The heron-search service experienced a sharp rise in CPU usage during the incident, impacting search performance and leading to high CPU utilization while other services remained normal.",
+   "affected": [
+    "heron-search",
+    "tiger-web"
+   ],
+   "agreement": "only the agent"
+  }
+ },
+ {
+  "id": "N11-little-traffic",
+  "faults": [
+   "otter-cart errors"
+  ],
+  "wanted": [
+   "otter-cart"
+  ],
+  "opened_after_s": 247,
+  "incidents": [
+   "high: otter-cart: requests fail (1 more affected)"
+  ],
+  "causes": [
+   "otter-cart"
+  ],
+  "messages": [
+   "High: otter-cart: requests fail (1 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.28,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 3,
+   "problem": null,
+   "rules": [
+    "otter-cart"
+   ],
+   "steps": [
+    {
+     "why": "To clear out any transient internal application errors or stuck states.",
+     "what": "Restart otter-cart service",
+     "needsApproval": true
+    },
+    {
+     "why": "To verify if database interaction caused the unhandled exceptions in otter-cart.",
+     "what": "Check database connectivity and query health from otter-cart to mysql",
+     "needsApproval": false
+    }
+   ],
+   "tools": [
+    "service_calls",
+    "error_logs",
+    "error_logs",
+    "code_changes",
+    "service_details",
+    "service_details"
+   ],
+   "causes": [
+    {
+     "why": "otter-cart is failing requests and throwing 'request could not be completed' errors.",
+     "kind": "errors",
+     "service": "otter-cart",
+     "evidence": [
+      {
+       "id": "A1",
+       "text": "otter-cart: 8 of 15 requests failed (before: 0%)"
+      },
+      {
+       "id": "A2",
+       "text": "otter-cart: 8 error lines like \"request could not be completed\" (before: 0)"
+      },
+      {
+       "id": "L1",
+       "text": "otter-cart: 8 lines like \"request could not be completed\" (during the incident)"
+      },
+      {
+       "id": "S11",
+       "text": "otter-cart: 8 of 16 calls failed, 0 were unusually slow, slowest 5% took 19 ms or more (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "more granular logs or database traces to see why otter-cart returns 500 errors"
+   ],
+   "removed": 0,
+   "summary": "An incident occurred where tiger-web received 500 errors when calling otter-cart, which itself failed with internal request completion errors.",
+   "affected": [
+    "tiger-web",
+    "otter-cart"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "N12-two-faults",
+  "faults": [
+   "lynx-pictures slow",
+   "otter-cart errors"
+  ],
+  "wanted": [
+   "lynx-pictures",
+   "otter-cart"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: otter-cart: requests fail (2 more affected)"
+  ],
+  "causes": [
+   "lynx-pictures",
+   "otter-cart"
+  ],
+  "messages": [
+   "High: otter-cart: requests fail (2 more affected)"
+  ],
+  "looks": 18,
+  "slowest_look_s": 0.59,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 3,
+   "problem": null,
+   "rules": [
+    "otter-cart",
+    "lynx-pictures"
+   ],
+   "steps": [
+    {
+     "why": "To identify why otter-cart requests are failing with \"request could not be completed\".",
+     "what": "Inspect detailed error logs and application-level metrics for otter-cart to diagnose the cause of the 500 server errors.",
+     "needsApproval": false
+    },
+    {
+     "why": "To pinpoint the cause of the high p95 latency in lynx-pictures.",
+     "what": "Check resource utilization, connection pools, and query performance for lynx-pictures to see why its latency spiked.",
+     "needsApproval": false
+    },
+    {
+     "why": "To restore normal error-free operation for otter-cart.",
+     "what": "Restart or scale up the otter-cart service if the errors persist due to resource exhaustion or deadlocks.",
+     "needsApproval": true
+    },
+    {
+     "why": "To return p95 response times to normal levels.",
+     "what": "Restart or optimize lynx-pictures if resource constraints are causing high latency.",
+     "needsApproval": true
+    }
+   ],
+   "tools": [
+    "service_details",
+    "service_details",
+    "service_details",
+    "service_calls",
+    "error_logs",
+    "code_changes"
+   ],
+   "causes": [
+    {
+     "why": "lynx-pictures became significantly slow by itself during the incident (p95 latency rose from ~49ms to over 2,193ms), causing dependent calls from tiger-web to slow down.",
+     "kind": "slow",
+     "service": "lynx-pictures",
+     "evidence": [
+      {
+       "id": "A1",
+       "text": "lynx-pictures: The slowest 5% of the requests took 2,193 ms or more (before: 49.35 ms)"
+      },
+      {
+       "id": "Q14",
+       "text": "lynx-pictures: 139 requests, 0 failed, slowest 5% took 2,193 ms or more (during the incident)"
+      },
+      {
+       "id": "S8",
+       "text": "lynx-pictures: 0 of 138 calls failed, 37 were unusually slow, slowest 5% took 1,591 ms or more (during the incident)"
+      },
+      {
+       "id": "D12",
+       "text": "tiger-web called lynx-pictures 138 times, 0 failed (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    },
+    {
+     "why": "otter-cart began failing requests and returning 500 errors to tiger-web during the incident window.",
+     "kind": "errors",
+     "service": "otter-cart",
+     "evidence": [
+      {
+       "id": "A2",
+       "text": "otter-cart: 24 of 172 requests failed (before: 0%)"
+      },
+      {
+       "id": "A3",
+       "text": "otter-cart: 25 error lines like \"request could not be completed\" (before: 0)"
+      },
+      {
+       "id": "A4",
+       "text": "tiger-web: 23 of 166 requests failed (before: 0%)"
+      },
+      {
+       "id": "A6",
+       "text": "tiger-web: 25 error lines like \"otter-cart answered 500\" (before: 0)"
+      },
+      {
+       "id": "L1",
+       "text": "otter-cart: 25 lines like \"request could not be completed\" (during the incident)"
+      },
+      {
+       "id": "L2",
+       "text": "tiger-web: 25 lines like \"otter-cart answered 500\" (during the incident)"
+      },
+      {
+       "id": "D10",
+       "text": "tiger-web called otter-cart 171 times, 25 failed (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "Internal logs and stack traces from otter-cart and lynx-pictures to determine the exact root cause of internal errors and slowness."
+   ],
+   "removed": 0,
+   "summary": "An incident occurred where tiger-web experienced high latency and request failures due to two separate underlying issues: lynx-pictures became severely slow by itself, and otter-cart started failing requests with 500 internal server errors.",
+   "affected": [
+    "tiger-web",
+    "otter-cart",
+    "lynx-pictures"
+   ],
+   "agreement": "same",
+   "namesChange": false
+  }
+ },
+ {
+  "id": "S02",
+  "faults": [
+   "order-service slow"
+  ],
+  "wanted": [
+   "order-service"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: order-service: answers are slow (1 more affected)"
+  ],
+  "causes": [
+   "order-service"
+  ],
+  "messages": [
+   "High: order-service: answers are slow (1 more affected)"
+  ],
+  "looks": 16,
+  "slowest_look_s": 0.47,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 5,
+   "problem": null,
+   "rules": [
+    "order-service"
+   ],
+   "steps": [
+    {
+     "why": "To determine why order-service suddenly became slow by itself without errors.",
+     "what": "Inspect order-service resource usage, configuration, or recent deployments/changes.",
+     "needsApproval": false
+    }
+   ],
+   "tools": [
+    "service_calls",
+    "service_details",
+    "code_changes",
+    "service_details",
+    "service_details",
+    "service_details",
+    "error_logs"
+   ],
+   "causes": [
+    {
+     "why": "order-service is slow by itself during the incident (p95 latency jumped from ~15ms to ~670-973ms), while downstream services like inventory-service and payment-service remain fast.",
+     "kind": "slow",
+     "service": "order-service",
+     "evidence": [
+      {
+       "id": "A2",
+       "text": "order-service: The slowest 5% of the requests took 974 ms or more (before: 24.28 ms)"
+      },
+      {
+       "id": "Q23",
+       "text": "order-service: 64 requests, 0 failed, slowest 5% took 974 ms or more (during the incident)"
+      },
+      {
+       "id": "S11",
+       "text": "order-service: 0 of 63 calls failed, 63 were unusually slow, slowest 5% took 670 ms or more (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "Source code or internal profiling/logs for order-service to identify the exact internal bottleneck causing its self-contained slowness."
+   ],
+   "removed": 0,
+   "summary": "During the incident, order-service became slow by itself, causing high latency in api-gateway while all other downstream dependencies remained healthy and fast.",
+   "affected": [
+    "api-gateway",
+    "order-service"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "S03",
+  "faults": [
+   "payment-service errors"
+  ],
+  "wanted": [
+   "payment-service"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: payment-service: requests fail (2 more affected)"
+  ],
+  "causes": [
+   "payment-service"
+  ],
+  "messages": [
+   "High: payment-service: requests fail (2 more affected)"
+  ],
+  "looks": 16,
+  "slowest_look_s": 0.58,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 6,
+   "problem": null,
+   "rules": [
+    "payment-service"
+   ],
+   "steps": [
+    {
+     "why": "To see why payment requests cannot be completed.",
+     "what": "Inspect payment-service application logs and database constraints if any",
+     "needsApproval": false
+    }
+   ],
+   "tools": [
+    "error_logs",
+    "error_logs",
+    "error_logs",
+    "code_changes",
+    "service_details",
+    "service_details",
+    "service_details"
+   ],
+   "causes": [
+    {
+     "why": "payment-service throws internal errors (request could not be completed) causing downstream failures in order-service and api-gateway.",
+     "kind": "errors",
+     "service": "payment-service",
+     "evidence": [
+      {
+       "id": "A5",
+       "text": "payment-service: 18 of 62 requests failed (before: 0%)"
+      },
+      {
+       "id": "A6",
+       "text": "payment-service: 19 error lines like \"request could not be completed\" (before: 0)"
+      },
+      {
+       "id": "L3",
+       "text": "payment-service: 19 lines like \"request could not be completed\" (during the incident)"
+      },
+      {
+       "id": "Q31",
+       "text": "payment-service: 62 requests, 18 failed (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [],
+   "removed": 0,
+   "summary": "An issue in payment-service caused requests to fail with internal errors, which bubbled up through order-service and api-gateway as 500 and 502 status codes.",
+   "affected": [
+    "api-gateway",
+    "order-service",
+    "payment-service"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "S04",
+  "faults": [
+   "payment-service down"
+  ],
+  "wanted": [
+   "payment-service"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "critical: payment-service: is not reachable (2 more affected)"
+  ],
+  "causes": [
+   "payment-service"
+  ],
+  "messages": [
+   "Critical: payment-service: is not reachable (2 more affected)"
+  ],
+  "looks": 16,
+  "slowest_look_s": 0.54,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 6,
+   "problem": null,
+   "rules": [
+    "payment-service"
+   ],
+   "steps": [
+    {
+     "why": "To restore service availability",
+     "what": "Restart payment-service container or deployment",
+     "needsApproval": true
+    },
+    {
+     "why": "To find out why it stopped responding",
+     "what": "Check payment-service container logs or orchestrator events for crash causes",
+     "needsApproval": false
+    }
+   ],
+   "tools": [
+    "service_calls",
+    "error_logs",
+    "code_changes",
+    "service_details"
+   ],
+   "causes": [
+    {
+     "why": "Payment-service became completely unreachable during the incident window, causing order-service and api-gateway requests to fail.",
+     "kind": "not reachable",
+     "service": "payment-service",
+     "evidence": [
+      {
+       "id": "A4",
+       "text": "payment-service: 63 of 63 calls recorded by its callers failed (before: 0%), because it was not reachable"
+      },
+      {
+       "id": "A5",
+       "text": "payment-service: Not reachable from 18:16:41 UTC to the end of the window"
+      },
+      {
+       "id": "B33",
+       "text": "payment-service: 13 metrics records (during the incident)"
+      },
+      {
+       "id": "G1",
+       "text": "payment-service: gap in http_request_duration_seconds"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "Container or pod termination logs for payment-service"
+   ],
+   "removed": 0,
+   "summary": "Payment-service became unreachable during the incident, causing order-service and api-gateway requests to fail with server errors.",
+   "affected": [
+    "api-gateway",
+    "order-service",
+    "payment-service"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "S05",
+  "faults": [
+   "db:postgresql down"
+  ],
+  "wanted": [
+   "db:postgresql"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: the database postgresql: database trouble (3 more affected)"
+  ],
+  "causes": [
+   "db:postgresql"
+  ],
+  "messages": [
+   "High: the database postgresql: database trouble (3 more affected)"
+  ],
+  "looks": 16,
+  "slowest_look_s": 0.5,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 5,
+   "problem": null,
+   "rules": [
+    "db:postgresql"
+   ],
+   "steps": [
+    {
+     "why": "Determine if the database crashed or was restarted.",
+     "what": "Check the status of the PostgreSQL container or service instance.",
+     "needsApproval": true
+    },
+    {
+     "why": "Restore database connectivity for inventory-service.",
+     "what": "Restart or recover the PostgreSQL database service if it is down.",
+     "needsApproval": true
+    }
+   ],
+   "tools": [
+    "service_calls",
+    "error_logs",
+    "code_changes",
+    "service_details",
+    "error_logs",
+    "error_logs"
+   ],
+   "causes": [
+    {
+     "why": "The database became unreachable during the incident, causing inventory-service calls to fail, which in turn caused order-service and api-gateway to fail.",
+     "kind": "database",
+     "service": "db:postgresql",
+     "evidence": [
+      {
+       "id": "A4",
+       "text": "db:postgresql: 61 of 61 database calls failed (before: 0%), because it was not reachable"
+      },
+      {
+       "id": "D10",
+       "text": "inventory-service called db:postgresql 61 times, 61 failed (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "Database infrastructure logs or metrics explaining why postgresql became unreachable (e.g., container crash, network partition)."
+   ],
+   "removed": 0,
+   "summary": "The PostgreSQL database became unreachable, causing inventory-service requests to fail and triggering cascading failures up to order-service and api-gateway.",
+   "affected": [
+    "api-gateway",
+    "order-service",
+    "inventory-service",
+    "db:postgresql"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "S06a",
+  "faults": [
+   "payment-service cpu"
+  ],
+  "wanted": [
+   "payment-service"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: payment-service: answers are slow (2 more affected)"
+  ],
+  "causes": [
+   "payment-service"
+  ],
+  "messages": [
+   "High: payment-service: answers are slow (2 more affected)"
+  ],
+  "looks": 16,
+  "slowest_look_s": 0.59,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 6,
+   "problem": null,
+   "rules": [
+    "payment-service"
+   ],
+   "steps": [
+    {
+     "why": "To understand why the CPU usage increased in payment-service.",
+     "what": "Inspect payment-service resource allocation and logs or performance profiling to see what caused the CPU spike.",
+     "needsApproval": false
+    }
+   ],
+   "tools": [
+    "service_details",
+    "service_details",
+    "service_details",
+    "code_changes",
+    "error_logs",
+    "service_calls"
+   ],
+   "causes": [
+    {
+     "why": "Payment-service experienced high CPU usage during the incident, causing its latency to spike which in turn slowed down order-service and api-gateway.",
+     "kind": "cpu",
+     "service": "payment-service",
+     "evidence": [
+      {
+       "id": "A3",
+       "text": "payment-service: CPU rose from 0.06 to 0.54 cores at 18:17:33 UTC"
+      },
+      {
+       "id": "A4",
+       "text": "payment-service: The slowest 5% of the requests took 473 ms or more (before: 4.76 ms)"
+      },
+      {
+       "id": "Q32",
+       "text": "payment-service: 69 requests, 0 failed, slowest 5% took 473 ms or more (during the incident)"
+      },
+      {
+       "id": "S14",
+       "text": "payment-service: 0 of 65 calls failed, 63 were unusually slow, slowest 5% took 338 ms or more (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [],
+   "removed": 0,
+   "summary": "Payment-service suffered a CPU usage spike leading to high request latency, which propagated upstream through order-service and api-gateway.",
+   "affected": [
+    "payment-service",
+    "order-service",
+    "api-gateway"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "S06b",
+  "faults": [
+   "order-service memory"
+  ],
+  "wanted": [],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: order-service: memory is nearly full"
+  ],
+  "causes": [],
+  "messages": [
+   "High: order-service: memory is nearly full"
+  ],
+  "looks": 16,
+  "slowest_look_s": 0.5,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 3,
+   "problem": null,
+   "rules": [],
+   "steps": [
+    {
+     "why": "Mitigates high memory consumption issue",
+     "what": "Restart order-service to clear memory usage",
+     "needsApproval": true
+    },
+    {
+     "why": "Prevents future memory exhaustion issues",
+     "what": "Increase the memory limit or optimize memory footprint for order-service",
+     "needsApproval": true
+    }
+   ],
+   "tools": [
+    "service_details",
+    "error_logs",
+    "code_changes",
+    "service_details",
+    "service_details",
+    "service_details",
+    "service_details"
+   ],
+   "causes": [
+    {
+     "why": "Memory utilization of order-service spiked to 91% during the incident window, marking a significant increase from its baseline of 28%.",
+     "kind": "memory",
+     "service": "order-service",
+     "evidence": [
+      {
+       "id": "A1",
+       "text": "order-service: Memory reached 91% of the limit (before: 28%)"
+      },
+      {
+       "id": "M26",
+       "text": "order-service: memory 0.9 (highest 0.91) (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "container memory limit configurations or profiling dumps from order-service"
+   ],
+   "removed": 0,
+   "summary": "During the incident, order-service experienced high memory consumption, reaching 91% of its limit, while other services and components remained healthy and responsive.",
+   "affected": [
+    "order-service"
+   ],
+   "agreement": "only the agent"
+  }
+ },
+ {
+  "id": "S07",
+  "faults": [
+   "payment-service slow"
+  ],
+  "wanted": [
+   "payment-service"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: payment-service: answers are slow (2 more affected)"
+  ],
+  "causes": [
+   "payment-service"
+  ],
+  "messages": [
+   "High: payment-service: answers are slow (2 more affected)"
+  ],
+  "looks": 16,
+  "slowest_look_s": 0.51,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 4,
+   "problem": null,
+   "rules": [
+    "payment-service"
+   ],
+   "steps": [
+    {
+     "why": "To restore service and resolve the high latency causing timeouts downstream.",
+     "what": "Restart payment-service or investigate payment-service performance issues",
+     "needsApproval": true
+    }
+   ],
+   "tools": [
+    "service_calls",
+    "error_logs",
+    "code_changes",
+    "service_details",
+    "service_details",
+    "service_details",
+    "error_logs",
+    "error_logs",
+    "error_logs"
+   ],
+   "causes": [
+    {
+     "why": "payment-service is slow by itself during the incident, causing order-service and api-gateway to fail and time out.",
+     "kind": "slow",
+     "service": "payment-service",
+     "evidence": [
+      {
+       "id": "A5",
+       "text": "payment-service: The slowest 5% of the requests took 5,000 ms or more (before: 4.76 ms)"
+      },
+      {
+       "id": "Q32",
+       "text": "payment-service: 59 requests, 0 failed, slowest 5% took 5,000 ms or more (during the incident)"
+      },
+      {
+       "id": "S14",
+       "text": "payment-service: 0 of 61 calls failed, 61 were unusually slow, slowest 5% took 5,939 ms or more (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "medium"
+    }
+   ],
+   "missing": [
+    "application logs from payment-service and order-service containing exact error text or stack traces"
+   ],
+   "removed": 0,
+   "summary": "An incident occurred where payment-service became extremely slow, causing requests in order-service and api-gateway to time out and fail with server errors.",
+   "affected": [
+    "api-gateway",
+    "order-service",
+    "payment-service"
+   ],
+   "agreement": "same"
+  }
+ },
+ {
+  "id": "S08",
+  "faults": [
+   "payment-service errors",
+   "inventory-service slow"
+  ],
+  "wanted": [
+   "inventory-service",
+   "payment-service"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: payment-service: requests fail (3 more affected)"
+  ],
+  "causes": [
+   "inventory-service",
+   "payment-service"
+  ],
+  "messages": [
+   "High: payment-service: requests fail (3 more affected)"
+  ],
+  "looks": 16,
+  "slowest_look_s": 0.71,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 3,
+   "problem": null,
+   "rules": [
+    "payment-service",
+    "inventory-service"
+   ],
+   "steps": [
+    {
+     "why": "To find out why payment-service returns 500 errors.",
+     "what": "Check the deployment configuration or logs of payment-service for internal exceptions during the incident window.",
+     "needsApproval": true
+    },
+    {
+     "why": "To confirm error rates drop back to zero.",
+     "what": "Monitor payment-service after any potential restart or fix.",
+     "needsApproval": false
+    }
+   ],
+   "tools": [
+    "error_logs",
+    "code_changes",
+    "service_details",
+    "service_calls"
+   ],
+   "causes": [
+    {
+     "why": "Payment-service throws internal errors (request could not be completed) for requests, which causes order-service and api-gateway to fail.",
+     "kind": "errors",
+     "service": "payment-service",
+     "evidence": [
+      {
+       "id": "A7",
+       "text": "payment-service: 30 of 63 requests failed (before: 0%)"
+      },
+      {
+       "id": "A8",
+       "text": "payment-service: 30 error lines like \"request could not be completed\" (before: 0)"
+      },
+      {
+       "id": "L3",
+       "text": "payment-service: 30 lines like \"request could not be completed\" (during the incident)"
+      },
+      {
+       "id": "Q31",
+       "text": "payment-service: 63 requests, 30 failed (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "Internal code exception or dependency detail inside payment-service since logs only say request could not be completed without stack traces."
+   ],
+   "removed": 0,
+   "summary": "An incident occurred where payment-service started returning internal errors, causing order-service and api-gateway to fail requests with 500/502 errors.",
+   "affected": [
+    "api-gateway",
+    "order-service",
+    "payment-service"
+   ],
+   "agreement": "partly"
+  }
+ },
+ {
+  "id": "S10",
+  "faults": [
+   "payment-service errors"
+  ],
+  "wanted": [
+   "payment-service"
+  ],
+  "opened_after_s": 127,
+  "incidents": [
+   "high: payment-service: requests fail (2 more affected)"
+  ],
+  "causes": [
+   "payment-service"
+  ],
+  "messages": [
+   "High: payment-service: requests fail (2 more affected)",
+   "Working again"
+  ],
+  "looks": 23,
+  "slowest_look_s": 0.66,
+  "agent": {
+   "model": "gemini-3.5-flash-lite",
+   "requests": 5,
+   "problem": null,
+   "rules": [
+    "payment-service"
+   ],
+   "steps": [
+    {
+     "why": "To determine the root cause of the payment-service internal errors.",
+     "what": "Check payment-service application logs and database/external dependency status during the incident window.",
+     "needsApproval": true
+    },
+    {
+     "why": "To recover the service if it is stuck in a bad state.",
+     "what": "Restart payment-service if transient issues persist.",
+     "needsApproval": true
+    }
+   ],
+   "tools": [
+    "error_logs",
+    "code_changes",
+    "service_details",
+    "service_calls",
+    "error_logs"
+   ],
+   "causes": [
+    {
+     "why": "Payment-service itself starts failing requests with internal errors saying 'request could not be completed', causing order-service and api-gateway to fail.",
+     "kind": "errors",
+     "service": "payment-service",
+     "evidence": [
+      {
+       "id": "A5",
+       "text": "payment-service: 47 of 238 requests failed (before: 0%)"
+      },
+      {
+       "id": "A6",
+       "text": "payment-service: 47 error lines like \"request could not be completed\" (before: 0)"
+      },
+      {
+       "id": "L3",
+       "text": "payment-service: 47 lines like \"request could not be completed\" (during the incident)"
+      },
+      {
+       "id": "Q31",
+       "text": "payment-service: 238 requests, 47 failed (during the incident)"
+      }
+     ],
+     "supported": true,
+     "confidence": "high"
+    }
+   ],
+   "missing": [
+    "Internal stack traces or application logs detailing why payment-service encounters errors during the incident window."
+   ],
+   "removed": 0,
+   "summary": "An incident occurred where payment-service started returning internal errors (500), causing order-service and api-gateway to fail 47 requests during the incident window.",
+   "affected": [
+    "api-gateway",
+    "order-service",
+    "payment-service"
+   ],
+   "agreement": "same"
+  }
+ }
+]

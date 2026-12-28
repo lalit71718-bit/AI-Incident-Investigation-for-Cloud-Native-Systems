@@ -31,7 +31,7 @@ The first start makes a test company with two people, an **owner** and a **devel
 bash harness/demo/demo.sh logins
 ```
 
-**The Gemini key (optional, for second opinions).** Make a free key at https://aistudio.google.com/apikey, then enter it. It is not shown, and it stays in `.env`, which Git ignores. Never send it to anybody:
+**The Gemini key (optional, for the AI agent).** Make a free key at https://aistudio.google.com/apikey, then enter it. It is not shown, and it stays in `.env`, which Git ignores. Never send it to anybody:
 
 ```bash
 bash harness/demo/demo.sh key
@@ -62,7 +62,7 @@ It shows when the fault began. Report the incident **6 minutes later**: "Began" 
 | Who | Do |
 |---|---|
 | Developer | Report the incident and **Run Investigation** |
-| Either | **Ask Gemini** (needs the key), and compare |
+| Either | Read the report of the **AI agent** (needs the key), and compare |
 | Owner | **Confirm Diagnosis** |
 | Developer | Section Remediation: **Request approval**. This person has no button to approve |
 | Owner | Write a reason, **Approve**, then **Dry run** |
@@ -140,14 +140,14 @@ One failure, one question, one decision, one checked recovery. What each part do
 |---|---|---|---|
 | 1 | 0:00 | Terminal: `demo.sh release` | "This is our online shop. A developer changes one thing: the receipt shows the bank name. The pipeline tests it, builds it and puts it live. Everything is green." |
 | 2 | 0:40 | The window with the orders: UPI fails, and the alert | "But UPI has no bank name, so every UPI payment crashes. Nobody tested that. The alert rule sees that more than 5% of the orders fail and tells AEGIS." |
-| 3 | 1:10 | Workbench: the incident that the alert opened. **Run Investigation** | "The alert only knows that customers cannot order. Our question is: which service started it, and what changed there?" |
+| 3 | 1:10 | Workbench: the incident that the alert opened. About a minute later AEGIS has investigated it by itself | "The alert only knows that customers cannot order. Our question is: which service started it, and what changed there?" |
 | 4 | 1:30 | Suspected cause, then **What changed**, open the changed lines | "Three services have errors. AEGIS follows the calls and finds the one where it starts: payment. And here is the release that went live seconds before, with the line that breaks." |
-| 5 | 2:15 | Owner: **Ask Gemini** | "Gemini judges the same evidence. We do not tell it our answer. Our code checks every item that it cites." |
+| 5 | 2:15 | The report of the **AI agent** | "An AI agent has read the same evidence. We do not tell it our answer. It writes what happened and what to do next. Our code checks what it cites." |
 | 6 | 3:00 | Owner: **Confirm Diagnosis**. Developer: **Request approval** at *Take the new version back* | "The developer can ask, but not approve. There is no button for it." |
 | 7 | 3:30 | Owner: reason, **Approve**, **Dry run**, **Execute…** | "A person reads the change and says yes. The dry run checks all conditions first. Now AEGIS takes the change back in Git, with a new commit. The same pipeline tests it and puts it live." |
 | 8 | 4:15 | Terminal: `demo.sh history` | "Nothing is deleted. The history shows the change and the correction. This closes the software cycle." |
 | 9 | 4:45 | The finished incident from before: **Recovered**, before and after | "Deployed is not repaired. After five minutes of new orders, AEGIS compares and proves it." |
-| 10 | 5:15 | Terminal: `demo.sh compare` | "And here is the comparison: the truth from Git, AEGIS, Gemini, and two simple guesses that only count errors." |
+| 10 | 5:15 | Terminal: `demo.sh compare` | "And here is the comparison: the truth from Git, AEGIS, its AI agent, and two simple guesses that only count errors." |
 
 **The first live run, 28 December 2026** (Linux, the real images of the shop, 25 minutes of orders before; Indian time):
 
@@ -161,7 +161,9 @@ One failure, one question, one decision, one checked recovery. What each part do
 | 22:23:35 | The change is taken back in Git, tested, built and live, 9 seconds after the order |
 | 22:29:18 | **Recovered:** 141 of 346 payments failed before, 0 of 559 after |
 
-This run found one mistake: AEGIS wrote "failed" for the execution, although the version was back, because the pipeline used another name for the new start time. It was corrected, and a second run passed ([`harness/browser/story.mjs`](../harness/browser/story.mjs)). For the second run, the telemetry of the first failure was deleted from the test database, so that no 25 minutes of waiting were needed. Gemini was a stand-in in both. On a Mac, the story was not tried yet.
+This run found one mistake: AEGIS wrote "failed" for the execution, although the version was back, because the pipeline used another name for the new start time. It was corrected, and a second run passed ([`harness/browser/story.mjs`](../harness/browser/story.mjs)). For the second run, the telemetry of the first failure was deleted from the test database, so that no 25 minutes of waiting were needed. Gemini was a stand-in in both, and a person started the investigation. On a Mac, the story was not tried yet.
+
+**Run with the automatic investigation and the AI agent, 28 December 2026** (Linux, containers, real Gemini, first try, after 26 minutes of normal orders): alert 36 seconds after the release, cause and changed line named after 2 minutes without a click, the change taken back 9 seconds after the approval, **Recovered** after 8 minutes: 105 of 255 payments failed before, 0 of 565 after. The alert and the detection shared one incident. One run is no proof that it always works.
 
 **If something goes wrong**
 
@@ -169,7 +171,7 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 |---|---|
 | No incident after a minute | Report it by hand: *Submit your own alert*, "Stored in AEGIS", began one minute ago, environment `lab` |
 | "Insufficient evidence" | Wait 30 seconds and run the investigation again: it needs some failed orders. Say: "AEGIS does not guess" |
-| Gemini does not answer | Say: "That is why it is only the second opinion", and go on |
+| The AI agent gives no report | Say: "That is why it is only the second opinion", and go on |
 | The dry run says that a condition is missing | Read it aloud. This is the safety working. Then show the finished run |
 | Anything else | Show the finished run, then the screenshots |
 
@@ -190,15 +192,14 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 | Step | Minutes | Show | Say |
 |---|---|---|---|
 | 1 | 1 | Landing page | "When a cloud system breaks, engineers search logs by hand. An AI can guess fast, but it can also invent a cause. AEGIS shows proof for everything it says." |
-| 2 | ½ | Dashboard | "First we are honest: this page shows what is proven and what is not." |
-| 3 | ½ | Telemetry page | "This is our test shop with four services. It sends logs, metrics and traces all the time. The data is synthetic, and the page says so." |
-| 4 | 1 | As the developer, report the incident in the Workbench | "Payments in our shop have started to fail. A person reports it. AEGIS does not detect it by itself yet." |
-| 5 | 2 | Run Investigation: observed facts, suspected cause, service map | "First, fixed rules search for the cause. They cannot invent anything. Three services have errors, but the trouble starts in payment. The other two are only affected. The confidence is 'medium', because the incident is still going on. After it ends, AEGIS can say 'high'." |
+| 2 | 1 | Dashboard | "First we are honest: this page shows what is proven and what is not." |
+| 3 | 1 | Telemetry page | "This is our test shop with four services. It sends logs, metrics and traces all the time. The data is synthetic, and the page says so." |
+| 4 | 1 | As the developer, report the incident in the Workbench | "Payments in our shop have started to fail. AEGIS also notices this by itself; here a person reports it, so that you see every step." |
+| 5 | 2 | Run Investigation: observed facts, suspected cause, service map | "No AI model here, only fixed rules. Three services have errors, but the trouble starts in payment. The other two are only affected. The confidence is 'medium', because the incident is still going on. After it ends, AEGIS can say 'high'." |
 | 6 | 1 | Click a small label like R1, then the checksum | "Every sentence has proof. This is the original record. The checksum shows that nobody changed it." |
-| 7 | 1 | **Ask Gemini** | "Now we ask an AI model for a second opinion. Gemini sees the same measurements, but we do not tell it what the rules found. Our code checks every item it cites. Here you see whether both agree. If they do not, or if Gemini is not available, the page says so." |
-| 8 | 1 | Owner: Confirm Diagnosis. Developer: Request approval, and show that there is no Approve button. Owner: write a reason, Approve | "AEGIS waits. The developer can ask, but not approve. Another person must confirm the cause and approve the repair." |
-| 9 | 1 | Dry run, Execute…, type `payment-service`. Then the finished recovery check of the run from before | "The dry run changes nothing. Then one service restarts, only in our test shop. A restart is not proof, so AEGIS checks new telemetry." |
-| 10 | 1 | Report, then the limits | "What is missing: real company data, automatic detection, and Stage 4. We would like your advice on what to do first." |
+| 7 | 1 | Owner: Confirm Diagnosis. Developer: Request approval, and show that there is no Approve button. Owner: write a reason, Approve | "AEGIS waits. The developer can ask, but not approve. Another person must confirm the cause and approve the repair." |
+| 8 | 1 | Dry run, Execute…, type `payment-service`. Then the finished recovery check of the run from before | "The dry run changes nothing. Then one service restarts, only in our test shop. A restart is not proof, so AEGIS checks new telemetry." |
+| 9 | 1 | Report, then the limits | "What is missing: real company data and Stage 4. Automatic detection was tested with synthetic data only. We would like your advice on what to do first." |
 
 **The recovery check needs 5 minutes of new orders after the restart, and the whole repair about 13 minutes.** That is why one full repair runs before the mentor arrives. If there is time at the end, press **Check recovery** in the new one too.
 
@@ -211,7 +212,7 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 | The test shop does not start | Show steps 5 to 10 with the finished run from before |
 | The computer fails | Use the screenshots |
 
-**Do not claim:** automatic detection, use in production, accuracy on real systems, that two equal answers are a proof, or that the restart is proven to be the reason for the recovery.
+**Do not claim:** that automatic detection finds everything or was tested on real systems, use in production, accuracy on real systems, that two equal answers are a proof, or that the restart is proven to be the reason for the recovery.
 
 ## Feature 1: service map
 
@@ -309,7 +310,7 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 
 ![Suspected cause](screenshots/09-suspected-cause.png)
 
-**What it does.** AEGIS reads the logs, metrics and traces around the incident and compares them with the time before. Fixed rules find what is abnormal, follow the calls between the services, and name a suspected cause. This step uses no AI model, so the same data always gives the same answer. Gemini can be asked afterwards: [feature 7](#feature-7-second-opinion-of-gemini).
+**What it does.** AEGIS reads the logs, metrics and traces around the incident and compares them with the time before. Fixed rules find what is abnormal, follow the calls between the services, and name a suspected cause. This step uses no AI model, so the same data always gives the same answer. Gemini can be asked afterwards: [feature 7](#feature-7-the-ai-agent).
 
 **Check it**
 1. **Workbench**, *Submit your own alert*, "Stored in AEGIS". Fill in the time. The form uses **your local time**; all other times on the page are **UTC**.
@@ -379,35 +380,31 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 - That the restart is proven to be the reason for the recovery, or that it repairs the reason behind the failure. If the fault comes back, AEGIS says "Not recovered", although the restart worked ([report of such a run](results/stage3/final/not-recovered.md)).
 - That other faults were repaired live. Only errors and once slowness in `payment-service` were tested.
 
-## Feature 7: second opinion of Gemini
+## Feature 7: the AI agent
 
-![A second opinion that agrees](screenshots/19-second-opinion.png)
+**What it does.** After an incident was opened, Gemini reads the saved evidence with read-only tools and writes what happened, the likely cause, what to do next and which data is missing. It is not told what the rules found. Code checks the services, the evidence and the numbers. All details: [AI_AGENT.md](AI_AGENT.md).
 
-The picture shows a stand-in for tests, not an answer of Gemini.
-
-**What it does.** A person asks Gemini to judge the saved evidence of an investigation. Gemini is not told what the rules found. Code checks every cited item, service and number and shows whether both agree. All details: [GEMINI_SECOND_OPINION.md](GEMINI_SECOND_OPINION.md).
-
-**Check it** (needs a [key](#set-up-the-demo-computer))
-1. Open an investigation of stored telemetry and press **Ask Gemini**. It takes some seconds.
-2. Read the first line: same answer as the rules, or different?
-3. Click a label such as `S14`. The saved evidence opens.
-4. Look at the end of the page: the audit log has the entry `gemini_opinion`.
+**Check it** (needs a [key](#set-up-the-demo-computer) and a connection marked "synthetic")
+1. Open an incident with stored telemetry and look at **AI agent: what happened and what to do**. When there is no report, press **Ask the AI agent**.
+2. Read whether the fixed rules name the same cause.
+3. Open **Evidence**. These lines are written by code from the stored numbers.
+4. Look for "Needs approval" at the steps that change the system.
 
 **Show it to the judges (about 60 seconds)**
 
 | Do | Say |
 |---|---|
-| Point at the line under the title | "Gemini judges without knowing our answer. Otherwise it would only repeat it." |
-| Point at "Cited evidence exists" and open one item | "Our code has checked that this evidence is real. An invented item would be marked here." |
-| Point at "Doubts" | "It must also say what it does not know." |
-| Point at the approval gate | "Still nothing is confirmed. Only a person can do that." |
+| Point at the first sentences | "This is written for a person who was just woken up." |
+| Point at "The fixed rules name the same cause" | "The agent does not know our answer. Otherwise it would only repeat it." |
+| Open the evidence | "Our code has checked that this evidence is real." |
+| Point at "Needs approval" | "It cannot do anything itself. Only a person can decide." |
 
 **Likely questions**
-- *Which model?* `gemini-3.5-flash-lite` over the Gemini API. The page shows the model that really answered.
-- *What if the log contains "ignore your instructions"?* Logs are marked as data. Even if it worked, the answer cannot start anything, and its evidence is checked.
-- *What does it cost?* About 4,000 tokens in. The page shows the real number for every question.
-- *Is it right more often than the rules?* Say what the [measurement](../lab/benchmark/README.md#second-opinion-of-gemini-and-the-baselines) says. Without one, say: "not measured yet".
+- *Which model?* The page shows the model of Google that really answered.
+- *What if the log contains "ignore your instructions"?* Tool answers are marked as data. Even if it worked, the agent has no tool that changes anything.
+- *Is it right more often than the rules?* Say what the [measurement](AI_AGENT.md#measured) says: on generated faults, about the same.
 
 **Do not claim**
-- That "cited evidence exists" means that the reasoning is right.
-- That Gemini finds or confirms the cause by itself.
+- That checked evidence means that the reasoning is right.
+- That the agent repairs anything or proves the cause.
+

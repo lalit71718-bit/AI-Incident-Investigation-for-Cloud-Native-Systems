@@ -13,7 +13,7 @@ Checks whether AEGIS finds the right cause for faults whose cause is known. Ever
 | `unseen-checksums.json` | SHA-256 checksums of the sealed variants. The variants themselves are not in the repository |
 | `score.py` | The eight checks of one answer, each on its own |
 | `proof.py` | Counts everything in a saved snapshot again, from the raw records and without any code of AEGIS |
-| `opinion.py`, `test_opinion.py` | Gemini, the rules and two simple baselines on the same faults |
+| `baselines.py`, `test_baselines.py` | The rules and two simple guesses on the same faults |
 | `live.py`, `unseen.py`, `aegis.py` | Run the 30 live runs, and the unseen variants once |
 | `test_benchmark.py`, `test_score.py` | Tests: `python -m pytest lab/benchmark` |
 
@@ -113,14 +113,13 @@ python lab/benchmark/seal.py --pack my-variants/*.json --author independent --ou
 | `gaps` | `logs`, `metrics` or `traces` of a service that never arrived |
 | `enough_data` | `false` only if there are too few requests to name a cause |
 
-## Second opinion of Gemini, and the baselines
+## The rules beside two simple guesses
 
-`opinion.py` sends the same synthetic faults to all four methods and compares their answers with the known truth. Gemini gets only what the [second opinion](../../docs/GEMINI_SECOND_OPINION.md) sends.
+`baselines.py` sends the same synthetic faults to all three methods and compares their answers with the known truth. The AI agent is measured by `detect.py --agent` ([results](../../docs/AI_AGENT.md#measured)).
 
 | Method | What it does |
 |---|---|
 | Fixed rules of AEGIS | The normal investigation |
-| Gemini, second opinion | One question about each investigation, without the answer of the rules |
 | Most error lines | Blames the service with the most error lines in its log |
 | Worst numbers | Blames the service with the most failed requests or the largest slowdown |
 
@@ -131,12 +130,12 @@ AEGIS_REQUIRE_AUTH=1 AEGIS_TELEMETRY_MAX_RECORDS=1000000 AEGIS_TELEMETRY_MAX_MB=
 ```
 
 ```bash
-python lab/benchmark/opinion.py --api http://localhost:8010 --out gemini-1.jsonl --fresh 20 --price-in 0.30 --price-out 2.50
+python lab/benchmark/baselines.py --api http://localhost:8010 --out rules-1.jsonl --fresh 100
 ```
 
-This asks Gemini 31 times: the 11 known scenarios and 20 new random ones. The key is read by AEGIS from `.env`, not by this program. After three questions in a row without an answer it stops and says INCOMPLETE. The prices are Google's for `gemini-3.5-flash-lite` as noted in `backend/app/known_benchmark.py`; check them first. On a free key nothing is charged. `--without-gemini` needs no key, and `--seed` repeats the random faults of an earlier run.
+`--seed` repeats the random faults of an earlier run. No key is needed.
 
-### Results without Gemini (28 December 2026)
+### Results (28 December 2026)
 
 The 11 known scenarios and 100 new random ones, seed `10414523267593`, all counted, none left out. Raw results: `results/baselines-2026-12-28.jsonl`.
 
@@ -147,10 +146,6 @@ The 11 known scenarios and 100 new random ones, seed `10414523267593`, all count
 | Worst numbers | 22 | names none | 54 | 0 |
 
 **How to read this.** The generator was written by Claude, who also wrote the rules, so the set is **not independent**, and generated data is cleaner than a real system. In the live test shop the same rules were right in 20 of 23 runs. The table shows that guessing from error lines or from the worst numbers mostly blames a victim. It does not show how good AEGIS is on real systems. Two separate problems at once count as right only when both are named; the baselines can name only one.
-
-### Results with Gemini
-
-**Not measured yet.** Nobody has run it with a real key.
 
 ## Results of the 30 official live runs (27 December 2026)
 

@@ -1,4 +1,4 @@
-"""The newest incident of the demo company: the truth beside AEGIS, Gemini and two simple guesses, and how long every step took. Needs httpx.
+"""The newest incident of the demo company: the truth beside AEGIS, its AI agent and two simple guesses, and how long every step took. Needs httpx.
 
     python lab/compare.py [incident id]
 
@@ -67,7 +67,8 @@ def main() -> None:
     causes = [c for p in content["result"]["analysis"]["problems"] for c in p["causes"]]
     rec = q["recommendation"] if q else next(iter(view["recommendations"]), None)
     release = (rec or {}).get("release")
-    said = next((o for o in run.get("opinions") or [] if o["opinion"]), None)
+    last = boss.call(f"{base}/agent")["last"]
+    said = last["report"] if last else None
     guess, real = guesses(content), truth()
     say = lambda c: f"{c['service']} {FAILURE.get(c['failure'], c['failure'])}, confidence {c['confidence']}"  # noqa: E731
 
@@ -75,7 +76,7 @@ def main() -> None:
     rows = [("The truth (from Git)", f"payment-service answers with errors, because of commit {real['commit'][:7]}" if real else "not known: the shop has no bad release"),
             ("AEGIS, fixed rules", "; ".join(map(say, causes)) or "names no cause"),
             ("  and the change", f"commit {release['commit'][:7]} \"{release['title']}\", live {'right' if release['secondsBefore'] < 5 else str(release['secondsBefore']) + ' seconds'} before the first failure" if release and release["commit"] else "no release fits"),
-            ("Gemini, second opinion", ("; ".join(map(say, said["opinion"]["causes"])) or f"names no cause ({said['opinion']['answer']})") + f" ({said['servedModel'] or said['model']})" if said else "not asked for this investigation"),
+            ("AI agent (Gemini)", ("; ".join(f"{c['service']}: {c['kind']}, confidence {c['confidence']}" for c in said["causes"]) or "names no cause") + f" ({last['model']})" if said else "no report for this incident"),
             ("Guess 1: most error lines", guess["lines"]), ("Guess 2: most failed requests", guess["share"])]
     for name, text in rows:
         print(f"  {name:<30} {text}")

@@ -6,7 +6,7 @@ import { filterItems, NO_FILTER, type EvidenceFilter, type ViewItem } from "@/li
 export type Citation = { id: string; service?: string; verified: boolean; reason?: string; item?: ViewItem };
 
 const field =
-  "rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fbfaf6] px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-[#e048c4]";
+  "rounded-xl border border-ui-line2 bg-ui-field px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-ui-focus";
 
 /** Telemetry viewer with filters, plus drill-down from a citation (or any line) to the full redacted record. */
 export function EvidencePanel({ items, citations, sourceLabel }: { items: ViewItem[]; citations: Citation[]; sourceLabel: string }) {
@@ -36,7 +36,7 @@ export function EvidencePanel({ items, citations, sourceLabel }: { items: ViewIt
             <li key={i} className="panel flex flex-wrap items-center gap-2 px-3 py-2">
               <span className={`badge ${c.verified ? "" : "badge-ink"}`}>{c.verified ? "VERIFIED" : "FLAGGED"}</span>
               <span className="font-mono-ui">{c.id}</span>
-              <span className="text-[rgba(5,5,5,0.68)]">{c.verified ? `${c.item?.kind} on ${c.service}` : c.reason}</span>
+              <span className="text-ui-ink2">{c.verified ? `${c.item?.kind} on ${c.service}` : c.reason}</span>
               {items.some((t) => t.id === c.id) && (
                 <button type="button" onClick={() => drill(c.id)} className="ml-auto font-semibold underline">
                   Show record<span className="sr-only"> {c.id}</span>
@@ -61,7 +61,7 @@ export function EvidencePanel({ items, citations, sourceLabel }: { items: ViewIt
           <label className="flex items-center gap-1.5 font-semibold">
             <input type="checkbox" checked={filter.citedOnly} onChange={(e) => setFilter({ ...filter, citedOnly: e.target.checked })} /> Cited only
           </label>
-          <span role="status" className="text-[rgba(5,5,5,0.68)]">{shown.length} of {items.length} items</span>
+          <span role="status" className="text-ui-ink2">{shown.length} of {items.length} items</span>
         </div>
       )}
 
@@ -76,7 +76,7 @@ export function EvidencePanel({ items, citations, sourceLabel }: { items: ViewIt
                 type="button"
                 onClick={() => setOpen(t.id === open ? null : t.id)}
                 aria-expanded={t.id === open}
-                className={`w-full rounded px-2 py-0.5 text-left ${cited.has(t.id) ? "hl bg-[rgba(224,72,196,0.14)]" : ""} ${t.id === open ? "outline outline-1 outline-[#e048c4]" : ""}`}
+                className={`w-full rounded px-2 py-0.5 text-left ${cited.has(t.id) ? "hl bg-ui-well" : ""} ${t.id === open ? "outline outline-1 outline-[#e048c4]" : ""}`}
               >
                 <span className="opacity-70">{t.ts}</span> <span className="opacity-80">[{t.kind}:{t.id}]</span> {t.service} · {t.text}
                 {t.value !== undefined && <> = {t.value}</>}

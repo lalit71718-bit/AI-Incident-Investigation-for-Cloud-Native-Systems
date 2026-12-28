@@ -4,17 +4,17 @@ The short overview is in the [main README](../README.md#architecture). This page
 
 ## The way of an incident
 
-At the two diamonds AEGIS waits for a person. The dotted way is optional: without Gemini everything else works the same ([how it works](GEMINI_SECOND_OPINION.md)).
+At the two diamonds AEGIS waits for a person. The dotted way is optional: without Gemini everything else works the same ([how it works](AI_AGENT.md)).
 
 ```mermaid
 flowchart LR
   T[Logs, metrics, traces<br/>OpenTelemetry Collector] --> S[(Stored per company)]
-  R[Person or<br/>alert webhook] --> I[Incident]
+  R[Person, alert or<br/>automatic detection] --> I[Incident]
   S --> X[Fixed rules<br/>abnormal signals, calls, scoring]
   I --> X
   X --> E[Suspected cause, impact, timeline<br/>saved with a checksum]
   E --> H{Person confirms,<br/>corrects or rejects}
-  E -.->|on request, measured values only| M[[Gemini<br/>second opinion]]
+  E -.->|synthetic data only| M[[AI agent<br/>Gemini, read only]]
   M -.->|cited items checked by code| H
   H --> P[Recommendation<br/>1 of 4 allowed actions]
   P --> Q{Person approves<br/>or rejects}
@@ -55,7 +55,7 @@ flowchart TB
     N[Telemetry intake and<br/>rule-based investigation]
     M[Remediation<br/>approval, action, recovery]
     V[Redaction, context control,<br/>citation verifier, approval gate]
-    SO[Second opinion<br/>checks and comparison]
+    SO[AI agent<br/>read-only tools, checks]
     A[Google ADK agent<br/>4 read-only tools]
   end
   subgraph Shop[Only on the computer that runs the demo]
@@ -94,7 +94,7 @@ erDiagram
   organizations ||--o{ telemetry_connections : owns
   telemetry_connections ||--o{ telemetry_records : receives
   investigations ||--o| investigation_snapshots : "saves its evidence in"
-  investigations ||--o{ gemini_opinions : "second opinion"
+  investigations ||--o{ ai_reports : "read by the AI agent"
   incidents ||--o{ incident_links : "is related by"
   incidents ||--o{ telemetry_items : has
   incidents ||--o{ investigations : "investigated by"

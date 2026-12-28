@@ -19,7 +19,7 @@ export function DashboardViews({ operations, trust }: { operations: React.ReactN
   const show = (v: View) => { setView(v); window.history.replaceState(null, "", v === "confidence" ? "#confidence" : window.location.pathname); };
   return (
     <>
-      <PageHead title="Dashboard"><Link href="/workbench" className="btn-primary">Open the workbench</Link></PageHead>
+      <PageHead title="Dashboard"><Link href="/workbench" className="btn-primary">Open the incidents</Link></PageHead>
       <div role="tablist" aria-label="Dashboard" className="mb-5 flex gap-5 border-b border-ui-line">
         {VIEWS.map(([id, label], n) => (
           <button key={id} type="button" role="tab" id={`view-${id}`} aria-selected={view === id} aria-controls={`panel-${id}`} tabIndex={view === id ? 0 : -1} onClick={() => show(id)}

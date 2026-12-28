@@ -10,7 +10,8 @@ Start with the [main README](../README.md). **Current** documents describe the a
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Diagrams: the way of an incident, the parts, the data, the evaluation |
 | [TELEMETRY.md](TELEMETRY.md) | How logs, metrics and traces arrive; limits; way back for migrations 008 and 009 |
 | [TELEMETRY_INVESTIGATIONS.md](TELEMETRY_INVESTIGATIONS.md) | Rule-based investigation: answers, impact, timeline, evidence, related incidents |
-| [GEMINI_SECOND_OPINION.md](GEMINI_SECOND_OPINION.md) | Second opinion of Gemini: what is sent, what is checked, limits |
+| [AI_AGENT.md](AI_AGENT.md) | The AI agent: how it works, what it cannot do, results |
+| [MONITORING.md](MONITORING.md) | Live checks, automatic detection, code changes, alerts |
 | [STAGE_3_REMEDIATION.md](STAGE_3_REMEDIATION.md) | Recommendation, approval, dry run, execution, recovery check, report |
 | [RELEASE_STORY.md](RELEASE_STORY.md) | The story for the demo: a bad release, an alert, the cause, the way back through Git and the pipeline |
 | [API.md](API.md) | All addresses of the backend and who may use them |

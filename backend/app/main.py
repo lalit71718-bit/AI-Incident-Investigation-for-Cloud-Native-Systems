@@ -15,9 +15,10 @@ from pathlib import Path
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
+from psycopg.types.json import Jsonb
 from psycopg_pool import PoolTimeout
 
-from . import alerts, auth, auth_routes, config, db, guard, live_checks, monitoring_routes, org_routes, platform_status, remediation_routes, repo, run_routes, telemetry_routes, webhook
+from . import alerts, auth, auth_routes, config, db, detection, guard, live_checks, monitoring_routes, org_routes, platform_status, remediation_routes, repo, run_routes, telemetry_routes, webhook
 from . import body as json_body
 from .core import (
     LIMITS, TOO_LARGE, check_target, check_transition, compare_recovery, endless, gate_state, parse_telemetry_text, redact, redact_items, validate_intake,
@@ -43,14 +44,17 @@ async def lifespan(app: FastAPI):
     cleaner = asyncio.create_task(telemetry_routes.clean_forever())
     settler = asyncio.create_task(remediation_routes.settle_forever())
     watcher = asyncio.create_task(live_checks.watch_forever())
+    detector = asyncio.create_task(detection.watch_forever())
     yield
     cleaner.cancel()
     settler.cancel()
     watcher.cancel()
+    detector.cancel()
     db.close_pools()
 
 
 WEBHOOK_PATH = "/api/webhooks/alertmanager"
+GITHUB_PATH = "/api/webhooks/github/"
 
 app = FastAPI(title="AEGIS backend", lifespan=lifespan)
 app.include_router(auth_routes.router)
@@ -81,8 +85,8 @@ async def session_gate(request: Request, call_next):
     if path.startswith("/api/") and not path.startswith(telemetry_routes.OTLP_PREFIX) and (token := auth.request_token(request)):
         user = await _in_thread(lambda: _lookup_user(token, request.method != "GET"))  # changes are always checked against the current session, membership and role
     request.state.user = user
-    # The webhook and the telemetry intake are called by machines: they have no session and check their own bearer token.
-    if auth.required() and path.startswith("/api/") and path not in auth.OPEN_PATHS and path != WEBHOOK_PATH and not path.startswith(telemetry_routes.OTLP_PREFIX) and request.method != "OPTIONS" and not user:
+    # The webhooks and the telemetry intake are called by machines: they have no session and check their own key or signature.
+    if auth.required() and path.startswith("/api/") and path not in auth.OPEN_PATHS and path != WEBHOOK_PATH and not path.startswith(GITHUB_PATH) and not path.startswith(telemetry_routes.OTLP_PREFIX) and request.method != "OPTIONS" and not user:
         return JSONResponse({"error": "Sign in required"}, status_code=401)
     return await call_next(request)
 
@@ -267,6 +271,20 @@ async def submit_incident(request: Request, ctx: Ctx = Depends(require("incident
     return await _in_thread(work)
 
 
+def _join_alert(conn, org: str, same: dict, inc: dict, built: dict) -> JSONResponse:
+    """The automatic detection was faster: the alert becomes a part of its incident. People are told again only when the alert is the first loud one."""
+    mark = f"[{inc['id']}]"  # a resend must not be written twice
+    if not conn.execute("SELECT 1 FROM audit_log WHERE org_id=%s AND incident_id=%s AND action='alert_joined' AND strpos(detail, %s) > 0", (org, same["id"], mark)).fetchone():
+        repo.add_audit(conn, org, same["id"], "alert_joined", f"An alert about the same environment arrived: {'; '.join(inc['alerts'][:5])} {mark}", actor="alertmanager")
+        louder = built["severity"] in alerts.LOUD and same["severity"] not in alerts.LOUD
+        if louder:
+            conn.execute("UPDATE incidents SET provenance = provenance || %s WHERE id=%s AND org_id=%s", (Jsonb({"severity": built["severity"]}), same["id"], org))
+        conn.commit()
+        if louder:
+            alerts.opened(org, same["id"], same["title"], built["severity"], inc["alerts"])
+    return JSONResponse({"created": False, "incidentId": same["id"], "reason": "the automatic detection had opened an incident for this environment", "received": built["received"], "alerts": inc["alerts"], "skippedLines": built["skipped"]})
+
+
 @app.post(WEBHOOK_PATH)
 async def alertmanager_webhook(request: Request):
     """Turns one Alertmanager notification (a group of alerts) into one incident. Nothing is investigated or changed automatically.
@@ -302,8 +320,10 @@ async def alertmanager_webhook(request: Request):
         with db.connect() as conn:
             conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (inc["id"],))  # two resends must not both insert
             created = not repo.get_incident(conn, org, inc["id"])
+            if created and scope and scope["source"] != "historical" and (same := detection.reported_by_alert(conn, org, scope, inc["id"])):
+                return _join_alert(conn, org, same, inc, built)
             if created:
-                repo.save_incident(conn, inc, "submitted", provenance={"origin": "Alertmanager webhook"} | ({"severity": built["severity"]} if built["severity"] else {}), org_id=org, scope=scope)
+                repo.save_incident(conn, inc, "submitted", provenance={"origin": webhook.ORIGIN} | ({"severity": built["severity"]} if built["severity"] else {}), org_id=org, scope=scope)
                 repo.add_audit(conn, org, inc["id"], "incident_submitted", f"Alert webhook: {built['received']} firing alert(s) grouped into {len(inc['alerts'])} line(s); {what}", actor="alertmanager")
                 conn.commit()
         if created:

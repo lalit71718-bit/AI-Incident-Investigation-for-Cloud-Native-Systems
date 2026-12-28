@@ -26,4 +26,4 @@ def gemini_key() -> str | None:
 
 
 def gemini_model() -> str:
-    return os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
+    return os.environ.get("GEMINI_MODEL") or "gemini-2.5-flash"

@@ -2,12 +2,12 @@
 
 Team **404BRAIN** · CODERED'26 · Problem Statement 02, *AI Incident Investigation for Cloud-Native Systems* (NTT DATA / Niveus)
 
-AEGIS helps a team through a cloud incident, from a reported problem to a checked repair. It collects logs, metrics and traces, names a suspected cause with fixed rules, and links every statement to saved evidence. Gemini can judge the same evidence as an independent second opinion, and plain code checks what it says. A person confirms the cause and approves the repair. AEGIS then checks new telemetry to see whether the trouble is really over.
+AEGIS helps a team through a cloud incident, from a reported problem to a checked repair. It collects logs, metrics and traces, names a suspected cause with fixed rules, and links every statement to saved evidence. An AI agent (Gemini) reads the same evidence as a second opinion, and plain code checks what it cites. A person confirms the cause and approves the repair. AEGIS then checks new telemetry to see whether the trouble is really over.
 
 ![A checked recovery in the Workbench](docs/screenshots/08-remediation-recovered.png)
 
 > **Honest status: a prototype, not ready for production.**
-> - It does **not** detect incidents by itself. A person reports one, or an alert webhook sends it.
+> - It notices faults by itself only in what a company sends or lets it open ([live checks and automatic detection](docs/MONITORING.md)). Tested with synthetic data; it does not find everything.
 > - Only **two** actions can really be executed, and only in our isolated test shop: taking a new version back through Git and the pipeline, and restarting a service. All others are a dry run.
 > - Stages 2.2 and 3 were tested with **synthetic data on development machines**. No customer and no on-call engineer has validated AEGIS.
 > - The [live site](https://aegis-incident-investigation.vercel.app) follows `main` and has these stages since 28 December 2026. It has no test shop, so nothing can be executed there. For the full demo, [run AEGIS locally](#local-installation).
@@ -27,7 +27,8 @@ AEGIS answers with three rules: **show the evidence for every claim, say so when
 | Accounts, companies, six roles, invitations by private link | 1 | Every company has its own separate workspace. Emails with the link are [optional](docs/DEPLOYMENT.md#invitation-emails-optional) |
 | Continuous intake of logs, metrics and traces (OpenTelemetry) | 2.1 | One connection key per sender; the Telemetry page shows health, logs, metrics and traces |
 | Investigation of stored telemetry with fixed rules | 2.2 | Suspected cause, service impact, timeline, recovery, related incidents. **No AI model** |
-| **Second opinion of Gemini** on the saved evidence | after 3 | Gemini is not told what the rules found. Code checks every cited item and compares both. It decides nothing. [How it works](docs/GEMINI_SECOND_OPINION.md) |
+| **AI agent** (Gemini): what happened, likely cause, next steps, missing data | 2.3 | A second opinion next to the rules; read-only; [synthetic data only](docs/AI_AGENT.md) |
+| Automatic detection in all services, live checks, alerts, code changes from GitHub | | [How it works and what it misses](docs/MONITORING.md) |
 | Saved evidence with a checksum | 2.2 | The database refuses to change or delete it |
 | Recommendation, approval, dry run, execution, recovery check, report | 3 | Execution only for a restart and for taking a release back, only in the test shop |
 | **From the bad release back to a healthy shop** | after 3 | The pipeline tells AEGIS what changed, an alert opens the incident, and after a yes the change goes back through Git and the pipeline. [The story](docs/RELEASE_STORY.md) |
@@ -58,12 +59,12 @@ flowchart TB
     T[Telemetry intake]
     I[Rule-based investigation]
     R[Remediation]
-    O[Second opinion<br/>checked by code]
+    O[AI agent, read only<br/>checked by code]
     G[Pasted-text investigation]
   end
   F --> B
   B --> D[(PostgreSQL)]
-  O -.->|measured values, no conclusions| M[[Gemini, optional]]
+  O -.->|measured values, synthetic data only| M[[Gemini, optional]]
   G -.->|redacted text only| M
   R -.->|restart, or take a release back| A[Agent of the test shop<br/>same computer only]
 ```
@@ -74,7 +75,7 @@ flowchart TB
 | Backend | Python 3.12, FastAPI, psycopg 3 |
 | Database | PostgreSQL; tested on 16.16 and 18.7 |
 | Telemetry | OpenTelemetry (OTLP over HTTP), OpenTelemetry Collector |
-| AI | Google Gemini `gemini-3.5-flash-lite`: second opinion on saved evidence, and pasted text. Optional Google ADK agent for pasted text |
+| AI | Google Gemini: the [AI agent](docs/AI_AGENT.md) and pasted text (there with an optional Google ADK agent) |
 | Test environment | Docker Compose: a four-service test shop, Collector, Jaeger |
 | Hosting | Vercel (website), Render (backend), Neon (database) |
 
@@ -105,11 +106,9 @@ Records are kept for 7 days, with exact limits per company. All rules and limits
 
 **Root cause and service impact.** A service whose failures are explained by a service it calls loses points. So AEGIS separates the suspected cause from services that are *directly* or *indirectly* affected, and draws this on the service map. Confidence is a word with reasons, never a probability.
 
-**The engine is deterministic.** It never calls Gemini or any other model: the same saved evidence always gives the same answer. Rules, limits and examples: [TELEMETRY_INVESTIGATIONS.md](docs/TELEMETRY_INVESTIGATIONS.md).
+**The rule engine is deterministic.** It never calls Gemini or any other model: the same saved evidence always gives the same answer. Rules, limits and examples: [TELEMETRY_INVESTIGATIONS.md](docs/TELEMETRY_INVESTIGATIONS.md).
 
-**Second opinion.** After the rules, a person can ask Gemini about the same saved evidence. It gets the measured values, but not the points or the cause that the rules found. AEGIS checks every cited item, service and number, shows whether both agree, and saves the opinion. Diagnosis, approval and repair never depend on it: [GEMINI_SECOND_OPINION.md](docs/GEMINI_SECOND_OPINION.md).
-
-**Pasted text** goes the older way of Stage 1: redaction, one Gemini request (or offline rules), a check in plain code that every cited record exists, and a dry-run text at most. It is not the deferred Stage 2.3. AEGIS uses Gemini's free tier, where Google may use the content to improve its products, so use only synthetic data with it.
+**Pasted text** goes the older way of Stage 1: redaction, one Gemini request (or offline rules), a check in plain code that every cited record exists, and a dry-run text at most. It is not the AI agent of Stage 2.3. AEGIS uses Gemini's free tier, where Google may use the content to improve its products, so paste only synthetic data.
 
 ## How a repair works
 
@@ -169,7 +168,7 @@ There was no outside security audit. Known gaps are under [Limitations](#limitat
 |---|---|
 | `app/`, `components/`, `lib/` | Website: pages, parts of pages, and small built-in handlers that work without the backend |
 | `backend/app/` | Backend. `intelligence/` is the rule-based investigation, `remediation/` the repair |
-| `backend/migrations/` | Database migrations 001 to 015; `rollback/` has the scripts to remove 010 to 015 by hand |
+| `backend/migrations/` | Database migrations 001 to 016; `rollback/` has the scripts to remove 010 to 016 by hand |
 | `backend/tests/` | Backend tests, with a real PostgreSQL |
 | `lab/` | The test shop, known faults, the repair demo and the benchmark |
 | `harness/` | The demo script, end-to-end, browser and page checks, secret scan, and fault injection for the OpenTelemetry Demo |
@@ -254,7 +253,7 @@ Copy `.env.example` to `.env` (git ignores it) and fill in only what you need. N
 | `DATABASE_URL` | Backend | PostgreSQL; the default is the local Docker database |
 | `AEGIS_REQUIRE_AUTH` | Backend | `1` requires a login. Always use it on a server |
 | `AEGIS_PUBLIC` | Backend | `1` turns on login and the limits for a public server, and turns off execution |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Backend | Second opinion and pasted text. Without a key there is no second opinion, and offline rules answer pasted text |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Backend | For the AI agent and pasted text. Without a key, only the rules answer |
 | `AEGIS_AGENT` | Backend | `adk` uses the Google ADK agent for pasted text |
 | `AEGIS_WEBHOOK_TOKEN` | Backend | Not needed for alerts of a company: those use its telemetry connection key. Turns on the older webhook of the Original workspace |
 | `AEGIS_TELEMETRY_*`, `AEGIS_SNAPSHOT_*` | Backend | Limits for telemetry and saved evidence |
@@ -308,7 +307,7 @@ GitHub Actions runs the secret scan, types, page logic, harness, build and backe
 | 1 | Core Platform | Built. In `main`, which the live site follows, since 28 December 2026 |
 | 2.1 | Better Data Collection | Passed on staging, 110 of 110 checks. In `main` |
 | 2.2 | Investigation Intelligence | Accepted, with the known limitation S05. In `main` |
-| 2.3 | AI Investigation | **Deferred.** Not implemented |
+| 2.3 | AI Investigation | **Started** on 28 December 2026: an AI agent as a second opinion, for synthetic data only. Not accepted yet |
 | 3 | Remediation and Recovery | **Accepted.** In `main`; execution works only with the local test shop |
 | 4 | Production Readiness | **Not started** |
 
@@ -319,7 +318,6 @@ The order is fixed: [ROADMAP.md](docs/ROADMAP.md). Evidence for each stage: [mil
 **Investigation**
 - **S05, a paused database:** AEGIS named the right database in all 3 live runs, but called the failure "errors" instead of "not reachable". This benchmark target was missed and is an accepted limitation of Stage 2.2.
 - In 30 live runs with known faults, AEGIS named the right cause in 20 of 23 and raised no false alarm. In 20 unseen variants it was right in 10 of 14; the other four runs ended with a server error that was corrected afterwards. **All data was synthetic, and the unseen variants were generated by Claude, so this is no accuracy for real systems.**
-- **Second opinion of Gemini:** its accuracy is not measured yet with a real key. The checks prove that cited evidence exists and belongs to the service, not that the reasoning is right.
 - **Pasted text with Gemini:** the true cause was in the top 3 for only 3 of 10 injected faults (target 75%), and one of the three came from the offline rules ([results](docs/results/eval-live-round2.md)).
 
 **Repair**
