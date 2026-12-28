@@ -18,6 +18,8 @@ SITE = "https://shop.example.com/health"
 @pytest.fixture()
 def net(app, monkeypatch, test_db_url):  # noqa: F811
     """What was sent, and what the checked address answers (a status, or an exception)."""
+    with psycopg.connect(test_db_url) as db:  # the tests share one database and one address, and an address belongs to one company
+        db.execute("UPDATE alert_settings SET slack_url=NULL")
     n = type("Net", (), {"mails": [], "slack": [], "site": 200, "control": 200, "slack_status": 200})()
 
     def post(url, json=None, headers=None, timeout=None):
@@ -290,3 +292,22 @@ def test_without_settings_nothing_is_sent(app, net, monkeypatch):  # noqa: F811
     rounds(3)
     assert len(mine(boss)) == 1 and not net.mails and not mail.enabled()
     assert TestClient(app).get("/api/monitoring").status_code == 401
+
+
+def test_every_company_needs_its_own_slack_group(app, net):  # noqa: F811
+    one, two = person(app, "ana", "Blue Bakery"), person(app, "ben", "Rival & Co")
+    assert one.patch("/api/monitoring/alerts", json={"slackUrl": HOOK}).status_code == 200
+    r = two.patch("/api/monitoring/alerts", json={"slackUrl": HOOK})
+    assert r.status_code == 409 and "its own" in r.text and "Blue Bakery" not in r.text
+    assert two.get("/api/monitoring").json()["alerts"]["slack"] is False
+    assert one.patch("/api/monitoring/alerts", json={"slackUrl": HOOK}).status_code == 200  # the same company may save it again
+
+
+def test_a_second_company_of_one_person_starts_from_the_beginning(app, net):  # noqa: F811
+    boss = person(app, "ana", "Blue Bakery")
+    boss.patch("/api/monitoring/alerts", json={"slackUrl": HOOK})
+    boss.post("/api/monitoring/checks", json={"name": "Shop", "url": "https://shop.example.com/"})
+    old = boss.get("/api/setup").json()
+    assert old["website"] and old["slack"]
+    assert boss.post("/api/orgs", json={"name": "Second Shop"}).status_code in (200, 201)
+    assert boss.get("/api/setup").json() == {"canManage": True, "website": False, "slack": False, "people": 1, "telemetry": [], "full": False}
