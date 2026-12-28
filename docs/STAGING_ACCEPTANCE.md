@@ -1,6 +1,8 @@
 # Staging: accepted database version and known issues
 
-Date: 26 December 2026. Applies to **staging only**. This is not a production approval, and nothing is deployed yet.
+> **History.** This page describes the first staging version of 26 December 2026. Staging has run `797153c` (Stage 2.1) since 27 December: [record](milestones/STAGE_2_1_FINAL_VERIFICATION.md). The next release: [checklist](STAGING_RELEASE_CHECKLIST.md). The two-server limitation and the configuration traps below still hold.
+
+Date: 26 December 2026. Applies to **staging only**. This is not a production approval. When this was written, nothing was deployed.
 
 | Item | Value |
 |---|---|
@@ -19,7 +21,7 @@ Date: 26 December 2026. Applies to **staging only**. This is not a production ap
 
 - **Cause:** the pool opens 3 connections at the start. A request that arrives before they are ready makes it open a fourth. The pool allows 8.
 - **Effect:** none seen. 500 reads never used more than 4 connections.
-- **Status:** open. The test is unchanged: not removed, skipped or loosened. A correction needs its own approval.
+- **Status:** open. The test is unchanged: not removed, skipped or loosened. A correction needs its own approval. *Later: corrected in `2875eea` (Stage 2.2). The test now waits until the pool is ready; its limit did not change.*
 
 ## Known limitation: two API servers starting at the same time
 

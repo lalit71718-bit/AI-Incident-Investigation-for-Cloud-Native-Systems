@@ -16,7 +16,7 @@ bounded incident files the workbench can investigate. Plain Node 18+, no depende
    The first start downloads several GB of images. Demo UI: http://localhost:8080, Jaeger: http://localhost:8080/jaeger/ui, flag UI: http://localhost:8080/feature/, Prometheus: http://localhost:9090.
 4. Check the fault catalog against this demo version (flag names change between versions):
    ```powershell
-   $env:DEMO_DIR = "C:\Users\D E L L\Desktop\CODE RED\opentelemetry-demo"
+   $env:DEMO_DIR = "C:\path\to\opentelemetry-demo"
    npm run harness:check-flags
    ```
    All 12 matched demo commit ac5145a on 2026-12-10 (static check only).
@@ -29,7 +29,7 @@ $env:DEMO_DIR = "C:\path\to\opentelemetry-demo"
 npm run fault:run -- F04
 ```
 
-This resets all flags, injects one fault, waits 240 s, collects the window and resets again. Output goes to `data/incidents/` (git-ignored) and appears in the workbench dropdown as `[collected]`.
+This resets all flags, injects one fault, waits 240 s, collects the window and resets again. Output goes to `data/incidents/` (**not** ignored by git: look at new files before you commit) and appears in the workbench dropdown as `[collected]`.
 
 ## What is collected
 

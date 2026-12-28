@@ -2,6 +2,8 @@
 
 > **WITHDRAWN (13 December 2026): do not quote the real-fault accuracy figures below.** The test setup had broken the `product-catalog` service in most runs, so they measure that setup, not AEGIS. **Current result (13 December): AEGIS top-3 3 of 10, top-1 1 of 10; see [eval-live-round2.md](results/eval-live-round2.md).**
 
+> **History.** Counted on 13 December 2026, before companies, telemetry intake (2.1), the rule-based investigation (2.2) and the repair (3) were built. It was not counted again, so "what is missing" and all percentages are old. Present status: [ROADMAP.md](ROADMAP.md).
+
 Brief: "AI Incident Investigation for Cloud-Native Systems" (Niveus Solutions / NTT DATA), read live from codered26.xyz on 2026-12-12. Team 404BRAIN. Project state as read from `aegis/` code.
 
 | # | Requirement (organizer wording, short) | Layer | What exists now | What is missing | % complete |
