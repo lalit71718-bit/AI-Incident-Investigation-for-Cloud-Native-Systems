@@ -119,3 +119,46 @@ Limits of the correction:
 - A larger share of failures has no tolerance. If another signal got better while the failures rose by a hair, the result is "Not recovered", not "Partially recovered".
 - Checks stored by version `3.0-verify-1` keep their result and words on the page. Their reports use the present words. A new check judges the same 5 minutes with the present rules.
 - Still open from the audit: after a crash of the server, an environment stays busy until somebody opens the page (F3); an execution with a wrong confirmation name is not in the audit log (F4).
+
+## Completion: F3, F4 and the four live results, 28 December 2026
+
+This section describes `d744823`. The owner approved the work on F3 and F4 and the live runs. **The stage is still not accepted.**
+
+| | Cause | Correction |
+|---|---|---|
+| F3 | An execution is a row with a deadline. When the server died, only `_settle` could end it, and only opening the page or the history called it. It also took the moment of the visit as the end, so the environment stayed blocked for another 5 minutes and recovery was measured at the wrong time | AEGIS looks at its start, every 15 seconds while a test shop is connected, and before every step. The deadline counts as the end. The result stays "not known", never a success, and nothing is executed again |
+| F4 | Only refusals with the codes 403 and 409 were written, and only after the step had begun. Missing: wrong confirmation, invalid entries, unknown requests, too many attempts, a check too early, and all attempts of auditors | One place in `remediation_routes.py` sees every refusal of the five steps and writes person, company, time, step, reason, code and role. Foreign incidents and requests are not named |
+
+No migration, no page and no file of Stage 2.2 was changed. 11 tests are new; no older one was changed. One of them kills a real server process in the middle of an execution. On the old code 10 of them fail; the other one holds that a refusal stays a refusal when the log cannot be written.
+
+### Four live results with the corrected rules
+
+Five separate test shops, each with its own containers, database, company and agent. 25 minutes of normal orders or more, then `payment-service` failed 60% of its requests. Scripts: `lab/remediation_demo.py run --scenario …`.
+
+| After the restart | Failed requests of `payment-service`, 5 minutes before → after | Result of AEGIS |
+|---|---|---|
+| The fault was gone | 240 of 400 → 0 of 400 | **Recovered** ([report](../results/stage3/final/recovered.md)) |
+| The fault came back with a third of the failures | 240 of 400 → 80 of 400 | **Partially recovered** ([report](../results/stage3/final/partially-recovered.md)) |
+| The fault came back as it was | 240 of 400 → 240 of 400 | **Not recovered** ([report](../results/stage3/final/not-recovered.md)) |
+| The collector was stopped | 240 of 400 → no telemetry | **Insufficient evidence** ([report](../results/stage3/final/insufficient-evidence.md)) |
+| The fault was gone, but the server of AEGIS was killed (`kill -9`) during the restart | 240 of 400 → 0 of 400 | Execution "not known", ended by AEGIS 41 seconds after its deadline without a visitor; then **Recovered** by telemetry ([report](../results/stage3/final/server-crash.md)) |
+
+The figures of all five were counted again from the raw records; the difference is at most one request at the edge of a period.
+
+### Tests
+
+| Test | Result |
+|---|---|
+| Backend, PostgreSQL 16.16 and 18.7 | 1119 passed on each, 0 failed, 0 skipped |
+| Browser | 106, 105 and 106 of 106. The failure is the known one of Stage 2.2: the page shows the refusal and then loads the list again, and the check reads the list in between |
+| Browser, full evidence storage | 4 of 4 |
+| Stage 2.2 end to end | 44 of 44 |
+| Benchmark tools; Node tests, type check, build, secret scan | 84 passed; passed |
+
+### Limits that remain
+
+- If AEGIS is away for the whole 5 minutes after a deadline, telemetry of this time can be missing. The result is then "Insufficient evidence", and it stays so.
+- "A larger share of requests fails than before" has no tolerance. In the live run "Not recovered" it named `order-service` for 240 of 399 after 240 of 400. The result is right, but the raw records show no larger share: the sentence comes from one request at the edge of the period. A tolerance would be a new threshold, so it is a decision for the owner.
+- Refused attempts at an incident that the company does not have are stored, but no page shows them.
+- The number of refused entries has no limit. The log cannot be cleaned, so somebody with a login could fill it.
+- The live faults were errors and, before the corrections, slowness. CPU, memory and stopped services were not tried live.

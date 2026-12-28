@@ -127,11 +127,11 @@ python lab/remediation_demo.py run
 
 Expected: Recovered. Wait 25 minutes between two runs. The other results:
 
-   | Command | What happens after the restart | Expected |
-   |---|---|---|
-   | `run --scenario partly` | The fault returns with a third of the failures | Partially recovered |
-   | `run --scenario not-recovered` | The fault returns as it was, as with a broken release | Not recovered |
-   | `run --scenario insufficient` | The collector stops, so no telemetry arrives | Insufficient evidence |
+| Command | What happens after the restart | Expected |
+|---|---|---|
+| `run --scenario partly` | The fault returns with a third of the failures | Partially recovered |
+| `run --scenario not-recovered` | The fault returns as it was, as with a broken release | Not recovered |
+| `run --scenario insufficient` | The collector stops, so no telemetry arrives | Insufficient evidence |
 
 **By hand in the browser:** `python lab/remediation_demo.py fault`, wait 6 minutes, sign in with a login from `lab/.env.remediation`, report the incident with environment `lab` and synthetic data, and follow the section "Remediation". With Playwright, `harness/browser/live.mjs` does the same.
 
