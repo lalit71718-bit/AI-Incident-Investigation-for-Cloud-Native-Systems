@@ -363,7 +363,7 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
             <button type="button" onClick={run} disabled={loading || !sel || !can("investigate")} className="btn-primary mt-5 text-sm disabled:opacity-60">
               {loading ? "Investigating…" : "Run Investigation"}
             </button>
-            {incident?.scope ? <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Stored telemetry is investigated with fixed rules. Nothing is sent to an AI model.</p> : geminiConfigured && (
+            {incident?.scope ? <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Stored telemetry is investigated with fixed rules. Nothing is sent to an AI model unless somebody asks Gemini for a second opinion afterwards.</p> : geminiConfigured && (
               <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Running sends this incident&apos;s redacted alerts and telemetry to Google Gemini on a free tier, where inputs may be used by Google to improve its products.</p>
             )}
             {error && <p role="alert" className="mt-3 text-sm font-semibold">{error}</p>}

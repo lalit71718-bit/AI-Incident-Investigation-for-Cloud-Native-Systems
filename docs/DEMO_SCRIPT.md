@@ -330,6 +330,8 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 
 ![A second opinion that agrees](screenshots/19-second-opinion.png)
 
+The picture shows a stand-in for tests, not an answer of Gemini.
+
 **What it does.** A person asks Gemini to judge the saved evidence of an investigation. Gemini is not told what the rules found. Code checks every cited item, service and number and shows whether both agree. All details: [GEMINI_SECOND_OPINION.md](GEMINI_SECOND_OPINION.md).
 
 **Check it** (needs a [key](#set-up-the-demo-computer))

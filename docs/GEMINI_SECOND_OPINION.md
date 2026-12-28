@@ -2,7 +2,11 @@
 
 The fixed rules name a suspected cause. Then a person can press **Ask Gemini**. Gemini judges the same saved evidence, without being told what the rules found. Plain code checks its answer and compares the two. A person decides.
 
-![A second opinion that agrees](screenshots/19-second-opinion.png)
+| The answer agrees | It disagrees, and one item and one number are invented |
+|---|---|
+| ![A second opinion that agrees](screenshots/19-second-opinion.png) | ![A second opinion that disagrees, with warnings](screenshots/20-second-opinion-different.png) |
+
+These pictures show the page with a **stand-in for tests**. The texts are written by us and are not answers of Gemini.
 
 ## Why this way
 

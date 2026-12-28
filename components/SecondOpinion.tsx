@@ -83,7 +83,7 @@ export function SecondOpinion({ api, incidentId, saved, canAsk, onAnswer, onUse 
         : left < 1 ? <p className="mt-3 text-sm">Gemini was asked {g.mostPerRun} times about this investigation. Investigate again to ask more.</p>
         : <div className="mt-3 flex flex-wrap items-center gap-3">
             <button type="button" onClick={ask} disabled={busy} className={`${newest ? "btn-secondary" : "btn-primary"} !px-5 !py-2.5 text-sm disabled:opacity-60`}>{busy ? "Gemini is reading…" : newest ? "Ask Gemini again" : "Ask Gemini"}</button>
-            <span className={`min-w-0 text-xs ${muted}`}>{busy ? "This can take up to a minute. You can go on working." : `Sends the saved evidence, with secrets removed, to Google (${g.model}).`}</span>
+            <span className={`min-w-0 text-xs ${muted}`}>{busy ? "This can take up to a minute. You can go on working." : `Sends the saved evidence, with secrets removed, to Google (${g.model}). With a free key, Google may use it to improve its products.`}</span>
           </div>}
       <div role="status">{error && <p className="mt-3 text-sm font-semibold">{error}</p>}</div>
       {newest && <Answer key={newest.id} o={newest} onUse={onUse} />}
