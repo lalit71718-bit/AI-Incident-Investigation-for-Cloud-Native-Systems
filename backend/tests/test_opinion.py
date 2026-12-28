@@ -373,9 +373,9 @@ def test_who_may_ask_and_who_may_read(saved, shop, app, google):  # noqa: F811
     assert a.post(f"/api/incidents/{saved.iid}/runs/x/opinion").status_code in (400, 404) and len(google.asked) == n
 
 
-# ---------- migration 013 ----------
+# ---------- migration 015 ----------
 
-NEW, UNDO = "013_gemini_opinions.sql", db.MIGRATIONS / "rollback" / "013_remove.sql"
+NEW, UNDO = "015_gemini_opinions.sql", db.MIGRATIONS / "rollback" / "015_remove.sql"
 
 
 @pytest.fixture()
@@ -385,8 +385,20 @@ def stage3(url, monkeypatch, tmp_path):  # noqa: F811
             (tmp_path / f.name).write_bytes(f.read_bytes())
     with monkeypatch.context() as m:
         m.setattr(db, "MIGRATIONS", tmp_path)
-        assert db.migrate(url)[-1].startswith("012")
+        assert db.migrate(url)[-1].startswith("014")
     return url
+
+
+def test_a_computer_that_has_the_table_from_the_branch_keeps_its_opinions(stage3):
+    """The migration was 013 on a branch, before main got another 013. A demo computer has it, and must start again without losing anything."""
+    org = fill(stage3)
+    rid = new_work(stage3, org, "sub-new")
+    query(stage3, (db.MIGRATIONS / NEW).read_text(encoding="utf8"))
+    query(stage3, "INSERT INTO schema_migrations (version) VALUES ('013_gemini_opinions.sql')")
+    query(stage3, "INSERT INTO gemini_opinions (id,investigation_id,incident_id,org_id,snapshot_sha256,prompt_version,prompt_sha256,model,state,content,model_calls,latency_ms,asked_by) VALUES (gen_random_uuid(),%s,'sub-new',%s,'x','1','x','m','failed','{}',0,1,'a')", rid, org)
+    before = schema(stage3)
+    assert db.migrate(stage3) == [NEW] and db.migrate(stage3) == [] and schema(stage3) == before
+    assert query(stage3, "SELECT count(*) AS n FROM gemini_opinions")[0][0] == 1
 
 
 def test_the_migration_only_adds_and_can_be_removed(stage3):

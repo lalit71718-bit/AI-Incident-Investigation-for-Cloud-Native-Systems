@@ -43,8 +43,8 @@ export async function getSession(): Promise<Session> {
 }
 
 /** Sends visitors without a session to the sign-in page, and people without a company to the page that creates one. */
-export function requireCompany(s: Session): void {
-  if (s.mode === "anon") redirect("/login");
+export function requireCompany(s: Session, next?: string): void {
+  if (s.mode === "anon") redirect(next ? `/login?next=${encodeURIComponent(next)}` : "/login");
   if (s.mode === "user" && !s.org) redirect("/welcome");
 }
 

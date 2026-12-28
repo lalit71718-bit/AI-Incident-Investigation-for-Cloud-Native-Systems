@@ -86,6 +86,8 @@ On the page **Company**, each invitation shows its status (waiting, expired, acc
 
 Limits per day: 3 emails to one address, 20 from one account, 100 together (`AEGIS_MAIL_PER_DAY`). They are kept in memory and start again after a restart. Brevo sees the invited address and the private link, and may count opens and clicks. Without an own domain, emails can land in the spam folder.
 
+The same settings send the alerts about incidents, at most 150 a day (`AEGIS_ALERT_MAIL_PER_DAY`). See [MONITORING.md](MONITORING.md).
+
 ## Login settings (Render)
 
 `AEGIS_REQUIRE_AUTH=1` is in `render.yaml`; a public deployment requires login by default even without it. If the service was created before this setting existed, run **Manual sync** on the blueprint or add the variable under the service's **Environment** tab. Optional: `AEGIS_DEMO_EMAIL` and `AEGIS_DEMO_PASSWORD` for a shared reviewer account. No Vercel change is needed beyond a redeploy, which happens automatically on push.

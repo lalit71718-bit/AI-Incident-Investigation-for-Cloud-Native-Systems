@@ -169,7 +169,7 @@ There was no outside security audit. Known gaps are under [Limitations](#limitat
 |---|---|
 | `app/`, `components/`, `lib/` | Website: pages, parts of pages, and small built-in handlers that work without the backend |
 | `backend/app/` | Backend. `intelligence/` is the rule-based investigation, `remediation/` the repair |
-| `backend/migrations/` | Database migrations 001 to 013; `rollback/` has the scripts to remove 010 to 013 by hand |
+| `backend/migrations/` | Database migrations 001 to 015; `rollback/` has the scripts to remove 010 to 015 by hand |
 | `backend/tests/` | Backend tests, with a real PostgreSQL |
 | `lab/` | The test shop, known faults, the repair demo and the benchmark |
 | `harness/` | The demo script, end-to-end, browser and page checks, secret scan, and fault injection for the OpenTelemetry Demo |

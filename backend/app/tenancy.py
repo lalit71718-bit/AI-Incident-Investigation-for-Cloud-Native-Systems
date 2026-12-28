@@ -35,7 +35,7 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "remediation:execute": frozenset({"owner", "admin", "manager", "sre"}),  # run an approved action in the isolated test shop
     "members:manage": frozenset({"owner", "admin"}),
     "org:update": frozenset({"owner", "admin"}),
-    "telemetry:manage": frozenset({"owner", "admin"}),            # create and revoke the keys that send telemetry
+    "telemetry:manage": frozenset({"owner", "admin"}),            # keys that send telemetry, live checks, where alerts go
 }
 
 

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import auth, body, db, guard, mail, repo
+from . import auth, body, db, guard, mail, repo, slack
 from .tenancy import RANK, ROLES, AccessError, Ctx, current, require, set_cookie
 
 router = APIRouter(prefix="/api")
@@ -227,7 +227,12 @@ async def invite(request: Request, ctx: Ctx = Depends(require("members:manage"))
 
 async def _send(ctx: Ctx, iid: str, email: str, role: str, token: str) -> dict:
     """Only after the invitation is stored. The answer always has the link, so a failed email loses nothing."""
-    emailed, note = await run_in_threadpool(mail.send_invitation, ctx.org_name, role, ROLES[role], ctx.email or repo.ACTOR, email, token, INVITE_DAYS)
+    def send():
+        with db.read() as conn:
+            group = slack.group(conn, ctx.org_id)
+        return mail.send_invitation(ctx.org_name, role, ROLES[role], ctx.email or repo.ACTOR, email, token, INVITE_DAYS, group)
+
+    emailed, note = await run_in_threadpool(send)
     return {"id": iid, "email": email, "role": role, "token": token, "validDays": INVITE_DAYS, "emailed": emailed, "emailNote": note}
 
 
