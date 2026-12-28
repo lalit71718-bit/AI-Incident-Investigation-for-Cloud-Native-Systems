@@ -22,7 +22,7 @@ AEGIS_BACKEND_URL=http://127.0.0.1:8000 BACKEND_URL=http://127.0.0.1:8000 npx ne
 ```
 
 ```bash
-python harness/browser/seed.py $TEST_DB http://127.0.0.1:8000 http://127.0.0.1:3000 seed.json && node harness/browser/check.mjs http://127.0.0.1:3000 seed.json shots roles data phone pages flow decisions
+python harness/browser/seed.py $TEST_DB http://127.0.0.1:8000 http://127.0.0.1:3000 seed.json && node harness/browser/check.mjs http://127.0.0.1:3000 seed.json shots roles data phone pages flow decisions remediation
 ```
 
 ```bash
