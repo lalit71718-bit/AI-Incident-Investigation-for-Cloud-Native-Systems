@@ -5,7 +5,7 @@ import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
@@ -125,6 +125,10 @@ async def change_alerts(request: Request, ctx: Ctx = Depends(require("telemetry:
             conn.execute("UPDATE alert_settings SET email_on=%s, updated_by=%s, updated_at=now() WHERE org_id=%s", (b["email"], who, ctx.org_id))
             repo.add_audit(conn, ctx.org_id, None, "alerts_changed", f"Alert emails switched {'on' if b['email'] else 'off'}", actor=ctx.email)
         if "slackUrl" in b:
+            if url:
+                conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (url,))  # two companies at the same moment
+                if conn.execute("SELECT 1 FROM alert_settings WHERE slack_url=%s AND org_id<>%s", (url, ctx.org_id)).fetchone():
+                    raise HTTPException(409, "Another company already uses this Slack group. Every company needs its own: make a new channel with its own webhook address.")
             conn.execute("UPDATE alert_settings SET slack_url=%s, updated_by=%s, updated_at=now() WHERE org_id=%s", (url, who, ctx.org_id))
             conn.execute("UPDATE slack_connections SET token=NULL WHERE org_id=%s", (ctx.org_id,))  # a pasted address replaces the button, and null means no Slack at all
             repo.add_audit(conn, ctx.org_id, None, "alerts_changed", "Slack connected for alerts" if url else "Slack disconnected", actor=ctx.email)
