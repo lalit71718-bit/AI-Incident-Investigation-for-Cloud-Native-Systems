@@ -106,19 +106,22 @@ async def switch_org(request: Request):
 
 @router.get("/orgs/workspace")
 def workspace(ctx: Ctx = Depends(require("read"))):
-    """Company and people. Waiting invitations are shown only to those who manage members."""
+    """Company and people. Invitations (the latest one per address) are shown only to those who manage members."""
     with db.read() as conn:
         members = conn.execute(
             "SELECT u.id,u.email,u.display_name,m.role,m.created_at FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.org_id=%s ORDER BY m.created_at", (ctx.org_id,)).fetchall()
         invites = conn.execute(
-            "SELECT id,email,role,invited_by,expires_at FROM invitations WHERE org_id=%s AND status='pending' AND expires_at > now() ORDER BY created_at", (ctx.org_id,)).fetchall() if ctx.can("members:manage") else []
+            """SELECT * FROM (SELECT DISTINCT ON (lower(email)) id,email,role,invited_by,created_at,expires_at,
+                 CASE WHEN status='pending' AND expires_at <= now() THEN 'expired' ELSE status END AS status
+                 FROM invitations WHERE org_id=%s ORDER BY lower(email), status='pending' DESC, created_at DESC) latest
+               ORDER BY status IN ('pending','expired') DESC, created_at DESC LIMIT %s""", (ctx.org_id, MAX_PEOPLE + 50)).fetchall() if ctx.can("members:manage") else []
     return {
         "org": ctx.public(),
         "you": ctx.user_id,
         "sendsEmail": mail.enabled(),
         "roles": [{"id": r, "label": label, "canGive": ctx.can("members:manage") and RANK[r] >= RANK[ctx.role]} for r, label in ROLES.items()],
         "members": [{"id": str(m["id"]), "email": m["email"], "name": m["display_name"], "role": m["role"], "since": m["created_at"].isoformat()} for m in members],
-        "invitations": [{"id": str(i["id"]), "email": i["email"], "role": i["role"], "invitedBy": i["invited_by"], "expiresAt": i["expires_at"].isoformat()} for i in invites],
+        "invitations": [{"id": str(i["id"]), "email": i["email"], "role": i["role"], "status": i["status"], "invitedBy": i["invited_by"], "expiresAt": i["expires_at"].isoformat()} for i in invites],
     }
 
 
@@ -219,9 +222,33 @@ async def invite(request: Request, ctx: Ctx = Depends(require("members:manage"))
         repo.add_audit(conn, ctx.org_id, None, "member_invited", f"{email} invited as {ROLES[role]}", actor=ctx.email)
 
     await _tx(work)
-    # Only after the invitation is stored. The answer always has the link, so a failed email loses nothing.
+    return JSONResponse(await _send(ctx, iid, email, role, token), status_code=201)
+
+
+async def _send(ctx: Ctx, iid: str, email: str, role: str, token: str) -> dict:
+    """Only after the invitation is stored. The answer always has the link, so a failed email loses nothing."""
     emailed, note = await run_in_threadpool(mail.send_invitation, ctx.org_name, role, ROLES[role], ctx.email or repo.ACTOR, email, token, INVITE_DAYS)
-    return JSONResponse({"id": iid, "email": email, "role": role, "token": token, "validDays": INVITE_DAYS, "emailed": emailed, "emailNote": note}, status_code=201)
+    return {"id": iid, "email": email, "role": role, "token": token, "validDays": INVITE_DAYS, "emailed": emailed, "emailNote": note}
+
+
+@router.post("/orgs/invitations/{invitation_id}/resend")
+async def resend_invitation(invitation_id: str, request: Request, ctx: Ctx = Depends(require("members:manage"))):
+    """A new link and a new end date for a waiting or expired invitation. Only a hash is stored, so the old link cannot be sent again; it stops working."""
+    _limit(request, "invite", 20, 100)
+    iid, token = _uuid(invitation_id), secrets.token_urlsafe(32)
+
+    def work(conn):
+        i = conn.execute("SELECT email,role FROM invitations WHERE id=%s AND org_id=%s AND status='pending' FOR UPDATE", (iid, ctx.org_id)).fetchone()
+        if not i:
+            raise _bad("This invitation is not waiting any more. Invite the person again.", 404)
+        if RANK[i["role"]] < RANK[ctx.role]:
+            raise AccessError(403, "You cannot give a role above your own.", "forbidden")
+        conn.execute("UPDATE invitations SET token_hash=%s, invited_by=%s, expires_at=now() + make_interval(days => %s) WHERE id=%s", (_digest(token), ctx.email or repo.ACTOR, INVITE_DAYS, iid))
+        repo.add_audit(conn, ctx.org_id, None, "invitation_resent", f"New invitation link for {i['email']} as {ROLES[i['role']]}", actor=ctx.email)
+        return i
+
+    i = await _tx(work)
+    return await _send(ctx, iid, i["email"], i["role"], token)
 
 
 @router.delete("/orgs/invitations/{invitation_id}")

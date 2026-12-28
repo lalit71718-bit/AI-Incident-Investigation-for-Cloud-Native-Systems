@@ -80,6 +80,10 @@ Without these settings, the person who invites gets a link and sends it. With th
 1. In Brevo, confirm a sender address and create an API key.
 2. In Render, under **Environment**, set `AEGIS_MAIL_KEY` (the key), `AEGIS_MAIL_FROM` (the confirmed address) and `AEGIS_WEB_URL` (the address of the website).
 
+Staging and the live site have separate settings. For staging, set the three on the service `aegis-api-staging`, with `AEGIS_WEB_URL=https://[STAGING-VERCEL-DOMAIN]`: the address where the staging website is opened, without a path. A wrong address sends people to the wrong site, where their link is not known. If the staging website is behind the Vercel login, only people with access to the Vercel team can open the link.
+
+On the page **Company**, each invitation shows its status (waiting, expired, accepted, declined, withdrawn). **Resend** makes a new link, valid for 7 days again; the old link stops working. Whether an email arrived is shown only in Brevo.
+
 Limits per day: 3 emails to one address, 20 from one account, 100 together (`AEGIS_MAIL_PER_DAY`). They are kept in memory and start again after a restart. Brevo sees the invited address and the private link, and may count opens and clicks. Without an own domain, emails can land in the spam folder.
 
 ## Login settings (Render)

@@ -12,12 +12,14 @@ type Workspace = {
   sendsEmail?: boolean; // missing on an older server
   roles: Role[];
   members: { id: string; email: string; name: string; role: string }[];
-  invitations: { id: string; email: string; role: string; invitedBy: string; expiresAt: string }[];
+  invitations: { id: string; email: string; role: string; status?: string; invitedBy: string; expiresAt: string }[]; // no status on an older server: all are waiting
 };
 type Sent = { email: string; link: string; validDays: number; emailed: boolean };
 
 const field = "rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fffdf6] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#e048c4] disabled:opacity-60";
 const small = "!px-4 !py-2 text-xs disabled:opacity-60";
+
+const STATUS: Record<string, string> = { pending: "Waiting", expired: "Expired", accepted: "Accepted", declined: "Declined", revoked: "Withdrawn" };
 
 const ROLE_HELP: Record<string, string> = {
   owner: "Everything, including choosing other owners.",
@@ -65,6 +67,17 @@ export function CompanySettings({ org }: { org: Org }) {
 
   const label = (id: string) => data?.roles.find((r) => r.id === id)?.label ?? id;
   const mayChange = (role: string) => can("members:manage") && !!data?.roles.find((r) => r.id === role)?.canGive;
+  const isOpen = (s = "pending") => s === "pending" || s === "expired";
+  function deliver(path: string, body: object, what: string, after?: () => void) {
+    setSent(null);
+    let note = "";
+    return act(async () => {
+      const r = await api.send("POST", path, body);
+      setSent({ email: r.email, validDays: r.validDays, emailed: !!r.emailed, link: `${window.location.origin}/invite#${r.token}` });
+      note = r.emailNote ?? "Send the link below.";
+      after?.();
+    }, () => `${what} ${note}`);
+  }
   const mail = sent && `mailto:${encodeURIComponent(sent.email)}?subject=${encodeURIComponent(`Join ${org.name} on AEGIS`)}&body=${encodeURIComponent(`You are invited to join ${org.name} on AEGIS. Open this private link within ${sent.validDays} days:\n\n${sent.link}`)}`;
 
   return (
@@ -121,14 +134,7 @@ export function CompanySettings({ org }: { org: Org }) {
               <p className="mt-1 text-sm text-[rgba(5,5,5,0.68)]">{data.sendsEmail ? "AEGIS sends an email with your company name, the role and a private link." : "AEGIS makes a private link and you send it. Emails are not set up on this server."}</p>
               <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(e) => {
                 e.preventDefault();
-                setSent(null);
-                let note = "";
-                act(async () => {
-                  const r = await api.send("POST", "/api/orgs/invitations", invite);
-                  setSent({ email: r.email, validDays: r.validDays, emailed: !!r.emailed, link: `${window.location.origin}/invite#${r.token}` });
-                  setInvite({ ...invite, email: "" });
-                  note = r.emailNote ?? "Send the link below.";
-                }, () => `Invitation created. ${note}`);
+                deliver("/api/orgs/invitations", invite, "Invitation created.", () => setInvite({ ...invite, email: "" }));
               }}>
                 <label className="max-w-full text-sm font-medium">Email<br /><input type="email" required value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} className={`${field} mt-1 w-72 max-w-full`} /></label>
                 <label className="text-sm font-medium">Role<br />
@@ -151,12 +157,17 @@ export function CompanySettings({ org }: { org: Org }) {
               )}
               {data.invitations.length > 0 && (
                 <>
-                  <h3 className="mt-6 text-sm font-bold">Waiting for an answer</h3>
+                  <h3 className="mt-6 text-sm font-bold">Invitations</h3>
                   <ul className="mt-1 divide-y divide-[rgba(5,5,5,0.09)] text-sm">
                     {data.invitations.map((i) => (
                       <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                        <span className="min-w-0 break-words">{i.email} · {label(i.role)} · until {new Date(i.expiresAt).toLocaleDateString()}</span>
-                        <button type="button" disabled={busy} className={`btn-secondary ${small}`} onClick={() => { setSent(null); act(() => api.send("DELETE", `/api/orgs/invitations/${i.id}`), `Invitation for ${i.email} withdrawn.`); }}>Withdraw</button>
+                        <span className="min-w-0 break-words"><span className="badge mr-2">{STATUS[i.status ?? "pending"] ?? i.status}</span>{i.email} · {label(i.role)}{isOpen(i.status) && ` · ${i.status === "expired" ? "ended" : "until"} ${new Date(i.expiresAt).toLocaleDateString()}`}</span>
+                        {isOpen(i.status) && (
+                          <span className="flex flex-wrap gap-2">
+                            {i.status && mayChange(i.role) && <button type="button" disabled={busy} aria-label={`${data.sendsEmail ? "Resend" : "New link"}: ${i.email}`} className={`btn-secondary ${small}`} onClick={() => deliver(`/api/orgs/invitations/${i.id}/resend`, {}, "New link made; the old one no longer works.")}>{data.sendsEmail ? "Resend" : "New link"}</button>}
+                            <button type="button" disabled={busy} aria-label={`Withdraw: ${i.email}`} className={`btn-secondary ${small}`} onClick={() => { setSent(null); act(() => api.send("DELETE", `/api/orgs/invitations/${i.id}`), `Invitation for ${i.email} withdrawn.`); }}>Withdraw</button>
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>
