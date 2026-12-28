@@ -61,7 +61,7 @@ start_api() {
     # The orders of the shop fill about 3 MB a minute. With the normal limit of 100 MB per company, the storage is full after half an hour.
     AEGIS_TELEMETRY_MAX_MB="${AEGIS_TELEMETRY_MAX_MB:-1000}" AEGIS_TELEMETRY_TOTAL_MB="${AEGIS_TELEMETRY_TOTAL_MB:-2000}" AEGIS_TELEMETRY_MAX_RECORDS="${AEGIS_TELEMETRY_MAX_RECORDS:-1000000}" \
       AEGIS_REQUIRE_AUTH=1 nohup "$PY" -m uvicorn app.main:app --app-dir backend --host "$host" --port 8000 >"$LOGS/api.log" 2>&1 &
-    echo $! >"$LOGS/api.pid"
+    echo $! >"$LOGS/api.pid"; disown # or the shell reports the planned restart as "Terminated"
   fi
   wait_for http://127.0.0.1:8000/api/health API "$LOGS/api.log"
 }
@@ -125,14 +125,14 @@ start)
   if ! running agent; then
     busy 8098 && die "Port 8098 is used by another program. Close it first."
     nohup "$PY" lab/control.py >"$LOGS/agent.log" 2>&1 &
-    echo $! >"$LOGS/agent.pid"; sleep 1
+    echo $! >"$LOGS/agent.pid"; disown; sleep 1
     running agent || { tail -5 "$LOGS/agent.log"; die "The agent of the test shop did not start."; }
   fi
   echo "OK    agent of the test shop"
   if ! running web; then
     busy 3000 && die "Port 3000 is used by another program. Close it first."
     BACKEND_URL=http://localhost:8000 nohup node node_modules/next/dist/bin/next start -p 3000 >"$LOGS/web.log" 2>&1 &
-    echo $! >"$LOGS/web.pid"
+    echo $! >"$LOGS/web.pid"; disown
   fi
   wait_for http://127.0.0.1:3000/ website "$LOGS/web.log"
   say "AEGIS runs: http://localhost:3000"

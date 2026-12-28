@@ -40,7 +40,7 @@ function Answer({ o, onUse }: { o: Opinion; onUse?: (service: string, cause: str
         ))}
         {a.summary && <p className="mt-3 break-words text-sm">{a.summary} <Cite ids={a.evidence} /></p>}
         <Warning invented={a.invented} figures={a.figures} />
-        {a.doubts.length > 0 && <><h4 className="mt-3 text-xs font-bold tracking-widest">DOUBTS</h4><ul className="mt-1 list-disc space-y-1 pl-5 text-sm">{a.doubts.map((d, i) => <li key={i} className="break-words">{d}</li>)}</ul></>}
+        {a.doubts.length > 0 && <><h4 className="mt-3 text-xs font-bold tracking-widest">DOUBTS</h4><ul className="mt-1 list-disc space-y-1 pl-5 text-sm">{a.doubts.map((d, i) => <li key={i} className="break-words">{d.text} {d.evidence.length ? <Cite ids={d.evidence} /> : <span className={`text-xs ${muted}`}>(no evidence given)</span>}<Warning invented={d.invented} figures={d.figures} /></li>)}</ul></>}
         {a.nextCheck && <p className="mt-3 break-words text-sm"><b>What to check next:</b> {a.nextCheck}</p>}
       </>}
       <p className={`mt-3 break-words text-xs ${muted}`}>

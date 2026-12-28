@@ -64,7 +64,7 @@ def ids_of(content, letter, **want):
 def good(content, **change):
     s, l = ids_of(content, "S", service="payment")[0], ids_of(content, "L", service="payment")[0]
     return {"answer": "cause", "causes": [{"service": "payment", "failure": "memory", "confidence": "high", "explanation": "payment runs out of memory and answers with errors.", "evidence": [s, l]} | change],
-            "summary": "Payment failed and the shop could not finish orders.", "evidence": [s], "doubts": ["Why it failed is not known."], "nextCheck": "Look at the log of payment."}
+            "summary": "Payment failed and the shop could not finish orders.", "evidence": [s], "doubts": [{"text": "Why it failed is not known.", "evidence": []}], "nextCheck": "Look at the log of payment."}
 
 
 def ask(who, a, rid=None):
@@ -174,9 +174,9 @@ def test_a_real_id_beside_an_invented_one_is_only_partly_supported(saved, google
 
 
 def test_texts_of_the_model_are_short_plain_and_without_secrets(saved, google):  # noqa: F811
-    google.say = good(saved.content) | {"summary": "password=hunter2secret\u0000\u202e " + "word " * 900, "doubts": ["a"] * 9, "nextCheck": {"x": 1}}
+    google.say = good(saved.content) | {"summary": "password=hunter2secret\u0000\u202e " + "word " * 900, "doubts": ["a", {"text": "b", "evidence": ["S999"]}, 5, {"text": "c"}, "d"], "nextCheck": {"x": 1}}
     o = ask(saved, saved).json()["opinion"]["opinion"]
-    assert "hunter2secret" not in o["summary"] and "\u202e" not in o["summary"] and len(o["summary"]) <= 900 and o["doubts"] == ["a"] * 3 and o["nextCheck"] == ""
+    assert "hunter2secret" not in o["summary"] and "\u202e" not in o["summary"] and len(o["summary"]) <= 900 and [(x["text"], x["invented"]) for x in o["doubts"]] == [("a", []), ("b", ["S999"])] and o["nextCheck"] == ""
 
 
 @pytest.mark.parametrize("say", ["no json", "[]", "null", "{}", {"answer": "maybe"}, {"answer": "cause"}, {"answer": "cause", "causes": "payment"}, {"answer": "cause", "causes": ["payment"]}])
@@ -184,6 +184,30 @@ def test_an_answer_in_another_form_is_thrown_away_but_recorded(saved, google, sa
     google.say = say
     o = ask(saved, saved).json()["opinion"]
     assert o["state"] == "unusable" and o["opinion"] is None and o["agreement"] is None and "thrown away" in o["error"] and o["tokensIn"] == 4000
+
+
+COUNTER = {"id": "Q31", "service": "pay", "services": ["pay"], "text": "pay | DURING THE INCIDENT | 881 requests by its own counter: 109 server errors (12.4%), 12 client errors"}
+NORMAL = {"id": "Q28", "service": "pay", "services": ["pay"], "text": "pay | normal time before | 1632 requests by its own counter: 0 server errors, 25 client errors"}
+LOG = {"id": "L3", "service": "pay", "services": ["pay"], "text": 'pay | DURING THE INCIDENT | error line, 109 times, first at +2 s, last at +119 s: "answered 500"'}
+
+
+@pytest.mark.parametrize("text,ids,wrong", [
+    ("Payment-service counter reported 0 server errors despite log errors.", ["Q31", "L3"], ["0 server errors"]),  # said by the real model on 28 December 2026; the counter had 109
+    ("Before, it had 0 server errors.", ["Q28"], []), ("It had 109 server errors in 881 requests and 109 error lines.", ["Q31", "L3"], []), ("1,632 requests were fine.", ["Q28"], []),
+    ("It returned 500 errors and about 100 failures.", ["Q31"], []), ("109 requests failed, 12 client errors.", ["Q31"], []), ("12 server errors.", ["Q31"], ["12 server errors"]),
+    ("881 error lines.", ["L3", "Q31"], ["881 error lines"]), ("0 server errors.", [], [])])
+def test_counts_have_to_stand_in_the_cited_lines(text, ids, wrong):
+    say = {"answer": "no fault", "causes": [], "summary": "", "doubts": [{"text": text, "evidence": ids}]}
+    x, = opinion.read(json.dumps(say), {"services": ["pay"]}, [COUNTER, NORMAL, LOG])["doubts"]
+    assert x["evidence"] == ids and x["figures"] == [f"{w}: this number is not in the cited evidence." for w in wrong]
+
+
+def test_an_opinion_saved_with_the_first_prompt_can_still_be_read(saved, google, monkeypatch):  # noqa: F811
+    google.say = good(saved.content)
+    real = opinion.read
+    monkeypatch.setattr(opinion, "read", lambda *x: real(*x) | {"doubts": []})  # as it was: only texts
+    monkeypatch.setattr(opinion, "Jsonb", lambda c: psycopg.types.json.Jsonb(c | {"opinion": c["opinion"] | {"doubts": ["an old doubt"]}}))
+    assert ask(saved, saved).json()["opinion"]["opinion"]["doubts"] == [{"text": "an old doubt", "evidence": [], "invented": [], "figures": []}] == saved.shot()["opinions"][0]["opinion"]["doubts"]
 
 
 RULES = {"answer": "suspected cause", "problems": [{"causes": [{"service": "a", "failure": "errors"}]}, {"causes": []}]}

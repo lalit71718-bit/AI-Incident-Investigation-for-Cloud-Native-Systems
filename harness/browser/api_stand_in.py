@@ -23,10 +23,10 @@ MODEL, asked = "stand-in-for-tests", Counter()
 def answer(request: httpx.Request) -> httpx.Response:
     """The questions about one run get, in this order: a good answer, one that disagrees and invents, HTTP 429 until AEGIS gives up, no JSON, and a good one again."""
     prompt = json.loads(request.content)["contents"][0]["parts"][0]["text"]
-    now = lambda letter, service: re.findall(rf"^({letter}\d+): {service} \| during the incident", prompt, re.M)  # noqa: E731
+    now = lambda letter, service: re.findall(rf"^({letter}\d+): {service} \| DURING THE INCIDENT", prompt, re.M)  # noqa: E731
     pay, order = [*now("S", "payment-service"), *now("L", "payment-service")], now("S", "order-service")
     good = {"answer": "cause", "causes": [{"service": "payment-service", "failure": "errors", "confidence": "high", "explanation": "payment-service answers with errors itself. The services before it fail only because they need it.", "evidence": pay}],
-            "summary": "The payment service began to fail. Customers could not finish some orders.", "evidence": [*pay[:1], *order], "doubts": ["The measurements do not say why the payment service fails."], "nextCheck": "Read the newest error lines of payment-service."}
+            "summary": "The payment service began to fail. Customers could not finish some orders.", "evidence": [*pay[:1], *order], "doubts": [{"text": "The measurements do not say why the payment service fails.", "evidence": []}, {"text": "payment-service had 0 server errors.", "evidence": now("Q", "payment-service")}], "nextCheck": "Read the newest error lines of payment-service."}
     other = good | {"causes": [{"service": "order-service", "failure": "slow", "confidence": "medium", "explanation": "order-service needs 4711 ms for a request.", "evidence": [*order, "S999"]}], "summary": "The order service is slow.", "evidence": order, "doubts": []}
     n = asked[prompt]
     if n == 2:

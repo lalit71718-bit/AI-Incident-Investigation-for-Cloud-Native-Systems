@@ -68,14 +68,14 @@ def one(api: str, n: int, s: dict, gemini: bool = True) -> dict:
     iid = c.call("/api/incidents", {"title": "Problem in the shop", "alerts": "Please check this time.", "telemetryScope": {"start": start.isoformat(), "end": end.isoformat(), "environment": "benchmark", "source": "synthetic"}})["incident"]["id"]
     run = c.call("/api/investigate", {"incidentId": iid})
     o = c.call(f"/api/incidents/{iid}/runs/{run['investigationId']}/opinion", {})["opinion"] if gemini else {"opinion": None}
-    said = o["opinion"] or {"causes": [], "evidence": [], "invented": [], "figures": []}
+    said = o["opinion"] or {"causes": [], "doubts": [], "evidence": [], "invented": [], "figures": []}
     named = {"rules": [[x["service"], x["failure"]] for p in run["analysis"]["problems"] for x in p["causes"][:1]], **simple(bodies, ns, ns + s["incident_s"] * 10**9),
              "gemini": [[x["service"], x["failure"]] for x in said["causes"]] if o["opinion"] else None}  # also a cause without real evidence: it was said
     want = [[x["service"], x["failure"]] for x in s["expected"]["causes"]]
     out = {"run": s["id"], "basedOn": s["based_on"], "want": want, "named": named, "right": {k: judge(v, want) for k, v in named.items() if v is not None}}
     if not gemini:
         return out | {"state": "not asked"}
-    parts = [*said["causes"], said]
+    parts = [*said["causes"], *said["doubts"], said]
     return out | {"agreement": (o["agreement"] or {}).get("result"), "state": o["state"], "error": o["error"],
             "answer": said.get("answer"), "cited": sum(len(p["evidence"]) for p in parts), "invented": sum(len(p["invented"]) for p in parts), "wrongNumbers": sum(len(p["figures"]) for p in parts), "marked": any(x["status"] == "unsupported" for x in said["causes"]), "seconds": o["latencyMs"] / 1000,
             "tokensIn": o["tokensIn"], "tokensOut": o["tokensOut"], "tokensThinking": o["tokensThinking"], "requests": o["requests"], "asked": o["model"], "served": o["servedModel"], "prompt": o["promptVersion"], "sent": o["sent"]}

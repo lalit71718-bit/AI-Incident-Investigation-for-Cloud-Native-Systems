@@ -30,7 +30,7 @@ from .model_identity import sum_tokens
 
 log = logging.getLogger("aegis.opinion")
 
-PROMPT = "opinion-1"        # changes with every change of the prompt or of the lines
+PROMPT = "opinion-2"        # changes with every change of the prompt or of the lines
 MAX_CHARS = 24_000          # evidence in one request, about 8,000 tokens
 THINKING = "MEDIUM"         # this model hardly thinks unless it is told to; see _settings()
 WITHIN_S = 75               # a person is waiting, and the website ends a request after about two minutes
@@ -38,7 +38,7 @@ MAX_PER_RUN, MAX_AT_ONCE = 5, 4
 FAILURES = ("errors", "slow", "not reachable", "cpu", "memory")
 ANSWERS = ("cause", "no fault", "insufficient")
 LEVELS = ("low", "medium", "high")
-WINDOWS = {"earlier": "normal time before", "lead": "10 minutes before the start", "incident": "during the incident"}
+WINDOWS = {"earlier": "normal time before", "lead": "10 minutes before the start", "incident": "DURING THE INCIDENT"}  # in capitals: the model once took a number of the normal time for one of the incident
 
 _asking: set[str] = set()
 _lock = threading.Lock()
@@ -72,7 +72,7 @@ def lines(content: dict) -> tuple[list[dict], int]:
     def add(rank: int, i: dict, services: list[str], window: str | None, text: str) -> None:
         now = window == "incident"
         rank += 0 if now or window is None else 3 if window == "earlier" else 6
-        order = f"{i['id'][0]}|{services[0] if services else ''}|{list(WINDOWS).index(window) if window else 9}"
+        order = f"{i['id'][0]}|{services[0] if services else ''}|{('incident', 'earlier', 'lead').index(window) if window else 9}"
         rows.append((rank, order, {"id": i["id"], "service": services[0] if services else "", "services": services, "text": " | ".join(x for x in (services[0] if len(services) == 1 else " -> ".join(services), WINDOWS.get(window or ""), text) if x)}))
 
     for i in content["logPatterns"]:
@@ -124,20 +124,20 @@ BEGIN
 END
 
 How to judge:
-- Compare the incident with the normal time before it.
+- Compare the incident with the normal time before it. Look at the second part of every line: it says to which time the numbers belong.
 - A service that fails or is slow only because a service it calls fails or is slow is a victim, not a cause. Look for the last service in the chain that has the fault.
 - A service that sends nothing and that its callers cannot reach may have stopped. Missing data is not a sign of health.
 - "failure" is one of: "errors" (it answers with errors), "slow", "not reachable" (stopped or gives no answer), "cpu" (it needs so much CPU that it is slow), "memory" (it runs out of memory).
 - Name more than one cause only for separate problems that do not explain each other.
 - Answer "no fault" when nothing is abnormal. Answer "insufficient" when something is abnormal but it is too little to name a cause, for example only a few requests, or one unusual value while all requests are normal. Do not guess.
-- Use only ids and service names from the lines. Every number that you write must stand in a line that you cite.
+- Use only ids and service names from the lines. Every number that you write must stand in a line that you cite, for the same time.
 - Write short and simple English for a person who does not know this system.
 
 Return one JSON object:
 {{"answer": "cause" | "no fault" | "insufficient",
  "causes": [{{"service": string, "failure": string, "confidence": "low" | "medium" | "high", "explanation": string, "evidence": [ids]}}],
  "summary": string (at most 3 sentences: what happened, who was affected, why you think so), "evidence": [ids behind the summary],
- "doubts": [at most 3 strings: what speaks against it or is not known], "nextCheck": string (one thing a person should check next)}}"""
+ "doubts": [at most 3: {{"text": string (what speaks against it or is not known), "evidence": [ids, or none if it is about missing data]}}], "nextCheck": string (one thing a person should check next)}}"""
 
 
 # ---------- what comes back ----------
@@ -152,6 +152,30 @@ def _say(v, most: int) -> str:
 def _ids(v, known: dict) -> tuple[list[str], list[str]]:
     given = list(dict.fromkeys(x.strip()[:20] for x in (v if isinstance(v, list) else []) if isinstance(x, str) and x.strip()))[:20]
     return [x for x in given if x in known], [_say(x, 20) for x in given if x not in known]
+
+
+_NOUN = r"server errors?|client errors?|(?:error|log) (?:lines?|entries|messages|errors)|(?:failed |slow )?(?:requests?|calls?|traces?)|errors?|failures?"
+_COUNT = re.compile(rf"(?<![\w.,/:+-])(\d[\d,]*)\s+({_NOUN})(?!\w)", re.I)
+_ROUGH = re.compile(r"(?:about|around|approximately|roughly|nearly|almost|over|under|more than|less than|at least|at most|up to|~|[<>]=?)\s*$", re.I)
+
+
+def _wrong_counts(text: str, lines_: list[str]) -> list[str]:
+    """Counts such as "0 server errors" that no cited line has. figures.py knows only times and percentages."""
+    out = []
+    for m in _COUNT.finditer(text):
+        n, noun = int(m[1].replace(",", "")), m[2].lower()
+        if _ROUGH.search(text[:m.start()]) or (400 <= n <= 599 and "error" in noun):  # "500 errors" is the code of the answer
+            continue
+        where = r"(\d+) server errors" if noun.startswith("server") else r"(\d+) client errors" if noun.startswith("client") else r"error line, (\d+) times" if noun.startswith(("error ", "log ")) else r"(\d+) (?:requests|calls|traces|failed|slow|got no answer|server errors|client errors|times)"
+        if not any(n == int(x) for line in lines_ for x in re.findall(where, line)):
+            out.append(f"{m[0]}: this number is not in the cited evidence.")
+    return list(dict.fromkeys(out))
+
+
+def _numbers(text: str, ids: list[str], known: dict, items: list[dict]) -> list[str]:
+    if not ids:
+        return []
+    return [*wrong_figures({"title": "", "rationale": text, "evidence": [{"verified": True, "item": known[i]} for i in ids]}, items), *_wrong_counts(text, [known[i]["text"] for i in ids])]
 
 
 def read(text: str, content: dict, items: list[dict]) -> dict:
@@ -170,7 +194,7 @@ def read(text: str, content: dict, items: list[dict]) -> dict:
         own = [i for i in ids if service in known[i]["services"]]
         failure = c.get("failure") if c.get("failure") in FAILURES else "other"
         why = _say(c.get("explanation"), 700)
-        figures = wrong_figures({"title": "", "rationale": why, "evidence": [{"verified": True, "item": known[i]} for i in ids]}, items)
+        figures = _numbers(why, ids, known, items)
         status = "unsupported" if not own else "partly" if invented or figures or failure == "other" else "supported"
         causes.append({"service": service or said or "not named", "known": bool(service), "failure": failure, "confidence": "low" if status == "unsupported" or c.get("confidence") not in LEVELS else c["confidence"],
                        "explanation": why, "evidence": ids, "invented": invented, "figures": figures, "status": status})
@@ -178,10 +202,15 @@ def read(text: str, content: dict, items: list[dict]) -> dict:
         raise ValueError("it names a cause but no service")
     ids, invented = _ids(d.get("evidence"), known)
     summary = _say(d.get("summary"), 900)
+    doubts = []
+    for x in (d["doubts"] if isinstance(d.get("doubts"), list) else [])[:3]:
+        x = x if isinstance(x, dict) else {"text": x}
+        if said := _say(x.get("text"), 300):
+            its, not_given = _ids(x.get("evidence"), known)
+            doubts.append({"text": said, "evidence": its, "invented": not_given, "figures": _numbers(said, its, known, items)})
     behind = list(dict.fromkeys([*ids, *(i for c in causes for i in c["evidence"])]))
     return {"answer": d["answer"], "causes": causes, "summary": summary, "evidence": ids, "invented": invented,
-            "figures": wrong_figures({"title": "", "rationale": summary, "evidence": [{"verified": True, "item": known[i]} for i in behind]}, items),
-            "doubts": [t for t in (_say(x, 300) for x in (d["doubts"] if isinstance(d.get("doubts"), list) else [])[:3]) if t], "nextCheck": _say(d.get("nextCheck"), 300)}
+            "figures": _numbers(summary, behind, known, items), "doubts": doubts, "nextCheck": _say(d.get("nextCheck"), 300)}
 
 
 def compare(answer: dict, analysis: dict) -> dict:
@@ -302,8 +331,7 @@ def _ask(ctx, incident_id: str, run_id: str, key: str, model: str) -> dict:
 
 
 def _checked(o: dict) -> str:
-    good, bad = sum(len(c["evidence"]) for c in o["causes"]) + len(o["evidence"]), sum(len(c["invented"]) for c in o["causes"]) + len(o["invented"])
-    figures = sum(len(c["figures"]) for c in o["causes"]) + len(o["figures"])
+    good, bad, figures = (sum(len(x[k]) for x in (*o["causes"], *o["doubts"], o)) for k in ("evidence", "invented", "figures"))
     return f"{good} of {good + bad} cited items exist, {figures or 'no'} number(s) without evidence"
 
 
@@ -311,6 +339,8 @@ def _checked(o: dict) -> str:
 
 def _row(r: dict) -> dict:
     c = r["content"]
+    if o := c.get("opinion"):  # until prompt opinion-1, a doubt was only a text
+        o["doubts"] = [x if isinstance(x, dict) else {"text": x, "evidence": [], "invented": [], "figures": []} for x in o["doubts"]]
     return {"id": str(r["id"]), "at": r["created_at"].isoformat(), "by": r["asked_by"], "state": r["state"], "model": r["model"], "servedModel": r["served_model"], "tokensIn": r["tokens_in"], "tokensOut": r["tokens_out"], "tokensThinking": c["thinking"], "latencyMs": r["latency_ms"],
             "requests": r["model_calls"], "retries": c["retries"], "sent": c["sent"], "opinion": c.get("opinion"), "agreement": c.get("agreement"), "error": c.get("error"), "promptVersion": r["prompt_version"], "promptSha256": r["prompt_sha256"], "snapshotSha256": r["snapshot_sha256"]}
 
