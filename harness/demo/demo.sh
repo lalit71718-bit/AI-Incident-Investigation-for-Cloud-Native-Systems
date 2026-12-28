@@ -8,6 +8,7 @@
 #   bash harness/demo/demo.sh orders    normal orders until Ctrl+C; 25 minutes before the fault
 #   bash harness/demo/demo.sh fault     half of the payments fail for two minutes; "fault 16:05" waits until that time
 #   bash harness/demo/demo.sh restart   API and website only; the shop, the orders and all data stay
+#   bash harness/demo/demo.sh phone     the address for a phone on the same Wi-Fi
 #   bash harness/demo/demo.sh stop      stops everything; accounts and incidents stay for the next start
 set -u
 cd "$(dirname "$0")/../.." || exit 1
@@ -126,6 +127,15 @@ fault)
   echo "Note the time: $(date '+%Y-%m-%d %H:%M:%S'). Use it as 'Began' in the Workbench."
   python3.12 lab/fault.py errors payment-service --share 0.5 --seconds 120 || die "The fault could not start. Is the shop running?"
   ;;
+phone)
+  answers http://127.0.0.1:3000/ || die "AEGIS is not running. First: bash harness/demo/demo.sh start"
+  if [ "$(uname)" = Darwin ]; then ip=$(ipconfig getifaddr "$(route -n get default 2>/dev/null | awk '/interface:/ {print $2}')"); else ip=$(hostname -I | awk '{print $1}'); fi
+  [ -n "$ip" ] || die "This computer has no network address. Is it connected to the Wi-Fi?"
+  answers "http://$ip:3000/" || die "The website does not answer at http://$ip:3000."
+  say "On a phone in the same Wi-Fi, open: http://$ip:3000"
+  echo "Everybody in this Wi-Fi can open this page, so use your own Wi-Fi or a hotspot, and test data only."
+  echo "If it does not load, the Wi-Fi keeps devices apart (many college networks do) or the firewall of this computer blocks it."
+  ;;
 restart)
   stop_aegis
   n=0; while busy 8000 || busy 3000; do n=$((n + 1)); [ "$n" -gt 20 ] && die "Port 8000 or 3000 is still in use."; sleep 1; done
@@ -137,5 +147,5 @@ stop)
   docker compose stop db
   say "Stopped. Accounts and incidents are kept."
   ;;
-*) sed -n '2,11p' "$0" | cut -c3- ;;
+*) sed -n '2,12p' "$0" | cut -c3- ;;
 esac

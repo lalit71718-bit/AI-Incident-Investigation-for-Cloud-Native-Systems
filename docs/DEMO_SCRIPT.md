@@ -47,6 +47,14 @@ Report the incident in the Workbench: "Began" is the time that the command shows
 
 **Storage.** The orders fill about 3 MB a minute, measured on a Mac. The normal limit of 100 MB per company would be reached after about 33 minutes, before the recovery, so `start` gives the local AEGIS 1000 MB. Telemetry is kept for 7 days. For many rehearsals, use a new company. `bash harness/demo/demo.sh restart` starts the API and the website again without stopping the shop.
 
+**On a real phone.** With AEGIS running, this shows the address for a phone on the same Wi-Fi. Use your own Wi-Fi or a hotspot, because everybody in it can open the page:
+
+```bash
+bash harness/demo/demo.sh phone
+```
+
+Sign in on the phone and look at Dashboard, Workbench, Telemetry and Company. Nothing may stick out at the side, and every button must react.
+
 **7. Stop everything.** Accounts and incidents are kept:
 
 ```bash
