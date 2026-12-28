@@ -102,15 +102,19 @@ It looks at the target and at the services it affected: failed requests, respons
 | Result | When |
 |---|---|
 | **Recovered** | Every signal that was abnormal before is normal over the whole 5 minutes, nothing new is abnormal, and there is enough telemetry |
-| **Partially recovered** | Something is better or gone, but something is still abnormal or new trouble began |
-| **Not recovered** | What users feel is still abnormal, and nothing of it improved |
+| **Partially recovered** | Something that users feel is better or gone, but something is still abnormal or new trouble began |
+| **Not recovered** | What users feel is still abnormal, and nothing of it improved. Also when a larger share of the requests of the target or of an affected service fails than before |
 | **Insufficient evidence** | Fewer than 10 requests, telemetry that stops more than 60 seconds before the end, or no trouble in the minutes before the action |
 
 - "Better": the share of failed requests, or the extra response time, fell to half or less.
+- As long as the requests of a service fail as before, or fail now and did not before, nothing else at this service counts as better: failing answers can be fast. A service that fell silent does not count as better either.
+- Fewer than 10 requests of which some failed: insufficient evidence. The reason names the numbers.
 - Log lines that stop: good news only if normal times had hardly any (fewer than 3 expected in 5 minutes) and the requests were measured. Otherwise they may be missing.
 - The result, the numbers, the thresholds and up to 20 original records of each period are saved with a checksum.
 
-It shows that the trouble ended **after** the action. It does not prove that it ended **because of** it.
+Each result has its own words in the check and in the report. Only "Recovered" says that the trouble ended **after** the action, and it does not prove that it ended **because of** it.
+
+Checks of version `3.0-verify-1` keep what was stored, also a wrong "Partially recovered". Check the recovery again to judge the same 5 minutes with the present rules. Their reports use the present words.
 
 ## Records and report
 
