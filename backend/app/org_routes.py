@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import auth, body, db, guard, repo
+from . import auth, body, db, guard, mail, repo
 from .tenancy import RANK, ROLES, AccessError, Ctx, current, require, set_cookie
 
 router = APIRouter(prefix="/api")
@@ -115,6 +115,7 @@ def workspace(ctx: Ctx = Depends(require("read"))):
     return {
         "org": ctx.public(),
         "you": ctx.user_id,
+        "sendsEmail": mail.enabled(),
         "roles": [{"id": r, "label": label, "canGive": ctx.can("members:manage") and RANK[r] >= RANK[ctx.role]} for r, label in ROLES.items()],
         "members": [{"id": str(m["id"]), "email": m["email"], "name": m["display_name"], "role": m["role"], "since": m["created_at"].isoformat()} for m in members],
         "invitations": [{"id": str(i["id"]), "email": i["email"], "role": i["role"], "invitedBy": i["invited_by"], "expiresAt": i["expires_at"].isoformat()} for i in invites],
@@ -218,7 +219,9 @@ async def invite(request: Request, ctx: Ctx = Depends(require("members:manage"))
         repo.add_audit(conn, ctx.org_id, None, "member_invited", f"{email} invited as {ROLES[role]}", actor=ctx.email)
 
     await _tx(work)
-    return JSONResponse({"id": iid, "email": email, "role": role, "token": token, "validDays": INVITE_DAYS}, status_code=201)
+    # Only after the invitation is stored. The answer always has the link, so a failed email loses nothing.
+    emailed, note = await run_in_threadpool(mail.send_invitation, ctx.org_name, role, ROLES[role], ctx.email or repo.ACTOR, email, token, INVITE_DAYS)
+    return JSONResponse({"id": iid, "email": email, "role": role, "token": token, "validDays": INVITE_DAYS, "emailed": emailed, "emailNote": note}, status_code=201)
 
 
 @router.delete("/orgs/invitations/{invitation_id}")
