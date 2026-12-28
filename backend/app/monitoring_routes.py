@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import secrets
 import uuid
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import alerts, body, changes, db, detection, guard, live_checks, mail, repo, slack
+from . import alerts, body, changes, db, detection, guard, live_checks, mail, repo, slack, telemetry_store
 from .org_routes import _bad, _name, _tx, _uuid
 from .tenancy import AccessError, Ctx, require
 
@@ -31,6 +32,33 @@ def overview(ctx: Ctx = Depends(require("read"))):
                     "last": {"at": r.at.isoformat(), "ok": r.ok, "ms": r.ms, "said": r.said} if r else None})
     return {"detection": watched, "code": [{"id": str(c["id"]), "repo": c["repo"], "last": c["last_at"].isoformat() if c["last_at"] else None} for c in sources], "checks": out, "canManage": ctx.can("telemetry:manage"), "maxChecks": live_checks.MAX_PER_COMPANY,
             "alerts": {"email": s["email_on"], "slack": s["slack"] or group is not None, "slackGroup": group, "slackButton": slack.app() is not None, "emailReady": mail.enabled(), "youGetThem": ctx.role in alerts.ROLES, "muted": muted}}
+
+
+@router.get("/setup")
+def setup(ctx: Ctx = Depends(require("read"))):
+    """How far the company is with its set-up. Everybody may see it; only owners and admins can do the steps."""
+    with db.read() as conn:
+        n = conn.execute("""SELECT (SELECT count(*) FROM live_checks WHERE org_id=%(o)s) AS checks, (SELECT count(*) FROM memberships WHERE org_id=%(o)s) AS people,
+                            (SELECT count(*) FROM alert_settings WHERE org_id=%(o)s AND slack_url IS NOT NULL) AS pasted""", {"o": ctx.org_id}).fetchone()
+        slack_on = bool(n["pasted"]) or slack.group(conn, ctx.org_id) is not None
+        conns = conn.execute("SELECT id,name,environment,data_class,last_received_at FROM telemetry_connections WHERE org_id=%s AND revoked_at IS NULL AND data_class <> 'historical' ORDER BY created_at", (ctx.org_id,)).fetchall()
+        got = conn.execute("SELECT connection_id,service,kind FROM telemetry_sources WHERE org_id=%s AND accepted > 0 AND last_received_at > now() - interval '15 minutes' ORDER BY service", (ctx.org_id,)).fetchall()
+        refused = conn.execute("SELECT connection_id,reason,sum(count)::bigint AS n FROM telemetry_failures WHERE org_id=%s AND last_at > now() - interval '15 minutes' GROUP BY 1,2 ORDER BY 3 DESC LIMIT 20", (ctx.org_id,)).fetchall()
+        watched = {(d["environment"], d["source"]): d["state"] for d in detection.overview(conn, ctx.org_id)}
+        full = telemetry_store.is_full(conn, ctx.org_id)
+    now, out = datetime.now(timezone.utc), []
+    for c in conns:
+        mine = [r for r in got if r["connection_id"] == c["id"]]
+        fresh = c["last_received_at"] and now - c["last_received_at"] < timedelta(minutes=5)
+        out.append({"id": str(c["id"]), "name": c["name"], "environment": c["environment"], "source": c["data_class"],
+                    "state": "waiting" if not c["last_received_at"] else "silent" if not fresh else SEEN.get(watched.get((c["environment"], c["data_class"])), "learning"),
+                    "services": sorted({r["service"] for r in mine}), "signals": {k: any(r["kind"] == v for r in mine) for k, v in (("logs", "log"), ("metrics", "metric"), ("traces", "span"))},
+                    "refused": [r["reason"] for r in refused if r["connection_id"] == c["id"]]})
+    return {"canManage": ctx.can("telemetry:manage"), "website": n["checks"] > 0, "slack": slack_on, "people": n["people"], "telemetry": out, "full": full}
+
+
+# The state of the automatic detection, in the words of the set-up page. Everything else is still "learning".
+SEEN = {"ok": "on", "suspicious": "on", "trouble": "on", "off": "off", "too much data": "too much data"}
 
 
 @router.post("/monitoring/checks")

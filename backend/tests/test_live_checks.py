@@ -151,17 +151,17 @@ def test_who_gets_alerts(app, net):  # noqa: F811
     post(None)
     assert not net.mails
     post("high")
-    assert to() == ["ana@example.com", "sam@example.com"]
+    assert to() == ["ana@example.com", "dev@example.com", "sam@example.com"]  # every member
     net.mails.clear()
     assert sre.patch("/api/monitoring/me", json={"muted": True}).status_code == 200
     assert sre.get("/api/monitoring").json()["alerts"]["muted"] is True and boss.get("/api/monitoring").json()["alerts"]["muted"] is False
     post("critical")
-    assert to() == ["ana@example.com"]
+    assert to() == ["ana@example.com", "dev@example.com"]
     net.mails.clear()
     boss.patch("/api/monitoring/alerts", json={"email": False})
     post("critical")
     assert not net.mails
-    assert dev.get("/api/monitoring").json()["alerts"]["youGetThem"] is False
+    assert dev.get("/api/monitoring").json()["alerts"]["youGetThem"] is True
 
 
 def test_slack_address_is_checked_and_never_shown_or_logged(app, net, caplog, test_db_url):  # noqa: F811

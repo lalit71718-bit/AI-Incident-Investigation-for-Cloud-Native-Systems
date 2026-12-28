@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Logo } from "./Logo";
 import { LogoutButton } from "./LogoutButton";
 import { OrgSwitcher } from "./OrgSwitcher";
+import { SetupHint } from "./SetupHint";
 import type { Org, OrgRef } from "@/lib/session";
 
 export type Level = "verified" | "tested" | "partial" | "not-established";
@@ -45,9 +46,10 @@ const SCALE = [
 
 type Company = { org?: Org | null; orgs?: OrgRef[] };
 
-export function AppHeader({ active, user, org = null, orgs = [] }: { active: "dashboard" | "workbench" | "telemetry" | "monitoring" | "company"; user: { name: string; email: string } | null } & Company) {
+export function AppHeader({ active, user, org = null, orgs = [] }: { active: "dashboard" | "workbench" | "telemetry" | "monitoring" | "company" | "start"; user: { name: string; email: string } | null } & Company) {
   const link = (on: boolean) => `rounded-full px-3 py-2 text-xs font-bold transition sm:px-4 ${on ? "bg-[#050505] text-[#ece8dc]" : "text-[rgba(5,5,5,0.68)] hover:bg-[rgba(224,72,196,0.14)]"}`;
   return (
+    <>
     <header className="border-b border-[rgba(5,5,5,0.09)] bg-[#f7f5ee]">
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 py-3.5 md:px-8">
         <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
@@ -67,6 +69,8 @@ export function AppHeader({ active, user, org = null, orgs = [] }: { active: "da
         </div>
       </div>
     </header>
+    {org && active !== "start" && <SetupHint key={org.id} orgId={org.id} />}
+    </>
   );
 }
 

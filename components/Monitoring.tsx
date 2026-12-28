@@ -103,7 +103,7 @@ export function Monitoring({ orgId, server }: { orgId: string; server: string })
             <p className={`mt-1 text-sm ${muted}`}>Only critical and high incidents send an alert.</p>
 
             <h3 className="mt-5 text-sm font-bold">Email <span className="badge ml-1">{!data.alerts.emailReady ? "Not set up" : data.alerts.email ? "On" : "Off"}</span></h3>
-            <p className="mt-1 text-sm">Owners, admins, managers and SREs of your company get an email.</p>
+            <p className="mt-1 text-sm">Every member of your company gets an email, at most 20 people. Each of them can switch it off.</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {data.canManage && <button type="button" disabled={busy} className={`btn-secondary ${small}`} onClick={() => alerts({ email: !data.alerts.email }, data.alerts.email ? "Alert emails are off for the company." : "Alert emails are on for the company.")}>{data.alerts.email ? "Switch off for everyone" : "Switch on"}</button>}
               {data.alerts.youGetThem && <button type="button" disabled={busy} className={`btn-secondary ${small}`} onClick={() => act(async () => { await api.send("PATCH", "/api/monitoring/me", { muted: !data.alerts.muted }); return data.alerts.muted ? "You get alert emails again." : "You get no more alert emails from this company."; })}>{data.alerts.muted ? "Send them to me again" : "Not to me"}</button>}
