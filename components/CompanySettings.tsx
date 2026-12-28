@@ -101,12 +101,10 @@ export function CompanySettings({ org }: { org: Org }) {
             )}
           </section>
 
-          {can("telemetry:manage") && (
-            <section aria-labelledby="slack" className="panel flex flex-wrap items-center justify-between gap-3 p-6">
-              <div className="min-w-0"><h2 id="slack" className="font-display text-xl">Slack group for alerts</h2><p className="mt-1 text-sm">Connect your company&apos;s own Slack group, so that your engineers hear about problems at once.</p></div>
-              <Link href="/monitoring#slack-group" className="btn-secondary !px-4 !py-2 text-xs">Open Slack settings</Link>
-            </section>
-          )}
+          <section aria-labelledby="slack" className="panel flex flex-wrap items-center justify-between gap-3 p-6">
+            <div className="min-w-0"><h2 id="slack" className="font-display text-xl">Slack group for alerts</h2><p className="mt-1 text-sm">{can("telemetry:manage") ? "Connect your company's own Slack, so that your engineers hear about problems at once." : "Join your company's Slack group to hear about problems at once."}</p></div>
+            <Link href="/monitoring#slack-group" className="btn-secondary !px-4 !py-2 text-xs">Open Slack group</Link>
+          </section>
 
           <section aria-labelledby="ppl" className="panel p-6">
             <h2 id="ppl" className="font-display text-xl">People ({data.members.length})</h2>

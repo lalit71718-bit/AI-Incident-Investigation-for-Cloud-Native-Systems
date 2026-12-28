@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import alerts, body, db, guard, live_checks, mail, repo
+from . import alerts, body, db, guard, live_checks, mail, repo, slack
 from .org_routes import _bad, _name, _tx, _uuid
 from .tenancy import AccessError, Ctx, require
 
@@ -19,6 +19,7 @@ def overview(ctx: Ctx = Depends(require("read"))):
     with db.read() as conn:
         checks = conn.execute("SELECT id,name,url,state,changed_at,incident_id FROM live_checks WHERE org_id=%s ORDER BY created_at", (ctx.org_id,)).fetchall()
         s = conn.execute("SELECT email_on, slack_url IS NOT NULL AS slack FROM alert_settings WHERE org_id=%s", (ctx.org_id,)).fetchone() or {"email_on": True, "slack": False}
+        group = slack.group(conn, ctx.org_id)
         muted = bool(ctx.user_id and conn.execute("SELECT 1 FROM alert_mutes WHERE org_id=%s AND user_id=%s", (ctx.org_id, ctx.user_id)).fetchone())
     out = []
     for c in checks:
@@ -26,7 +27,7 @@ def overview(ctx: Ctx = Depends(require("read"))):
         out.append({"id": str(c["id"]), "name": c["name"], "url": c["url"], "state": c["state"] if r or c["state"] == "down" else "waiting", "since": c["changed_at"].isoformat() if c["changed_at"] else None, "incidentId": c["incident_id"],
                     "last": {"at": r.at.isoformat(), "ok": r.ok, "ms": r.ms, "said": r.said} if r else None})
     return {"checks": out, "canManage": ctx.can("telemetry:manage"), "maxChecks": live_checks.MAX_PER_COMPANY,
-            "alerts": {"email": s["email_on"], "slack": s["slack"], "emailReady": mail.enabled(), "youGetThem": ctx.role in alerts.ROLES, "muted": muted}}
+            "alerts": {"email": s["email_on"], "slack": s["slack"] or group is not None, "slackGroup": group, "slackButton": slack.app() is not None, "emailReady": mail.enabled(), "youGetThem": ctx.role in alerts.ROLES, "muted": muted}}
 
 
 @router.post("/monitoring/checks")
@@ -80,8 +81,8 @@ async def change_alerts(request: Request, ctx: Ctx = Depends(require("telemetry:
     b = await body.read(request)
     if "email" in b and not isinstance(b["email"], bool):
         raise _bad("email must be true or false.")
-    slack = b.get("slackUrl")
-    if slack is not None and not (isinstance(slack, str) and alerts.SLACK.fullmatch(slack := slack.strip())):
+    url = b.get("slackUrl")
+    if url is not None and not (isinstance(url, str) and alerts.SLACK.fullmatch(url := url.strip())):
         raise _bad("This is not a Slack webhook address. It begins with https://hooks.slack.com/services/.")
     if "email" not in b and "slackUrl" not in b:
         raise _bad("Nothing to change.")
@@ -93,8 +94,9 @@ async def change_alerts(request: Request, ctx: Ctx = Depends(require("telemetry:
             conn.execute("UPDATE alert_settings SET email_on=%s, updated_by=%s, updated_at=now() WHERE org_id=%s", (b["email"], who, ctx.org_id))
             repo.add_audit(conn, ctx.org_id, None, "alerts_changed", f"Alert emails switched {'on' if b['email'] else 'off'}", actor=ctx.email)
         if "slackUrl" in b:
-            conn.execute("UPDATE alert_settings SET slack_url=%s, updated_by=%s, updated_at=now() WHERE org_id=%s", (slack, who, ctx.org_id))
-            repo.add_audit(conn, ctx.org_id, None, "alerts_changed", "Slack connected for alerts" if slack else "Slack disconnected", actor=ctx.email)
+            conn.execute("UPDATE alert_settings SET slack_url=%s, updated_by=%s, updated_at=now() WHERE org_id=%s", (url, who, ctx.org_id))
+            conn.execute("UPDATE slack_connections SET token=NULL WHERE org_id=%s", (ctx.org_id,))  # a pasted address replaces the button, and null means no Slack at all
+            repo.add_audit(conn, ctx.org_id, None, "alerts_changed", "Slack connected for alerts" if url else "Slack disconnected", actor=ctx.email)
 
     await _tx(work)
     return {"ok": True}
@@ -110,15 +112,44 @@ async def test_alert(ctx: Ctx = Depends(require("telemetry:manage"))):
         with db.read() as conn:
             s = conn.execute("SELECT email_on, slack_url FROM alert_settings WHERE org_id=%s", (ctx.org_id,)).fetchone() or {"email_on": True, "slack_url": None}
         head, lines, out = "Test alert", ["This is only a test. Nothing is broken.", "A real alert names the service, the problem and the time."], []
-        if s["slack_url"]:
-            ok, note = alerts.slack(s["slack_url"], f"{ctx.org_name}: {head}", lines)
-            out.append({"to": "Slack", "ok": ok, "note": note})
+        sent = alerts.to_slack(ctx.org_id, s["slack_url"], f"{ctx.org_name}: {head}", lines)
+        if sent:
+            out.append({"to": "Slack", "ok": sent[0], "note": sent[1]})
         if s["email_on"] and ctx.email:
             ok, note = alerts.email(ctx.org_name, ctx.email, head, lines, None)
             out.append({"to": "email", "ok": ok, "note": note})
         return {"results": out}
 
     return await run_in_threadpool(work)
+
+
+@router.post("/monitoring/slack/start")
+def slack_start(ctx: Ctx = Depends(require("telemetry:manage"))):
+    """The address of the page at Slack where the person allows AEGIS."""
+    try:
+        return {"url": slack.start(ctx.org_id, ctx.user_id)}
+    except slack.SlackError as e:
+        raise _bad(str(e), 409) from None
+
+
+@router.post("/monitoring/slack/finish")
+async def slack_finish(request: Request, ctx: Ctx = Depends(require("telemetry:manage"))):
+    """Slack sent the person back with a code that works once."""
+    b = await body.read(request)
+    code, state = b.get("code"), b.get("state")
+    if not (isinstance(code, str) and isinstance(state, str) and 0 < len(code) < 500 and len(state) < 300):
+        raise _bad("Slack's answer is not complete. Choose Connect Slack again.")
+    if guard.limiter.check(f"slack-connect:{ctx.org_id}", 10, 3600):
+        raise _bad("Too many tries. Try again in an hour.", 429)
+
+    def work():
+        slack.check_state(state, str(ctx.org_id), ctx.user_id)
+        return slack.finish(str(ctx.org_id), ctx.org_name, code, ctx.email or repo.ACTOR)
+
+    try:
+        return await run_in_threadpool(work)
+    except slack.SlackError as e:
+        raise _bad(str(e), 400 if e.code in ("bad_state", "invalid_code", "code_already_used") else 409) from None
 
 
 @router.patch("/monitoring/me")

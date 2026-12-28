@@ -29,12 +29,16 @@ CAN = {  # what the role may do, in one sentence
 }
 
 
+def web_address() -> str | None:
+    """Of the website. It comes from the server's settings, never from the request."""
+    u = urlsplit(os.environ.get("AEGIS_WEB_URL", "").strip())
+    return f"{u.scheme}://{u.netloc}" if u.hostname and (u.scheme == "https" or u.hostname in ("localhost", "127.0.0.1")) else None
+
+
 def settings() -> tuple[str, str, str] | None:
-    key, sender, web = (os.environ.get(n, "").strip() for n in ("AEGIS_MAIL_KEY", "AEGIS_MAIL_FROM", "AEGIS_WEB_URL"))
-    u = urlsplit(web)
-    if not (key and "@" in sender and u.hostname and (u.scheme == "https" or u.hostname in ("localhost", "127.0.0.1"))):
-        return None
-    return key, sender, f"{u.scheme}://{u.netloc}"  # the address comes from the server's settings, never from the request
+    key, sender = (os.environ.get(n, "").strip() for n in ("AEGIS_MAIL_KEY", "AEGIS_MAIL_FROM"))
+    web = web_address()
+    return (key, sender, web) if key and "@" in sender and web else None
 
 
 def enabled() -> bool:
@@ -45,10 +49,11 @@ def _looks_like_a_link(text: str) -> bool:
     return bool(re.search(r"://|www\.|@|\w\.[a-z]{2,}(\W|$)", text, re.I))
 
 
-def invitation(company: str, role: str, role_label: str, invited_by: str, email: str, link: str, days: int) -> tuple[str, str]:
+def invitation(company: str, role: str, role_label: str, invited_by: str, email: str, link: str, days: int, slack: dict | None = None) -> tuple[str, str]:
     """Subject and HTML. Tables and inline styles, because many mail programs ignore everything else."""
     c, r, by, to, url = (escape(x, quote=True) for x in (company, role_label, invited_by, email, link))
     row = '<tr><td style="padding:10px 0;border-bottom:1px solid #e6e1d2;font-size:14px;color:#5b594f;width:120px">{}</td><td style="padding:10px 0;border-bottom:1px solid #e6e1d2;font-size:15px;color:#050505;font-weight:bold;word-break:break-word">{}</td></tr>'
+    chat = f'<p style="margin:18px 0 0;font-size:14px;line-height:1.55;color:#5b594f">Get alerts at once: <a href="{escape(slack["link"], quote=True)}" style="color:#9b1c7f">join the Slack channel #{escape(slack["channel"])}</a>. You need to be in the Slack of {c}.</p>' if slack else ""
     html = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Join {c} on AEGIS</title></head>
 <body style="margin:0;padding:0;background:#ece8dc;font-family:Arial,Helvetica,sans-serif;color:#050505">
@@ -63,6 +68,7 @@ def invitation(company: str, role: str, role_label: str, invited_by: str, email:
 <p style="margin:18px 0 26px;font-size:15px;line-height:1.55">{CAN[role]}</p>
 <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#e048c4;border-radius:999px"><a href="{url}" style="display:inline-block;padding:15px 30px;font-size:16px;font-weight:bold;color:#050505;text-decoration:none">Open the invitation</a></td></tr></table>
 <p style="margin:26px 0 0;font-size:14px;line-height:1.55;color:#5b594f">Sign in, or create an account, with <b>{to}</b>. The link is private and works for {days} days, so please do not forward it.</p>
+{chat}
 <p style="margin:16px 0 0;font-size:12px;line-height:1.5;color:#5b594f">If the button does not work, copy this address into your browser:<br><a href="{url}" style="color:#9b1c7f;word-break:break-all">{url}</a></p>
 </td></tr>
 <tr><td style="padding:18px 32px;background:#f5f1e4;font-size:12px;line-height:1.5;color:#5b594f">You did not expect this? Ignore this email and nothing happens. AEGIS never asks for your password by email.</td></tr>
@@ -85,7 +91,7 @@ def _why(r: httpx.Response, key: str) -> str:
     return "the sender address was not accepted" if "sender" in said else "no known reason"
 
 
-def send_invitation(company: str, role: str, role_label: str, invited_by: str, email: str, token: str, days: int) -> tuple[bool, str]:
+def send_invitation(company: str, role: str, role_label: str, invited_by: str, email: str, token: str, days: int, slack: dict | None = None) -> tuple[bool, str]:
     """(sent, what to tell the person who invites). Anyone can open an account, so the number of emails is limited."""
     s = settings()
     if not s:
@@ -95,7 +101,7 @@ def send_invitation(company: str, role: str, role_label: str, invited_by: str, e
     wait = guard.limiter.check_all([(f"mail-to:{email}", 3), (f"mail-by:{invited_by}", 20), ("mail:global", guard._int("AEGIS_MAIL_PER_DAY", 100))], DAY)
     if wait:
         return False, "The daily limit for emails is reached. Send the link yourself."
-    subject, html = invitation(company, role, role_label, invited_by, email, f"{s[2]}/invite#{token}", days)
+    subject, html = invitation(company, role, role_label, invited_by, email, f"{s[2]}/invite#{token}", days, slack)
     sent, note = post(email, subject, html, "invitation")
     return sent, note if sent else f"{note} Send the link yourself."
 

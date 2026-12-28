@@ -14,7 +14,7 @@ export function CreateCompany() {
     setError("");
     try {
       await makeApi().send("POST", "/api/orgs", { name });
-      window.location.assign("/company");
+      window.location.assign("/start");
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);

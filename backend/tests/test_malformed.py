@@ -12,7 +12,7 @@ PW, HOOK = "correct horse battery", "/api/webhooks/alertmanager"
 NOBODY = "00000000-0000-0000-0000-000000000009"
 ADDRESSES = [("POST", "/api/auth/signup"), ("POST", "/api/auth/login"), ("POST", "/api/orgs"), ("POST", "/api/orgs/switch"), ("PATCH", "/api/orgs/current"), ("PATCH", f"/api/orgs/members/{NOBODY}"),
              ("POST", "/api/orgs/invitations"), ("POST", "/api/invitations/preview"), ("POST", "/api/invitations/accept"), ("POST", "/api/incidents"), ("POST", "/api/investigate"),
-             ("POST", "/api/decisions"), ("POST", "/api/recovery"), ("POST", "/api/monitoring/checks"), ("PATCH", "/api/monitoring/alerts"), ("PATCH", "/api/monitoring/me"), ("POST", "/api/telemetry/connections"), ("POST", "/api/incidents/INCIDENT/related/OTHER"),
+             ("POST", "/api/decisions"), ("POST", "/api/recovery"), ("POST", "/api/monitoring/checks"), ("PATCH", "/api/monitoring/alerts"), ("PATCH", "/api/monitoring/me"), ("POST", "/api/monitoring/slack/finish"), ("POST", "/api/telemetry/connections"), ("POST", "/api/incidents/INCIDENT/related/OTHER"),
              ("POST", "/api/incidents/INCIDENT/remediation"), ("POST", f"/api/incidents/INCIDENT/remediation/{NOBODY}/decision"), ("POST", f"/api/incidents/INCIDENT/remediation/{NOBODY}/execute"), ("POST", HOOK)]
 LINES = "10:02:14 [log] cart: ERROR timeout\n10:02:15 [span] cart: Call = 2900"
 
@@ -82,7 +82,7 @@ def test_a_malformed_body_is_refused_everywhere(c, test_db_url, name):
 def test_every_address_that_reads_a_body_is_in_the_list(c):
     """A new address has to use the shared check and be added above. Refusing a list shows that it reads JSON."""
     known = {(m, re.sub("INCIDENT|OTHER|accept|" + NOBODY, "*", u)) for m, u in ADDRESSES}
-    no_body = {"/api/monitoring/alerts/test", "/api/incidents/*/ack", "/api/orgs/invitations/*/resend", "/api/auth/logout", "/api/evaluate", "/api/telemetry/connections/*/key", "/api/incidents/*/remediation/*/dry-run", "/api/incidents/*/remediation/*/recovery"}
+    no_body = {"/api/monitoring/alerts/test", "/api/monitoring/slack/start", "/api/incidents/*/ack", "/api/orgs/invitations/*/resend", "/api/auth/logout", "/api/evaluate", "/api/telemetry/connections/*/key", "/api/incidents/*/remediation/*/dry-run", "/api/incidents/*/remediation/*/recovery"}
     found = {(m, re.sub(r"\{\w+\}", "*", r.path)) for r in c.app.routes for m in getattr(r, "methods", None) or () if m in ("POST", "PUT", "PATCH") and r.path.startswith("/api/") and "/otlp/" not in r.path}
     assert found - {(m, u) for m, u in found if u in no_body} == known
 

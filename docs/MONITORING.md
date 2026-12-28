@@ -14,9 +14,35 @@ AEGIS opens the public addresses of a company as a visitor would. When one stops
 
 - Sent for critical and high incidents, whether a live check, a person or Alertmanager reported them.
 - **Email:** owners, admins, managers and SREs, at most 20 people per incident. The company can switch emails off; each person can stop their own. At most `AEGIS_ALERT_MAIL_PER_DAY` (150) for all companies, counted since the server started.
-- **Slack:** one channel per company, made by its owner or admin and connected on the Monitoring page through an incoming webhook. A company's incidents go only to its own channel. AEGIS can post there and read nothing. The address is a secret: it is never returned or logged, but it is stored in the database without encryption of its own.
+- **Slack:** one channel per company, in the company's own Slack. An owner or admin chooses **Connect Slack** and allows AEGIS; AEGIS makes the channel `aegis-alerts` (or `aegis-alerts-[company]` if the name is taken), adds that person and shows everyone in the company a link to join. The link lets in only people who are in that Slack already. A company's incidents go only to its own channel.
+- Without the button (see below) a webhook address can be pasted instead. It is a secret, and is stored in the database without encryption of its own.
 - **I'm on it** in the Workbench shows who works on an incident, and tells Slack once.
 - An alert that fails is not sent again. The reason is in the server log.
+
+## Setting up the Connect Slack button
+
+Once per AEGIS server. AEGIS asks for two rights: make public channels, and write messages. It cannot read messages.
+
+1. Open <https://api.slack.com/apps>, **Create New App**, **From a manifest**, choose a workspace, and paste this as JSON (with the address of your own website):
+
+```json
+{
+  "display_information": { "name": "AEGIS" },
+  "features": { "bot_user": { "display_name": "AEGIS", "always_online": true } },
+  "oauth_config": {
+    "redirect_urls": ["https://aegis-incident-investigation.vercel.app/slack/connected"],
+    "scopes": { "bot": ["channels:manage", "chat:write"] }
+  },
+  "settings": { "org_deploy_enabled": false, "socket_mode_enabled": false, "token_rotation_enabled": false }
+}
+```
+
+2. Under **Manage Distribution**, activate public distribution. Otherwise only the workspace of step 1 can connect.
+3. Under **Basic Information**, copy the Client ID and Client Secret into `AEGIS_SLACK_CLIENT_ID` and `AEGIS_SLACK_CLIENT_SECRET` on the server. `AEGIS_WEB_URL` must be set too.
+
+- Slack's access key is stored encrypted, with a key made from the Client Secret. A new Client Secret means that every company must connect again.
+- **Disconnect Slack** makes AEGIS forget the key. To take the rights away completely, remove the app AEGIS in Slack as well.
+- If the app is removed or the channel is deleted in Slack, the page shows "Not connected" after the next alert. Emails go on.
 
 ## Limits
 
