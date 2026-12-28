@@ -16,7 +16,7 @@ from ..intelligence.errors import RunError
 from ..intelligence.evidence import EvidenceSet
 from ..intelligence.settings import SCORING, TIMELINE, slower
 
-VERSION = "3.0-verify-2"
+VERSION = "3.0-verify-3"
 RECOVERED, PARTLY, NOT, UNKNOWN = "recovered", "partially recovered", "not recovered", "insufficient evidence"
 BEFORE = timedelta(minutes=5)
 SETTLE = timedelta(seconds=15)       # requests that began while the service was away may still end
@@ -219,9 +219,12 @@ def _verdict(rows: list[dict], new: list[dict], quiet: list[dict], services: lis
     # Too few requests for a judgement, but some of them failed: not judged as failing, but not as well either.
     few = [s for s in services if numbers[s]["after"]["failed"] and numbers[s]["after"]["requests"] < RULES["minimumRequests"]]
     count = lambda ss: "; ".join(f"{s}: {n['after']['failed']} of {n['after']['requests']} requests failed after the action, {n['before']['failed']} of {n['before']['requests']} before" for s in dict.fromkeys(ss) for n in (numbers[s],))
+    # Only the figures, never a word like "larger": one request at the edge of a window can turn the comparison around.
+    share = lambda x: f"{x['failed']} of {x['requests']}" + (f" ({round(100 * x['failed'] / x['requests'], 1):g}%)" if x["requests"] else "")
+    figures = "; ".join(f"{s}: {share(numbers[s]['before'])} before the action, {share(numbers[s]['after'])} after" for s in dict.fromkeys(x["service"] for x in errors + fresh))
     bad = by("still there", felt)
     if worse or (bad or fresh) and not helped:
-        text = (f"The trouble is still there: {names(bad)}. " if bad else f"New trouble: {', '.join(x['service'] + ': ' + x['text'] for x in fresh)}. ") + (f"A larger share of requests fails than before: {count(x['service'] for x in worse)}." if worse else "")
+        text = (f"The trouble is still there: {names(bad)}. " if bad else f"New trouble: {', '.join(x['service'] + ': ' + x['text'] for x in fresh)}. ") + (f"Failed requests: {figures}." if figures else "")
         return NOT, text.strip()
     if missing or quiet or few:
         if helped and (still or better or new):

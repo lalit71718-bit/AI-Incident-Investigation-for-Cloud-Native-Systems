@@ -12,8 +12,9 @@ from ..intelligence.errors import RunError
 from . import verify
 from .workflow import one
 
-VERSION = "3.0-report-2"
+VERSION = "3.0-report-3"
 NOT_CHECKED = "not checked"
+CLAIM = "A larger share of requests fails than before: "  # in checks of version 2, also when the difference was one request at the edge of a window
 LEFT = {  # the first remaining risk, after each result
     verify.PARTLY: "Trouble remains. Keep watching, and investigate again.",
     verify.NOT: "The trouble is not over. Investigate again.",
@@ -31,7 +32,7 @@ def _limits(check: dict | None) -> list[str]:
 def _final(q: dict) -> tuple[str, str]:
     run, check = q["execution"], q["verifications"][-1] if q["verifications"] else None
     if check and check["checksumOk"]:
-        return check["verdict"], check["content"]["reason"]
+        return check["verdict"], check["content"]["reason"].replace(CLAIM, "Failed requests: ")  # the stored check stays as it is
     if check:
         return NOT_CHECKED, "The checksum of the recovery check is wrong, so its result is not used."
     if not run:
@@ -72,7 +73,7 @@ def build(conn, org_id: str, org_name: str, incident: dict, request_id: str) -> 
                       "decision": None if not q["decidedAt"] else "rejected" if q["state"] == "rejected" else "approved", "decidedBy": q["decidedBy"], "decidedAt": q["decidedAt"], "reason": q["decisionReason"], "cancelledBy": q["cancelledBy"], "cancelReason": q["cancelReason"]},
         "dryRun": {**q["dryRuns"][-1], "kind": "simulation, nothing was changed", "count": len(q["dryRuns"])} if q["dryRuns"] else None,
         "execution": {**run, "kind": "still running" if run["state"] == "running" else "really executed in the isolated test shop" if run["canBeChecked"] else "attempted, nothing was changed"} if run else None,
-        "verification": {"kind": "conclusion from telemetry after the execution", "id": check["id"], "verdict": check["verdict"], "at": check["at"], "checkedBy": check["checkedBy"], "sha256": check["sha256"], **{k: check["content"][k] for k in ("reason", "windows", "signals", "measured", "newTrouble", "silent", "evidence", "rules")}, "checks": len(q["verifications"])} if check and check["checksumOk"] else None,
+        "verification": {"kind": "conclusion from telemetry after the execution", "id": check["id"], "verdict": check["verdict"], "at": check["at"], "checkedBy": check["checkedBy"], "sha256": check["sha256"], **{k: check["content"][k] for k in ("reason", "windows", "signals", "measured", "newTrouble", "silent", "evidence", "rules")}, "reason": why, "checks": len(q["verifications"])} if check and check["checksumOk"] else None,
         "remainingRisks": left, "limitations": limits, "audit": trail,
     }
 
