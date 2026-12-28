@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { makeApi } from "@/lib/api";
 import { evidenceSize } from "@/lib/telemetryView";
-import { describe, itemsOf, kindOf, originals, TABLES, utc, type Item, type SavedRun } from "@/lib/workbenchView";
+import { describe, itemsOf, kindOf, originals, TABLES, utc, utcTime, type Item, type SavedRun } from "@/lib/workbenchView";
 import { Received, TraceView } from "./Telemetry";
 
 type Api = ReturnType<typeof makeApi>;
@@ -127,7 +127,7 @@ export function SavedEvidence({ saved, cited, about }: { saved: SavedRun; cited:
   const base = tab === "*" ? cited.map((id) => items.get(id)).filter((i): i is Item => !!i) : tabs.find((t) => t.key === tab)?.rows ?? [];
   const services = [...new Set(content?.services ?? [])].sort();
   const rows = service ? base.filter((i) => of(i).split(", ").includes(service)) : base;
-  const when = (i: Item) => (typeof i.time === "string" ? utc(i.time) : typeof i.first === "string" ? `${utc(i.first)} to ${String(i.last ?? "").slice(11, 19)}` : "");
+  const when = (i: Item) => (typeof i.time === "string" ? utc(i.time) : typeof i.first === "string" ? `${utc(i.first)} to ${typeof i.last === "string" ? utcTime(i.last) : ""}` : "");
   if (!shot) return <p className="mt-2 text-sm">This investigation has no saved evidence.</p>;
   return (
     <>

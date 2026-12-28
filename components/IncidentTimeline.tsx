@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { EVENTS, GROUPS, IMPACT, offset, utc, utcTime, type Analysis, type Group } from "@/lib/workbenchView";
+import { EVENTS, GROUPS, IMPACT, offset, utc, utcDay, utcTime, type Analysis, type Group } from "@/lib/workbenchView";
 import { Cite } from "./SavedEvidence";
 
 const muted = "text-[rgba(5,5,5,0.68)]";
@@ -16,7 +16,7 @@ export function IncidentTimeline({ a, start }: { a: Analysis; start: string }) {
   return (
     <>
       <h2 className="panel-header font-display text-xl">Incident timeline</h2>
-      <p className={`mt-1 text-xs ${muted}`}>All times are UTC, {start.slice(0, 10)}. The distance is counted from the reported start.</p>
+      <p className={`mt-1 text-xs ${muted}`}>All times are UTC, {utcDay(start)}. The distance is counted from the reported start.</p>
       <div className="mt-3 rounded-2xl border border-[rgba(5,5,5,0.15)] p-3 text-sm">
         <b>{t.recovery.status === "recovered" ? "✓ Recovered: " : t.recovery.status === "not shown" ? "✕ Recovery is not shown: " : ""}</b>{t.recovery.text} <Cite ids={t.recovery.evidence} />
         {t.recovery.services.length > 0 && <details className="mt-1 text-xs"><summary className="cursor-pointer font-semibold">Per service</summary><ul className="mt-2 space-y-1.5">{t.recovery.services.map((s) => <li key={s.service}><b>{s.service}:</b> {s.text} <Cite ids={s.evidence} /></li>)}</ul><p className={`mt-2 ${muted}`}>Rule: {t.recovery.rule}</p></details>}
@@ -34,7 +34,7 @@ export function IncidentTimeline({ a, start }: { a: Analysis; start: string }) {
           return (
             <li key={i} className="relative grid gap-x-4 gap-y-1 py-2.5 pl-5 text-sm sm:grid-cols-[8.5rem_7.5rem_minmax(0,1fr)]">
               <span aria-hidden="true" className={`absolute -left-[7px] top-4 h-3 w-3 rounded-full border-2 border-[#050505] ${key ? "bg-[#e048c4]" : "bg-[#f7f5ee]"}`} />
-              <span className="font-mono-ui text-xs leading-5"><time dateTime={e.at} title={utc(e.at)} className="font-semibold">{e.at.slice(0, 10) !== start.slice(0, 10) && `${e.at.slice(5, 10)} `}{utcTime(e.at)}</time><span className={`block ${muted}`}>{offset(e.at, start)}</span></span>
+              <span className="font-mono-ui text-xs leading-5"><time dateTime={e.at} title={utc(e.at)} className="font-semibold">{utcDay(e.at) !== utcDay(start) && `${utcDay(e.at).slice(5)} `}{utcTime(e.at)}</time><span className={`block ${muted}`}>{offset(e.at, start)}</span></span>
               <span><span className={`badge ${key ? "" : "!bg-transparent !border-[rgba(5,5,5,0.35)]"} !tracking-normal`}>{label}</span></span>
               <span className="min-w-0 break-words">{e.service && <b>{e.service}: </b>}{e.text} <Cite ids={e.evidence} />
                 <span className={`block text-xs ${muted}`}>{FROM[e.timeFrom]}{e.withinSeconds > 0 && `, exact to ${e.withinSeconds} s`}{e.beforeTheIncident && ", before the reported start"}</span></span>

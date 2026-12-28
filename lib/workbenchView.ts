@@ -84,8 +84,14 @@ export function originals(i: Item): { records: number[]; traces: string[] } {
 
 // ---------- times ----------
 
-export const utc = (iso: string | null) => (iso ? `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC` : "not known");
-export const utcTime = (iso: string) => iso.slice(11, 19);
+/** The same moment written in UTC. The server sends its database's time zone, for example "+05:30"; a time without a zone counts as UTC. */
+function inUtc(iso: string): string {
+  const d = new Date(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}Z`);
+  return Number.isNaN(d.getTime()) ? iso : d.toISOString();
+}
+export const utcDay = (iso: string) => inUtc(iso).slice(0, 10);
+export const utcTime = (iso: string) => inUtc(iso).slice(11, 19);
+export const utc = (iso: string | null) => (iso ? `${utcDay(iso)} ${utcTime(iso)} UTC` : "not known");
 
 /** Distance from the reported start, for example "+2 min 05 s". */
 export function offset(at: string, start: string): string {
