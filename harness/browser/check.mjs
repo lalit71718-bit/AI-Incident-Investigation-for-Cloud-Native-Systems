@@ -11,6 +11,11 @@ const browser = await chromium.launch();
 let bad = 0;
 const ok = (what, value = true) => { if (!value) bad++; console.log(`${value ? "ok  " : "FAIL"} ${what}`); };
 /** Every part of the workbench has its own page. "#timeline ol" is on the page of "#timeline". */
+/** Our own lists: open the last one with this name and take an option. */
+async function choose(p, label, value) {
+  await p.getByRole("button", { name: new RegExp(`^${label.replace(/[?]/g, "\\?")}: `) }).last().click();
+  await p.locator(`[role=listbox]:not([hidden]) [role=option][data-value="${value}"]`).click();
+}
 const PAGE = { "#incidents": "", "#overview": "", "#service-map": "/service-map", "#timeline": "/timeline", "#investigation": "/investigation", "#evidence": "/evidence", "#ai-agent": "/ai-agent", "#approvals": "/approval", "#remediation": "/remediation", "#related": "/related", "#audit-log": "/audit-log", "#evaluation": "/evaluation" };
 async function go(page, sel) {
   const part = PAGE[/^#[a-z-]+/.exec(sel)?.[0]], to = `/workbench${part}`;
@@ -95,12 +100,12 @@ const PARTS = {
     await p.waitForURL(/dashboard|workbench/);
     await p.goto(`${WEB}/workbench`);
     await p.getByRole("button", { name: "Report a problem yourself" }).click();
-    await p.locator("#incidents form option", { hasText: "staging" }).waitFor({ state: "attached" });
+    await p.locator("#incidents form [role=option]", { hasText: "staging" }).waitFor({ state: "attached" });
     const local = (iso) => p.evaluate((x) => { const d = new Date(x); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19); }, iso);
     await p.getByLabel("Title").fill("Checkout errors on the shop");
     await p.getByLabel("Alerts (one per line)").fill("order-service: error rate high");
-    await p.getByLabel("How serious is it?").selectOption("critical");
-    await p.getByLabel("Environment and kind of data").selectOption({ label: await p.locator("#incidents form option", { hasText: "staging" }).innerText() });
+    await choose(p, "How serious is it?", "critical");
+    await choose(p, "Environment and kind of data", "staging|synthetic");
     await p.getByLabel("Began").fill(await local(seed.start));
     await p.getByLabel("Ended").fill(await local(seed.end));
     ok("the form shows the entered local time also in UTC", (await text(p, "#incidents form")).includes(`= ${seed.start.slice(0, 10)} ${seed.start.slice(11, 19)} UTC`));
@@ -424,12 +429,12 @@ const PARTS = {
     await shot(p, "17-related-similar", "#related");
     await open(p, seed.ids.again);
     await go(p, "#related");
-    await p.locator("#related select").selectOption(seed.ids.database);
+    await choose(p, "Other incident", seed.ids.database);
     await p.getByRole("button", { name: "Compare", exact: true }).click();
     await p.getByTestId("compared").waitFor();
     ok("unrelated incidents can be compared, with reasons, and nothing is saved", await text(p, "[data-testid=compared]").then((c) => ["Not related", "Different suspected services", "not saved"].every((x) => c.includes(x))));
     await shot(p, "18-compare-unrelated", "[data-testid=compared]");
-    await p.locator("#related select").selectOption(seed.ids.healthy);
+    await choose(p, "Other incident", seed.ids.healthy);
     await p.getByRole("button", { name: "Compare", exact: true }).click();
     await p.getByText("These two cannot be compared.").waitFor();
     ok("two that cannot be compared say why", (await text(p, "[data-testid=compared]")).includes("named no suspected cause"));
@@ -545,7 +550,7 @@ const PARTS = {
     await p.getByRole("tab", { name: "Connections" }).or(p.getByRole("button", { name: "Connections" })).first().click();
     await p.getByLabel("Name").fill(`Phone ${Date.now()}`);
     await p.getByLabel("Environment").last().fill("lab");
-    await p.getByLabel("Kind of data").last().selectOption("synthetic");
+    await choose(p, "Kind of data", "synthetic");
     await p.getByRole("button", { name: "Create connection" }).click();
     await p.getByRole("button", { name: "Copy key" }).click();
     ok("phone without clipboard: \"Copy key\" says that it could not copy", await p.getByText("Could not copy. Select the key and copy it.").isVisible() && !p.errors.length);
