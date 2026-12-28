@@ -301,7 +301,7 @@ def cited(result) -> set[str]:
 
 
 def held(content: dict) -> set[str]:
-    return {r["id"] for name in (*FORMULAS, "evidence") for r in content.get(name) or () if isinstance(r, dict) and "id" in r}
+    return {r["id"] for name in (*FORMULAS, "evidence", "releases") for r in content.get(name) or () if isinstance(r, dict) and "id" in r}
 
 
 STATEMENTS = ("observed", "problems/causes", "problems/causes/impact", "problems/candidates", "problems/candidates/supports", "problems/candidates/opposes", "problems/candidates/couldNotBeJudged", "problems/missing", "missing", "dependencies", "services", "impact",

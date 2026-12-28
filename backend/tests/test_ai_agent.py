@@ -6,7 +6,7 @@ import pytest
 from test_detection import NAMES, shop  # noqa: F401
 from test_tenancy import app, join, person  # noqa: F401
 
-from app import ai_agent, gemini, guard
+from app import ai_agent, figures, gemini, guard
 from app.model_identity import from_rest
 
 GOOD = {"summary": "Orders fail because rates fail.", "affected": [NAMES["web"], "ghost"], "steps": [{"what": "Look at the last change", "why": "It came first", "needsApproval": False}, {"what": "Restart it", "why": "May help"}], "missing": ["CPU"]}
@@ -151,3 +151,14 @@ def test_a_code_change_is_always_called_a_hint():
     ev.use("code_changes", {})
     out = ai_agent.checked(raw, ev, [])
     assert out["namesChange"] and ai_agent.CHANGE in ai_agent.message(out) and "author" not in json.dumps(ev.changes)
+
+
+def test_numbers_that_no_tool_returned_are_shown():
+    rows = [{"id": "Q1", "table": "requests", "service": "pay", "requests": 54, "serverErrors": 21, "p95Ms": 1503.8}, {"id": "A1", "table": "observed", "service": "pay", "text": "pay: 21 of 54 requests failed (before: 0%)"}]
+    ok = "21 of 54 requests failed, which is 39%. The slowest took 1504 ms, so 1.5 s. About 60 requests came in, more than 20% failed, and callers saw 500 errors. It began 3 minutes ago."
+    assert figures.unread(ok, rows) == []
+    assert figures.unread("22 requests failed (45%) and it took 900 ms; 21 out of 60 calls", rows) == ["45%", "900 ms", "21 out of 60", "22 requests"]
+    ev = ai_agent.Evidence({"about": [{"windows": {}}], "services": ["pay", "shop"], "calls": []}, [])
+    ev.seen = {r["id"]: r for r in rows}
+    out = ai_agent.checked({"summary": "21 requests failed.", "causes": [{"service": "pay", "kind": "errors", "confidence": "high", "why": "99 requests failed.", "evidence": ["Q1"]}]}, ev, [])
+    assert out["numbers"] == ["99 requests"] and any("99 requests" in x for x in ai_agent.message(out))

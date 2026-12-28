@@ -2,7 +2,7 @@
 
 Prototype backend for the AEGIS workbench. It takes in telemetry, investigates incidents, guides an approved repair, and records evidence, decisions and audit entries in PostgreSQL. It never changes a company's system: the only action it can execute restarts a service of the isolated test shop ([how](../docs/STAGE_3_REMEDIATION.md)).
 
-There are two kinds of investigation: fixed rules for stored telemetry (`app/intelligence/`, no model), and Gemini or offline rules for pasted text (`app/investigate.py`). All addresses: [API.md](../docs/API.md).
+There are two kinds of investigation: fixed rules for stored telemetry (`app/intelligence/`, no model; the [AI agent](../docs/AI_AGENT.md) reads its evidence afterwards), and Gemini or offline rules for pasted text (`app/investigate.py`). All addresses: [API.md](../docs/API.md).
 
 ## Run it
 

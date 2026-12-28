@@ -29,6 +29,8 @@ python harness/browser/seed.py $TEST_DB http://127.0.0.1:8000 http://127.0.0.1:3
 python harness/browser/fill.py $TEST_DB http://127.0.0.1:8000 http://127.0.0.1:3000 seed.json notice && WANT=notice node harness/browser/check.mjs http://127.0.0.1:3000 seed.json shots storage
 ```
 
+The story of the demo with the real shop, a release and its way back (needs a running demo and 25 minutes of orders): `node harness/browser/story.mjs http://localhost:3000 shots`.
+
 The last command again with `strong-warning` and `WANT=strong`, then with `full` and `WANT=full`. `seed.json` holds sessions of the test users: do not commit it.
 
 `next build` must run with the two backend addresses of `next start`, and with an internet connection: it downloads the fonts from Google. Three states are made by changing the server's answer on its way to the page, and the check says so in its output: late or expired data, a wrong checksum, and a record that was deleted meanwhile. The backend tests cover the real cases.

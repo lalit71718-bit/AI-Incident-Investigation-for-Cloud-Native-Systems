@@ -58,7 +58,7 @@ def build(conn, org_id: str, org_name: str, incident: dict, request_id: str) -> 
     trail = [e for i, e in enumerate(audit) if i == begin or diagnosis and e["id"] == diagnosis["id"] or e["action"].startswith("remediation_") and (any(x in e["detail"] for x in mine) or e["action"] == "remediation_refused" and e["at"] >= q["requestedAt"])]
     status, why = _final(q)
     risks = list(rec["sideEffects"][2:]) if status == "recovered" else list(rec["sideEffects"])
-    left = [*([LEFT.get(status, "The trouble is not proven to be over. Keep watching, and investigate again.")] if status != "recovered" else ["The reason behind the failure is not repaired by a restart. It can come back."] if rec["action"]["id"] == "restart-service" else []), *risks, *rec["limits"]]
+    left = [*([LEFT.get(status, "The trouble is not proven to be over. Keep watching, and investigate again.")] if status != "recovered" else [("The faulty change is out, but not repaired. It has to be repaired before it goes live again." if rec["action"]["id"] == "rollback-release" else "The reason behind the failure is not repaired by a restart. It can come back.")] if rec["action"]["id"] == "restart-service" else []), *risks, *rec["limits"]]
     limits = [*_limits(check), f"The data is {rec['source']}. " + ("It comes from an isolated test shop, not from a real system." if rec["source"] == "synthetic" else ""), "The root cause is a hypothesis of fixed rules that a person confirmed. It is not a proof."]
     if q["selfApproved"]:
         limits.append("The same person requested and approved the action.")

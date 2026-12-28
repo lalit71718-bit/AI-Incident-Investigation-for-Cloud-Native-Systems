@@ -17,9 +17,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
+from psycopg.types.json import Jsonb
 from starlette.concurrency import run_in_threadpool
 
-from . import ai_agent, alerts, changes, db, repo
+from . import ai_agent, alerts, changes, db, repo, webhook
 from .core import redact
 from .intelligence import anomalies, dependencies, retrieval, run as runs, scoring
 from .intelligence.errors import RunError
@@ -32,6 +33,7 @@ NOW, NORMAL = timedelta(minutes=5), timedelta(minutes=30)
 CONFIRM, CALM = 2, 2                # looks in a row
 SECOND_LOOK = timedelta(minutes=5)  # after opening, when the cause was not clear yet
 SAME_INCIDENT = timedelta(minutes=30)
+SAME_ALERT = timedelta(minutes=15)  # an alert this long before is about the same trouble
 GIVE_UP = timedelta(hours=5)        # an investigation covers at most 6 hours
 SILENT, FORGET = timedelta(minutes=4), timedelta(hours=1)
 REGULAR = 29                        # of 30 minutes with data: only then is silence strange
@@ -228,9 +230,40 @@ def _again(conn, s: Stream, signs: list[Sign], at: datetime) -> bool:
     return True
 
 
+def reported_by_alert(conn, org: str, scope: dict, iid: str) -> dict | None:
+    """The open incident of this detection, for an alert about the same environment: one trouble is one incident. Locks the state until the end of the transaction."""
+    k = org, scope["environment"], scope["source"]
+    conn.execute("INSERT INTO detections (org_id,environment,data_class) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING", k)
+    return conn.execute("""SELECT i.id, i.title, i.provenance->>'severity' AS severity FROM (SELECT * FROM detections WHERE org_id=%s AND environment=%s AND data_class=%s FOR UPDATE) d
+                           JOIN incidents i ON i.id=d.incident_id AND i.org_id=d.org_id WHERE d.ended_at IS NULL AND i.id<>%s""", (*k, iid)).fetchone()
+
+
+def _adopt(conn, s: Stream, signs: list[Sign], seen: list[str], severity: str, at: datetime) -> dict | None:
+    """An alert of the company's own tool has just opened an incident about the same environment. The detection goes on with it instead of opening a second one."""
+    r = conn.execute("""SELECT id, title, started_at, provenance->>'severity' AS severity FROM incidents WHERE org_id=%s AND environment=%s AND data_class=%s AND source='submitted' AND ended_at IS NULL
+                        AND provenance->>'origin'=%s AND created_at > %s AND started_at > %s ORDER BY created_at DESC LIMIT 1""", (s.org, s.environment, s.source, webhook.ORIGIN, at - SAME_ALERT, at - GIVE_UP)).fetchone()
+    if not r:
+        return None
+    if RANK.get(r["severity"], 9) > RANK[severity]:
+        conn.execute("UPDATE incidents SET provenance = provenance || %s WHERE id=%s AND org_id=%s", (Jsonb({"severity": severity}), r["id"], s.org))
+    conn.execute("UPDATE detections SET incident_id=%s, signs=%s, opened_at=%s, ended_at=NULL WHERE org_id=%s AND environment=%s AND data_class=%s", (r["id"], sorted({x.key for x in signs}), at, s.org, s.environment, s.source))
+    repo.add_audit(conn, s.org, r["id"], "detection_joined", f"The automatic detection sees the same trouble: {'; '.join(seen[:5])}", actor=ACTOR)
+    s.incident, s.started, s.opened, s.signs = r["id"], r["started_at"], at, {x.key for x in signs}
+    return r
+
+
+def _decided(conn, s: Stream) -> bool:
+    """A person decided about the cause or asked for an action. Both belong to one investigation, and a newer one would make them invalid."""
+    return bool(conn.execute("""SELECT 1 WHERE EXISTS (SELECT 1 FROM decisions WHERE org_id=%s AND incident_id=%s) OR EXISTS (SELECT 1 FROM remediation_requests WHERE org_id=%s AND incident_id=%s)""", (s.org, s.incident) * 2).fetchone())
+
+
 def _investigate(s: Stream) -> list[str]:
     """Lines for the message. An investigation that fails must not stop the alarm."""
     try:
+        with db.read() as conn:
+            if _decided(conn, s):
+                s.unclear = False
+                return []
         with db.read() as conn:
             inc = repo.get_incident(conn, s.org, s.incident)
         result = runs.Run(SimpleNamespace(org_id=s.org, email=ACTOR), inc).work()
@@ -247,6 +280,12 @@ def _investigate(s: Stream) -> list[str]:
     return [f"Suspected cause: {_name(h['service'])} ({h['failure']}), confidence {h['confidence']}. A person must confirm it." for h in result["hypotheses"][:2]]
 
 
+def _released(releases, start: datetime) -> list[str]:
+    """New versions that the company's pipeline reported (docs/RELEASE_STORY.md), the newest first."""
+    near = [r for r in releases if not r.takes_back and timedelta(minutes=-2) < start - r.at < NORMAL]
+    return [f"New version {r.version or 'without a number'} of {_name(r.service)} went live at {r.at:%H:%M} UTC" + (f": \"{r.title[:100]}\"" if r.title else "") + ". A hint, not a proof." for r in reversed(near)][:2]
+
+
 def _changed(s: Stream) -> list[str]:
     try:
         with db.read() as conn:
@@ -257,7 +296,7 @@ def _changed(s: Stream) -> list[str]:
     return [changes.line(c) for c in found if not c["after"]][:2]
 
 
-def _open(s: Stream, signs: list[Sign], causes: list[str], at: datetime) -> None:
+def _open(s: Stream, signs: list[Sign], causes: list[str], at: datetime, releases=()) -> None:
     title, main = _title(signs, causes)
     severity = min((x.severity for x in signs), key=RANK.__getitem__)
     start = min((x.began for x in signs if x.began), default=at - NOW)
@@ -271,8 +310,11 @@ def _open(s: Stream, signs: list[Sign], causes: list[str], at: datetime) -> None
         if not row["watch"] or row["incident_id"] and not row["ended_at"]:  # switched off a moment ago, or another server was faster
             s.loaded = False
             return
+        joined = None
         if again := _again(conn, s, signs, at):
             title = None
+        elif joined := _adopt(conn, s, signs, seen, severity, at):
+            pass
         else:
             repo.save_incident(conn, inc, "submitted", provenance={"origin": ACTOR, "severity": severity}, org_id=s.org, scope=scope)
             conn.execute("UPDATE detections SET incident_id=%s, signs=%s, opened_at=%s, ended_at=NULL WHERE org_id=%s AND environment=%s AND data_class=%s", (inc["id"], sorted({x.key for x in signs}), at, s.org, s.environment, s.source))
@@ -282,10 +324,11 @@ def _open(s: Stream, signs: list[Sign], causes: list[str], at: datetime) -> None
     if again:
         alerts.later(lambda i=s.incident: alerts.send(s.org, i, "The trouble is back", alerts_lines(s, seen[:3]), emails=False))
         return
-    lines = _investigate(s) + _changed(s)
-    if severity in alerts.LOUD:
-        alerts.later(alerts.send, s.org, s.incident, f"{severity.capitalize()}: {title}", alerts_lines(s, [*seen[:3], *lines, "Nobody is working on it yet. Open it and choose \"I'm on it\"."]))
-    _ask_agent(s, severity in alerts.LOUD)
+    lines, loud = _investigate(s) + _released(releases, s.started) + _changed(s), severity in alerts.LOUD or bool(joined) and joined["severity"] in alerts.LOUD
+    if loud:
+        head, more = (f"More about \"{joined['title']}\": {title}", []) if joined else (f"{severity.capitalize()}: {title}", ["Nobody is working on it yet. Open it and choose \"I'm on it\"."])
+        alerts.later(alerts.send, s.org, s.incident, head, alerts_lines(s, [*seen[:3], *lines, *more]))
+    _ask_agent(s, loud)
 
 
 def _ask_agent(s: Stream, tell: bool) -> None:
@@ -357,7 +400,7 @@ def step(s: Stream, at: datetime) -> None:
     if not s.incident:
         s.said = "trouble" if sure else "suspicious" if signs else "learning" if not sig.compared else "ok"
         if sure:
-            _open(s, signs, causes, at)
+            _open(s, signs, causes, at, e.releases)
         return
     s.said = "trouble"
     if sure:
