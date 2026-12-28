@@ -44,7 +44,7 @@ try {
   await dev.open(id);
   await dev.getByRole("button", { name: "Run Investigation" }).click();
   await dev.getByTestId("what-changed").waitFor({ timeout: 60000 });
-  ok("the cause is payment-service", (await dev.getByLabel("Suspected cause", { exact: true }).innerText()).includes("payment-service"));
+  ok("the cause is payment-service", (await dev.getByLabel("Suspected cause", { exact: true }).first().innerText()).includes("payment-service"));
   await dev.getByTestId("what-changed").getByText("Changed lines").first().click();
   const changed = await dev.getByTestId("what-changed").innerText();
   ok("the page shows the change with its lines", changed.includes("Print the bank name on the receipt") && changed.includes("+    bank = method.split"));
@@ -53,7 +53,8 @@ try {
   await rec.waitFor();
   ok("taking the version back is the first recommendation", (await dev.locator("[data-testid^=recommendation-]").first().getAttribute("data-testid")) === "recommendation-rollback-release");
   await owner.open(id);
-  if (await owner.getByRole("button", { name: /^Ask Gemini/ }).count()) {
+  await owner.getByText("SECOND OPINION").first().waitFor();
+  if (await owner.getByRole("button", { name: /^Ask Gemini/ }).count()) { // only with a key
     await owner.getByRole("button", { name: /^Ask Gemini/ }).first().click();
     await owner.getByTestId("opinion").first().waitFor({ timeout: 90000 });
     ok("Gemini gave a second opinion", true);

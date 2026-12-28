@@ -74,7 +74,7 @@ def main() -> None:
     print(f"\nIncident {inc['id']}: {inc['title']}\n")
     rows = [("The truth (from Git)", f"payment-service answers with errors, because of commit {real['commit'][:7]}" if real else "not known: the shop has no bad release"),
             ("AEGIS, fixed rules", "; ".join(map(say, causes)) or "names no cause"),
-            ("  and the change", f"commit {release['commit'][:7]} \"{release['title']}\", live {release['secondsBefore']} seconds before the first failure" if release and release["commit"] else "no release fits"),
+            ("  and the change", f"commit {release['commit'][:7]} \"{release['title']}\", live {'right' if release['secondsBefore'] < 5 else str(release['secondsBefore']) + ' seconds'} before the first failure" if release and release["commit"] else "no release fits"),
             ("Gemini, second opinion", ("; ".join(map(say, said["opinion"]["causes"])) or f"names no cause ({said['opinion']['answer']})") + f" ({said['servedModel'] or said['model']})" if said else "not asked for this investigation"),
             ("Guess 1: most error lines", guess["lines"]), ("Guess 2: most failed requests", guess["share"])]
     for name, text in rows:

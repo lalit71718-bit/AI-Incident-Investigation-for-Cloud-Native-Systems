@@ -117,6 +117,14 @@ def test_a_release_that_does_not_fit_is_not_blamed(shop, before, more, service):
     assert first["action"]["id"] == "restart-service" and first["strength"] == "moderate" and not second["executable"] and "release" not in second and "no message" in second["whyNotExecutable"]
 
 
+@pytest.mark.parametrize("before,words", [(-10, "right before"), (3, "right before"), (45, "45 seconds before"), (400, "6 minutes before")])
+def test_the_time_between_release_and_failure_in_words(before, words):
+    """While a version is changed, the first requests already fail, so the first failure can be seen a moment before "live"."""
+    start = datetime(2026, 12, 28, 12, tzinfo=timezone.utc)
+    content = {"scope": {"windows": {"incident": {"start": start.isoformat()}}}, "releases": [{"service": "pay", "at": (start - before * SEC).isoformat(), "takesBack": False, "version": "2", "title": "x", "commit": NEW}]}
+    assert words in recommend._by_release(recommend.RULES["errors"], recommend._release(content, "pay", []))[0][2]
+
+
 def test_a_newer_version_after_the_failures_needs_a_person(bad_release):
     a, _ = bad_release
     released(a, a.start + 2 * MIN, version="1.1.1", commit=LATER)
@@ -284,6 +292,21 @@ def test_the_whole_cycle_in_git(repository):
     again = p.push_release()  # for the next demo
     p.pipeline(again)
     assert p.live["version"] == "1.1.0" and p.take_back(again)["version"] == "1.0.0"
+
+
+def test_aegis_the_agent_and_the_real_pipeline_understand_each_other(repository):
+    """Nothing between AEGIS and Git is replaced here. The first live run failed exactly at this point, because the pipeline used another name for the new start time."""
+    p = repository
+    bad = p.push_release()
+    p.pipeline(bad)
+    s = control.server("k" * 32, control.Shop(), 0)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    try:
+        out = executor.Shop(f"http://127.0.0.1:{s.server_port}", "k" * 32).run("rollback", "payment-service", str(uuid.uuid4()), 60, bad)
+    finally:
+        s.shutdown()
+        s.server_close()
+    assert out == {"operation": "rollback", "service": "payment-service", "state": "running", "startedBefore": "2026-12-28T10:00:02.5Z", "startedAfter": "2026-12-28T10:00:03.5Z", "version": "1.0.0", "commit": p.live["commit"], "takenBack": bad, "branch": f"aegis/take-back-{bad[:7]}"}
 
 
 def test_only_the_live_and_newest_commit_can_go_back(repository):

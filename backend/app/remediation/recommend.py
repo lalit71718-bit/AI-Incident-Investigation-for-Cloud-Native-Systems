@@ -57,7 +57,8 @@ def _release(content: dict, service: str, observed: list[dict]) -> dict | None:
 
 def _by_release(rules: tuple, r: dict) -> tuple:
     """The same rules, when a new version went live shortly before: taking it back comes first, and a restart becomes weaker."""
-    when = f"{r['secondsBefore']} seconds" if r["secondsBefore"] < 120 else f"{r['secondsBefore'] // 60} minutes"
+    s = r["secondsBefore"]
+    when = "right" if s < 5 else f"{s} seconds" if s < 120 else f"{s // 60} minutes"  # while a version is changed, the first requests already fail
     change = f" with the change \"{r['title']}\"" if r["title"] else ""
     back = ("rollback-release", "strong", f"Version {r['version'] or 'without a number'} of this service went live{change} {when} before its first failure. The version before it did not have this failure. That both happened together is a strong hint, not a proof.")
     return back, *((a, "weak", "A new version went live shortly before. When the reason is in the program, a restart only starts the same version again.") if a == "restart-service" else (a, cap, why) for a, cap, why in rules if a != "rollback-release")
