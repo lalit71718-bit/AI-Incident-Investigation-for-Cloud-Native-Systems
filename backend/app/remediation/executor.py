@@ -78,6 +78,11 @@ class Shop:
         return out
 
 
+def configured() -> bool:
+    """Can this server execute anything at all? If not, no execution can need its attention."""
+    return not guard.is_public() and bool(os.environ.get("AEGIS_DEMO_CONTROL_URL", "").strip())
+
+
 def connected(org_id: str, environment: str, data_class: str) -> tuple[Shop | None, str]:
     """The test shop for exactly this company and environment, or None and the reason. The reason says nothing about other companies."""
     get = lambda n: os.environ.get(f"AEGIS_DEMO_CONTROL_{n}", "").strip()

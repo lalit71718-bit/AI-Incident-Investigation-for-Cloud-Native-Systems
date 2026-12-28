@@ -1,7 +1,11 @@
 """Stage 3: recommendation, approval, dry run, execution, recovery check and report. Real PostgreSQL and exact telemetry; the agent of the test shop is the
 real one (lab/control.py) over HTTP, only Docker behind it is replaced."""
+import asyncio
 import json
+import os
 import re
+import socket
+import subprocess
 import sys
 import threading
 import time
@@ -9,13 +13,14 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import httpx
 import psycopg
 import pytest
 from telemetry_data import log, metric, moment, put, reported, run, span
 from test_telemetry import connect, fresh, two  # noqa: F401
 from test_tenancy import app, incident, join, person  # noqa: F401
 
-from app import db, remediation, repo  # noqa: F401
+from app import db, remediation, remediation_routes, repo  # noqa: F401
 from app.remediation import executor, recommend, verify, workflow
 from app.remediation.registry import ACTIONS
 
@@ -426,6 +431,163 @@ def test_a_server_that_died_leaves_an_unknown_result(shop, monkeypatch):
     assert (x["state"], x["execution"]["state"]) == ("failed", "unknown") and any(w[0] == "remediation_finished" and w[2] == "AEGIS" for w in log_of(a))
 
 
+def lost(a, q, monkeypatch, ago="4 minutes"):
+    """An execution whose server stopped before it recorded the end, `ago` after the deadline."""
+    def dies(*_, **__):
+        raise RuntimeError("the server is gone")
+
+    with monkeypatch.context() as m, pytest.raises(RuntimeError, match="server is gone"):
+        m.setattr(workflow, "_finish", dies)
+        execute(a, a, q)
+    late(a, ago)
+
+
+def late(a, ago):
+    a.sql(f"ALTER TABLE remediation_runs DISABLE TRIGGER USER; UPDATE remediation_runs SET started_at=now() - interval '{ago}' - interval '60 seconds', deadline_at=now() - interval '{ago}' WHERE state='running' AND org_id='ORG'; ALTER TABLE remediation_runs ENABLE TRIGGER USER")
+
+
+def runs_of(a):
+    """Straight from the database: nothing here opens a page or calls AEGIS."""
+    return a.sql("SELECT r.state, r.ended_at = r.deadline_at, q.state, r.ended_at FROM remediation_runs r JOIN remediation_requests q ON q.id=r.request_id WHERE r.kind='execution' AND r.org_id='ORG' ORDER BY r.started_at")
+
+
+def until(what, seconds=30):
+    end = time.monotonic() + seconds
+    while not what():
+        assert time.monotonic() < end, "it did not happen in time"
+        time.sleep(0.1)
+
+
+def test_a_killed_server_blocks_nothing_after_the_next_start(shop, tmp_path):
+    """A real server process is killed in the middle of an execution and started again. Nobody opens a page."""
+    a, _ = shop
+    q = ready(a)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    procs = []
+
+    def server():
+        env = {**os.environ, "DATABASE_URL": a.url, "AEGIS_REQUIRE_AUTH": "1", "GEMINI_API_KEY": "", "AEGIS_DATA_DIR": str(tmp_path)}
+        procs.append(subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(port), "--log-level", "warning"], cwd=Path(__file__).resolve().parents[1], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        return procs[-1]
+
+    def up():
+        try:
+            return httpx.get(f"http://127.0.0.1:{port}/api/health", trust_env=False, timeout=2).status_code < 500
+        except httpx.HTTPError:
+            return False
+
+    try:
+        first = server()
+        until(up)
+        a.containers.hold = 4
+        body = {"revision": q["revision"], "confirm": "payment-service"}
+        cookies = "; ".join(f"{c.name}={c.value}" for c in a.cookies.jar)
+        asked = threading.Thread(target=lambda: pytest.raises(httpx.HTTPError, httpx.post, f"http://127.0.0.1:{port}{base(a)}/{q['id']}/execute", json=body, headers={"cookie": cookies, "x-aegis-org": a.org}, trust_env=False, timeout=30))
+        asked.start()
+        until(lambda: a.containers.restarts)
+        first.kill()
+        first.wait()
+        asked.join()
+        assert [r[:3] for r in runs_of(a)] == [("running", None, "executing")]
+        late(a, "2 minutes")
+        server()
+        until(lambda: runs_of(a)[0][0] != "running")
+        assert [r[:3] for r in runs_of(a)] == [("unknown", True, "failed")] and a.containers.restarts == ["payment-service"]  # not a success, and not done twice
+    finally:
+        for p in procs:
+            p.kill()
+            p.wait()
+
+
+def test_a_lost_execution_ends_without_a_visitor(shop, monkeypatch):
+    """Another server that is still alive does it as well, and goes on after an error."""
+    a, _ = shop
+    lost(a, ready(a), monkeypatch)
+    monkeypatch.setattr(remediation_routes, "SETTLE_S", 0.05)
+    real, calls = workflow.settle, []
+
+    def shaky(*x):
+        calls.append(1)
+        if len(calls) == 1:
+            raise psycopg.OperationalError("the database is away")
+        return real(*x)
+
+    monkeypatch.setattr(workflow, "settle", shaky)
+
+    async def alive():
+        t = asyncio.create_task(remediation_routes.settle_forever())
+        for _ in range(200):
+            await asyncio.sleep(0.05)
+            if len(calls) > 2:
+                break
+        t.cancel()
+
+    asyncio.run(alive())
+    assert runs_of(a)[0][:3] == ("unknown", True, "failed")
+    assert [x[2] for x in log_of(a) if x[0] == "remediation_finished"] == ["AEGIS"]
+
+
+def test_a_server_that_cannot_execute_looks_rarely(shop, monkeypatch):
+    waits = []
+
+    async def nap(s):
+        waits.append(s)
+        raise asyncio.CancelledError
+
+    for env, running, want in (({}, False, remediation_routes.SETTLE_S), ({"AEGIS_DEMO_CONTROL_URL": ""}, False, remediation_routes.REST_S), ({"AEGIS_DEMO_CONTROL_URL": ""}, True, remediation_routes.SETTLE_S), ({"AEGIS_PUBLIC": "1"}, False, remediation_routes.REST_S)):
+        with monkeypatch.context() as m:
+            for k, v in env.items():
+                m.setenv(k, v)
+            m.setattr(workflow, "settle", lambda *_, r=running: r)
+            m.setattr(remediation_routes.asyncio, "sleep", nap)
+            with pytest.raises(asyncio.CancelledError):
+                asyncio.run(remediation_routes.settle_forever())
+        assert waits.pop() == want
+
+
+def test_only_lost_executions_are_ended_and_only_once(shop, monkeypatch):
+    a, b = shop
+    lost(a, ready(a), monkeypatch, ago="20 seconds")  # inside the grace period: the server may still be alive
+    assert workflow.settle() is True and runs_of(a)[0][0] == "running"
+    late(a, "31 seconds")
+    workflow.settle(b.org)  # one company does not touch the executions of another
+    assert runs_of(a)[0][0] == "running"
+    ts = [threading.Thread(target=workflow.settle) for _ in range(6)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    done = [x for x in log_of(a) if x[0] == "remediation_finished"]
+    assert runs_of(a)[0][0] == "unknown" and len(done) == 1 and "counts as the end" in done[0][1] and workflow.settle() is False
+    assert a.sql("SELECT count(*) FROM audit_log WHERE org_id=%s AND action LIKE 'remediation_%%'", b.org)[0][0] == 0
+
+
+def test_the_next_change_does_not_wait_for_a_page(shop, monkeypatch):
+    """The environment is free when the time of the lost execution is over, counted from its deadline and not from the moment when somebody noticed."""
+    a, _ = shop
+    q = ready(a)
+    lost(a, q, monkeypatch, ago="6 minutes")
+    new = a.post(base(a), json={"recommendationSha256": q["recommendation"]["sha256"]})  # the first call after the crash
+    assert new.status_code == 200, new.text
+    q = decide(a, a, new.json()).json()
+    d = dry(a, a, q).json()["dryRuns"][-1]
+    assert d["state"] == "passed", d["result"]["conditions"]
+    assert execute(a, a, q).json()["execution"]["state"] == "succeeded"
+
+
+def test_a_lost_execution_is_still_watched_and_checked(shop, monkeypatch):
+    a, _ = shop
+    q = ready(a)
+    lost(a, q, monkeypatch, ago="90 seconds")
+    workflow.settle()
+    x = a.get(base(a)).json()["requests"][0]["execution"]
+    assert x["state"] == "unknown" and x["canBeChecked"] and x["endedAt"] == x["deadlineAt"]
+    with db.read() as conn:
+        assert "still being watched" in workflow._busy(conn, a.org, "lab")
+    r = a.post(f"{base(a)}/{q['id']}/recovery")
+    assert r.status_code == 425 and int(r.headers["retry-after"]) < 260  # 15 + 300 + 20 seconds after the deadline, 90 of them are over
+
+
 # ---------- where execution is possible at all ----------
 
 @pytest.mark.parametrize("name,value,word", [("AEGIS_DEMO_CONTROL_ORG", "00000000-0000-0000-0000-00000000000f", "No isolated test shop"), ("AEGIS_DEMO_CONTROL_ENVIRONMENT", "production", "No isolated test shop"), ("AEGIS_DEMO_CONTROL_URL", "", "No isolated test shop"), ("AEGIS_DEMO_CONTROL_URL", "http://example.com:80", "not set up correctly"),
@@ -764,6 +926,112 @@ def test_without_login_nobody_can_act(shop, monkeypatch):
     assert nobody.get(base(a)).status_code == 404 and ORIGINAL_ORG
     with pytest.raises(Exception, match="Sign in first"):
         workflow.request(type("C", (), {"user_id": None, "email": None, "org_id": ORIGINAL_ORG})(), {"id": "x"}, {})
+
+
+# ---------- refused attempts in the audit log ----------
+
+def refusals(org_sql, org):
+    return org_sql("SELECT incident_id, actor, detail, created_at > now() - interval '1 minute' FROM audit_log WHERE org_id=%s AND action='remediation_refused' ORDER BY created_at, id", org)
+
+
+def test_every_refused_attempt_is_recorded(shop, monkeypatch):
+    a, _ = shop
+    investigated(a)
+    q, sha = ask(a), recommended(a)["sha256"]
+    url = f"{base(a)}/{q['id']}"
+    ghost = f"{base(a)}/{uuid.uuid4()}"
+    n = [len(refusals(a.sql, a.org))]
+
+    def no(r, status, step, *words):
+        assert r.status_code == status, r.text
+        rows = refusals(a.sql, a.org)
+        n[0] += 1
+        assert len(rows) == n[0], (step, rows[-2:])
+        incident_id, actor, detail, recent = rows[-1]
+        assert incident_id == a.iid and actor == a.email and recent and detail.startswith(f"{step} refused: {r.json()['error']} (code {r.json()['code']}, role owner"), detail
+        assert all(w in detail for w in words), detail
+
+    mine = f"request {q['id']}"
+    no(a.post(base(a), json={"recommendationSha256": "0" * 64}), 409, "request")
+    no(a.post(base(a), json={"recommendationSha256": sha}), 409, "request")
+    no(a.post(base(a), content=b"no json"), 400, "request")
+    no(decide(a, a, q, reason=" "), 400, "decide", "decision approve", mine)
+    no(decide(a, a, q, "maybe <b>"), 400, "decide", mine)
+    assert "maybe" not in refusals(a.sql, a.org)[-1][2]  # what was sent is not repeated
+    no(a.post(f"{url}/decision", json={"decision": ["approve"], "reason": "a reason", "revision": 1}), 400, "decide", mine)
+    no(decide(a, a, q, "reject", revision=9), 409, "decide", "decision reject", mine)
+    no(execute(a, a, q), 409, "execute", mine)
+    no(execute(a, a, q, confirm="order-service"), 400, "execute", mine)
+    no(a.post(f"{url}/execute", content=b"[]"), 400, "execute", mine)
+    no(a.post(f"{url}/recovery"), 409, "recovery check", mine)
+    no(a.post(f"{ghost}/execute", json={}), 404, "execute")
+    no(a.post(f"{base(a)}/not-an-id/dry-run"), 404, "dry run")
+    assert "request " not in refusals(a.sql, a.org)[-2][2].split("(")[1]
+    q = dry(a, a, decide(a, a, q).json()).json()
+    with monkeypatch.context() as m:
+        m.setattr(workflow, "RUNS_PER_HOUR", 0)
+        no(dry(a, a, q), 429, "dry run", "code too_many", mine)
+        no(execute(a, a, q), 429, "execute", "code too_many", mine)
+    assert execute(a, a, q).status_code == 200
+    no(a.post(f"{url}/recovery"), 425, "recovery check", "code too_early", mine)
+    for path in (base(a), f"/api/decisions?incidentId={a.iid}", f"{url}/report", f"{url}/report?format=md"):
+        assert a.get(path).status_code == 200
+    assert len(refusals(a.sql, a.org)) == n[0]  # reading adds nothing
+    assert sum(x[0] == "remediation_refused" for x in log_of(a)) == n[0]
+
+
+def test_attempts_without_the_right_are_recorded(shop, app):  # noqa: F811
+    a, _ = shop
+    investigated(a)
+    q = ask(a)
+    people = {r: join(app, a, r, r) for r in ("developer", "auditor")}
+    calls = {"request": lambda p: p.post(base(a), json={"recommendationSha256": "x"}), "decide": lambda p: decide(p, a, q), "dry run": lambda p: dry(p, a, q), "execute": lambda p: execute(p, a, q), "recovery check": lambda p: p.post(f"{base(a)}/{q['id']}/recovery")}
+    for call in calls.values():
+        assert call(people["auditor"]).status_code == 403
+    got = [(x[1], x[2]) for x in log_of(a) if x[0] == "remediation_refused"]
+    assert len(got) == 5 and all(d.startswith(f"{s} refused: Your role (Auditor") and "code forbidden, role auditor" in d and who == people["auditor"].email for s, (d, who) in zip(calls, got))
+    assert all((f"request {q['id']}" in d) == (s != "request") for s, (d, _) in zip(calls, got))
+    assert [calls[s](people["developer"]).status_code for s in ("decide", "execute")] == [403, 403]
+    assert [x[2] for x in log_of(a) if x[0] == "remediation_refused"][5:] == [people["developer"].email] * 2
+    assert a.get(base(a)).json()["requests"][0]["state"] == "pending" and a.containers.restarts == []
+
+
+def test_a_refused_attempt_at_another_company_stays_in_the_own_log(shop):
+    a, b = shop
+    q = ready(a)
+    before = a.sql("SELECT count(*) FROM audit_log WHERE org_id='ORG'")
+    mine = reported(b, a.start, environment="lab")
+    body = {"revision": q["revision"], "confirm": "payment-service", "decision": "approve", "reason": "a reason"}
+    for path in (f"{base(a)}/{q['id']}/execute", f"/api/incidents/{mine}/remediation/{q['id']}/decision"):
+        assert b.post(path, json=body).status_code == 404
+    assert a.sql("SELECT count(*) FROM audit_log WHERE org_id='ORG'") == before  # nothing in the log of company A
+    first, second = refusals(a.sql, b.org)
+    assert first[:2] == (None, b.email) and "no such incident in this company" in first[2] and second[0] == mine
+    assert not [x for x in (a.iid, q["id"], a.org, a.email, "payment-service") if x in first[2] + second[2]]
+    assert b.post(f"{base(a)}/{q['id']}/execute", json=body, headers={"x-aegis-org": a.org}).status_code == 403  # naming the company does not help
+    assert a.sql("SELECT count(*) FROM audit_log WHERE org_id='ORG'") == before
+
+
+def test_the_refusals_cannot_be_changed_and_are_in_the_report(shop):
+    a, _ = shop
+    q = ready(a)
+    assert execute(a, a, q, confirm="wrong").status_code == 400
+    for sql in ("UPDATE audit_log SET detail='x' WHERE action='remediation_refused' AND org_id='ORG'", "DELETE FROM audit_log WHERE action='remediation_refused' AND org_id='ORG'"):
+        with pytest.raises(psycopg.Error, match="append-only"):
+            a.sql(sql)
+    r = a.get(f"{base(a)}/{q['id']}/report").json()
+    assert any(e["action"] == "remediation_refused" and "Type the name of the target" in e["detail"] and e["actor"] == a.email for e in r["audit"])
+
+
+def test_a_refusal_stays_a_refusal_without_the_log(shop, monkeypatch):
+    a, _ = shop
+    q = ready(a)
+
+    def broken(*_, **__):
+        raise psycopg.OperationalError("the database is away")
+
+    monkeypatch.setattr(repo, "add_audit", broken)
+    assert execute(a, a, q, confirm="wrong").status_code == 400 and a.containers.restarts == []
 
 
 # ---------- the database refuses by itself ----------

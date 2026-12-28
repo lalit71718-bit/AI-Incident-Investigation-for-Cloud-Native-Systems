@@ -38,8 +38,10 @@ async def lifespan(app: FastAPI):
         auth.seed_demo_user(conn)
         conn.commit()
     cleaner = asyncio.create_task(telemetry_routes.clean_forever())
+    settler = asyncio.create_task(remediation_routes.settle_forever())
     yield
     cleaner.cancel()
+    settler.cancel()
     db.close_pools()
 
 
