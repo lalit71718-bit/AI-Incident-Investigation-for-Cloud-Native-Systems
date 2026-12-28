@@ -1,8 +1,6 @@
 -- Removes migration 013. Never run by AEGIS itself: only by hand, after a backup, with every server stopped.
--- It DELETES all second opinions of Gemini. Incidents, investigations, snapshots, decisions, remediations and the audit log stay, with its entries
--- about opinions. A later start of this version applies 013 again; the deleted opinions come back only from the backup.
+-- It DELETES the live checks, the alert settings (with the Slack addresses) and who was working on an incident. The incidents that the checks opened stay.
 BEGIN;
-DROP TABLE gemini_opinions;
-DROP FUNCTION gemini_opinions_guard();
-DELETE FROM schema_migrations WHERE version = '013_gemini_opinions.sql';
+DROP TABLE incident_acks, alert_mutes, alert_settings, live_checks;
+DELETE FROM schema_migrations WHERE version = '013_live_checks.sql';
 COMMIT;

@@ -58,7 +58,7 @@ receivers:
 | `migrations/010_…`, `011_…`, `app/intelligence/` | rule-based investigation of stored telemetry, saved evidence and related incidents ([how it works](../docs/TELEMETRY_INVESTIGATIONS.md)) |
 | `app/run_routes.py` | their addresses |
 | `app/tenancy.py`, `app/org_routes.py`, `migrations/007_…` | companies, roles, rights and invitations |
-| `migrations/013_gemini_opinions.sql`, `app/opinion.py` | second opinions of Gemini: what is sent, the checks, the comparison with the rules |
+| `migrations/015_gemini_opinions.sql`, `app/opinion.py` | second opinions of Gemini: what is sent, the checks, the comparison with the rules |
 | `migrations/012_remediation.sql` | requests, dry runs, executions and recovery checks, with the rules that must never fail |
 | `app/remediation/` | recommendation, list of actions, approval and execution, recovery check, report ([how it works](../docs/STAGE_3_REMEDIATION.md)) |
 | `app/remediation_routes.py` | their addresses |

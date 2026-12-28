@@ -55,6 +55,20 @@ Under `/incidents/{incident}/remediation`, and `GET /orgs/remediation-history`. 
 
 Rules and answers to senders: [TELEMETRY.md](TELEMETRY.md).
 
+## Monitoring and alerts
+
+| Address | Use | Right |
+|---|---|---|
+| `GET /monitoring` | Live checks with their last result, where alerts go. The Slack address is never returned | read |
+| `POST /monitoring/checks`, `DELETE /monitoring/checks/{check}` | Add (`name`, `url`) or remove a live check | manage |
+| `PATCH /monitoring/alerts` | `email` on or off for the company, `slackUrl` to connect, `null` to disconnect | manage |
+| `POST /monitoring/alerts/test` | A test to Slack and to the person who asks | manage |
+| `POST /monitoring/slack/start`, `/monitoring/slack/finish` | Connect Slack: the address of Slack's page, and the answer (`code`, `state`) | manage |
+| `PATCH /monitoring/me` | `muted`: no alert emails for me | read |
+| `POST /incidents/{incident}/ack` | "I'm on it". The first person counts | investigate |
+
+How it works and its limits: [MONITORING.md](MONITORING.md).
+
 ## Numbers and evaluation
 
 | Address | Use | Right |

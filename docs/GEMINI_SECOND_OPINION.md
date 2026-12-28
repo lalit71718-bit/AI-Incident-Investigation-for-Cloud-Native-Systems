@@ -91,7 +91,7 @@ On 28 December 2026 at 15:56 UTC, on a Mac with a real key: 109 failed requests 
 |---|---|
 | `backend/app/opinion.py` | What is sent, the checks, the comparison, saving |
 | `backend/app/gemini.py` | The request, with limited retries |
-| `backend/migrations/013_gemini_opinions.sql` | One new table. Nothing existing is changed. By hand back: `rollback/013_remove.sql` |
+| `backend/migrations/015_gemini_opinions.sql` | One new table. Nothing existing is changed. By hand back: `rollback/015_remove.sql` |
 | `components/SecondOpinion.tsx` | The page |
 | `backend/tests/test_opinion.py` | 71 tests |
 

@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from . import body, db, guard, opinion, repo
+from .core import redact_items
 from .intelligence import related, retrieval, snapshots
 from .intelligence.errors import RunError
 from .intelligence.run import Run
@@ -120,14 +121,16 @@ async def one_run(incident_id: str, run_id: str, ctx: Ctx = Depends(require("rea
 
     def work():
         with db.read() as conn:
-            _incident(conn, ctx, incident_id)
+            inc = _incident(conn, ctx, incident_id)
             r = repo.run_of(conn, ctx.org_id, incident_id, run_id)
             if not r:
                 raise _bad("Not found.", 404)
             shot = snapshots.load(conn, ctx.org_id, incident_id, run_id)
             late = retrieval.late(conn, ctx.org_id, shot["content"]["scope"]) if shot and shot["content"] else None
             said = opinion.of_run(conn, ctx.org_id, run_id)
-        return {"run": r, "snapshot": shot, "lateRecords": late, "opinions": said, "gemini": opinion.status()}
+        # A reported incident has no snapshot; its own lines are the evidence. Samples are not shown again by themselves.
+        lines = redact_items(inc["telemetry"]) if not shot and not inc["scope"] and inc["source"] == "submitted" else None
+        return {"run": r, "snapshot": shot, "lateRecords": late, "telemetry": lines, "opinions": said, "gemini": opinion.status()}
 
     return await run_in_threadpool(work)
 

@@ -29,11 +29,12 @@ export type Snapshot = {
   result: { outcome: "diagnosis" | "no-fault" | "insufficient"; outcomeReason: string; steps: { name: string; detail: string }[]; hypotheses: { service: string; title: string }[]; analysis: Analysis };
 };
 export type SavedRun = {
-  run: RunInfo & { note: string | null; decisions: { at: string; action: string; detail: string; actor: string }[] };
+  run: RunInfo & { model?: string | null; steps?: { name: string; detail: string }[]; hypotheses?: unknown[]; note: string | null; decisions: { at: string; action: string; detail: string; actor: string }[] };
   snapshot: { engine: string; readAt: string; savedAt: string; bytes: number; sha256: string; checksumOk: boolean; content: Snapshot | null } | null;
   lateRecords: number | null;
   opinions?: Opinion[]; // newest first
   gemini?: { available: boolean; model: string; mostPerRun: number }; // both absent while the API is still an earlier version
+  telemetry?: unknown[] | null; // the lines of a reported incident, which has no snapshot
 };
 
 // ---------- second opinion of Gemini ----------
