@@ -115,7 +115,19 @@ Then report the incident in the Workbench: "Began" is the time of the fault, "En
 
 </details>
 
-**Tried on 28 December 2026** (Stage 2.2, Linux, also from a fresh copy with the script): AEGIS named `payment-service` 75 seconds after the fault began, and the answer was on the page in under one second. After 6 normal minutes it showed the recovery. It counted 110 failed requests, exactly the 110 orders that failed. With only 7 minutes of orders before the fault the confidence was "medium", so do not shorten the 25 minutes. The Collector was replaced by a stand-in and Jaeger was left out, because their images could not be downloaded there. The same day, `setup`, `start`, `shop` and `orders` also worked on a Mac with Apple silicon, with the original images. The repair of Stage 3 needs the steps in [lab/README.md](../lab/README.md) of that version.
+**Tried on 28 December 2026, Stage 2.2.** On a Mac with Apple silicon, with this script, the original images and 27 minutes of orders before the fault (Indian time; the page shows UTC):
+
+| Time | Result |
+|---|---|
+| 16:36:00 | The fault begins: half of the payments fail for two minutes |
+| 16:37:15 | First investigation, in 0.7 seconds: `payment-service`, confidence "medium" |
+| 16:46:14 | Second investigation, with an end time of 16:44, in 0.9 seconds: `payment-service`, confidence "high", 109 failed requests, "Recovered" since 16:38:01 |
+
+While an incident goes on, AEGIS never says more than "medium", because data may still arrive. "High" is possible 2 minutes after the end time at the earliest. The rules compare with the 15 minutes that end 10 minutes before the fault, so 25 minutes of orders fill this time completely. With 10 minutes or less there is nothing to compare with, and the confidence stays "medium" also afterwards.
+
+The same steps also worked on Linux, from a fresh copy: 110 failed orders, and AEGIS counted 110. There the Collector was a stand-in and Jaeger was left out, because their images could not be downloaded. The repair of Stage 3 needs the steps in [lab/README.md](../lab/README.md) of that version.
+
+![The run on the Mac: the suspected cause, and the recovery in the timeline](screenshots/16-mac-run.png)
 
 ![The live incident after the recovery](screenshots/15-live-test-shop.png)
 
@@ -136,7 +148,7 @@ Then report the incident in the Workbench: "Began" is the time of the fault, "En
 | 2 | 1 | Dashboard | "First we are honest: this page shows what is proven and what is not." |
 | 3 | 1 | Telemetry page | "This is our test shop with four services. It sends logs, metrics and traces all the time. The data is synthetic, and the page says so." |
 | 4 | 1 | Report the incident in the Workbench | "Payments in our shop have started to fail. A person reports it. AEGIS does not detect it by itself yet." |
-| 5 | 2 | Run Investigation: observed facts, suspected cause, service map | "No AI model here, only fixed rules. Three services have errors, but the trouble starts in payment. The other two are only affected." |
+| 5 | 2 | Run Investigation: observed facts, suspected cause, service map | "No AI model here, only fixed rules. Three services have errors, but the trouble starts in payment. The other two are only affected. The confidence is 'medium', because the incident is still going on. After it ends, AEGIS can say 'high'." |
 | 6 | 1 | Click a small label like R1, then the checksum | "Every sentence has proof. This is the original record. The checksum shows that nobody changed it." |
 | 7 | 1 | Confirm the cause, then approve the repair | "AEGIS waits. A person must confirm the cause and approve the repair." |
 | 8 | 1 | Dry run, restart, recovery check | "The dry run changes nothing. Then one service restarts, only in our test shop. A restart is not proof, so AEGIS checks new telemetry." |
