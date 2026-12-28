@@ -67,7 +67,7 @@ export function describe(i: Item): string {
     case "D": return `${i.caller} calls ${i.target}: ${n(i.calls)} calls, ${n(i.failed)} failed`;
     case "B": return `${i.signal}: ${n(i.records)} records, ${i.status}`;
     case "G": return `${i.metric}: ${n(i.missingReadings)} readings missing`;
-    case "N": return `${n(i.stored)} traces, ${n(i.failed)} failed, ${n(i.incomplete)} incomplete`;
+    case "N": return "requestsStored" in i ? `requests of all services together: ${n(i.requestsStored)} in the stored traces, ${n(i.requestsCounted)} counted` : `${n(i.stored)} traces, ${n(i.failed)} failed, ${n(i.incomplete)} incomplete`;
     case "C": return `${i.service}: ${n(i.points)} points, ${pct(i.originFailed)} of the failed requests start here`;
     case "I": return `Incident ${i.incidentId}, ${n(i.records)} records read`;
     default: return "";

@@ -67,6 +67,8 @@ test("items are found by id and lead to their originals", () => {
   assert.deepEqual(originals(items.get("L1")), { records: [9, 12], traces: [] });
   assert.deepEqual(originals(items.get("D1")), { records: [], traces: ["ef"] });
   assert.equal(describe(items.get("L1")), '3 × "boom"');
+  assert.equal(describe({ id: "N1", window: "incident", stored: 136, failed: 64, incomplete: 1 }), "136 traces, 64 failed, 1 incomplete");
+  assert.equal(describe({ id: "N4", window: "incident", requestsStored: 544, requestsCounted: 522, share: 1 }), "requests of all services together: 544 in the stored traces, 522 counted");
   assert.equal(kindOf("L1"), "Error lines");
 });
 
