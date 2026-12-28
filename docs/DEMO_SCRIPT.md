@@ -62,7 +62,7 @@ One section per feature: how to check it, what to say, and what not to claim. A 
 
 **What it does.** Every company has its own workspace: people, incidents, investigations, decisions and audit history. People have one of six roles. The server checks the company and the role on every request; hiding a button is never the protection.
 
-| Role | Read | Submit and investigate | Review a diagnosis, approve a fix | Invite and manage people |
+| Role | Read | Submit, investigate, request a fix, dry run | Review a diagnosis, approve and execute a fix | Invite and manage people |
 |---|---|---|---|---|
 | Organization Owner | yes | yes | yes | yes, including owners |
 | Organization Admin | yes | yes | yes | yes, except owners |

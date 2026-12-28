@@ -82,3 +82,53 @@ AEGIS_EMAIL=<email> AEGIS_PASSWORD=<password> python lab/check_faults.py
 After a fault that stops a container, "Nothing was refused" in `lab/check.py` fails for this company: the collector marks the end of the stopped metrics with empty records, and AEGIS counts them as refused (`no_recorded_value`). Nothing is lost.
 
 The benchmark scenarios are in [benchmark/README.md](benchmark/README.md).
+
+## Remediation demo
+
+From a fault to a checked recovery, with a real restart in the test shop. How it works: [docs/STAGE_3_REMEDIATION.md](../docs/STAGE_3_REMEDIATION.md).
+
+`lab/remediation_demo.py` needs `httpx`; use the Python of the backend. The commands are for bash (on Windows: Git Bash). Start AEGIS with login and a **test database**.
+
+1. Start the backend and create the test company. This writes `lab/.env.remediation` with the settings and two test logins; git ignores it.
+
+```bash
+AEGIS_REQUIRE_AUTH=1 python -m uvicorn app.main:app --app-dir backend --port 8000
+```
+
+```bash
+python lab/remediation_demo.py setup
+```
+
+2. Stop the backend and start it again **with these settings**, then the agent and the shop, each in its own window:
+
+```bash
+set -a; . lab/.env.remediation; set +a; AEGIS_REQUIRE_AUTH=1 python -m uvicorn app.main:app --app-dir backend --port 8000
+```
+
+```bash
+set -a; . lab/.env.remediation; set +a; python lab/control.py
+```
+
+```bash
+set -a; . lab/.env.remediation; set +a; docker compose -f lab/compose.yaml -f lab/compose.faults.yaml -f lab/compose.remediation.yaml up -d --build --wait
+```
+
+3. Send normal orders, and leave this running. Wait **25 minutes**: AEGIS needs to know what is normal.
+
+```bash
+python lab/remediation_demo.py orders
+```
+
+4. Run the demo, about 13 minutes:
+
+```bash
+python lab/remediation_demo.py run
+```
+
+Expected: Recovered. With `run --comes-back` the fault returns after the restart, as with a broken release. Expected: Not recovered. Wait 25 minutes between two runs.
+
+**By hand in the browser:** `python lab/remediation_demo.py fault`, wait 6 minutes, sign in with a login from `lab/.env.remediation`, report the incident with environment `lab` and synthetic data, and follow the section "Remediation". With Playwright, `harness/browser/live.mjs` does the same.
+
+- The fault lasts until the service is restarted, at most 30 minutes. `python lab/remediation_demo.py fault --clear` ends it.
+- The shop stores about 1,000 records per minute. After about 90 minutes a company reaches the normal limit of 100,000; for longer demos raise `AEGIS_TELEMETRY_MAX_RECORDS` and `AEGIS_TELEMETRY_MAX_MB`.
+- On Linux without Docker Desktop, add `--host 0.0.0.0` to the backend so that the shop can reach it.

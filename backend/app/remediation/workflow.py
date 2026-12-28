@@ -17,7 +17,7 @@ from .. import db, repo
 from ..core import gate_state
 from ..intelligence import retrieval, snapshots
 from ..intelligence.errors import RunError
-from ..tenancy import PERMISSIONS, Ctx
+from ..tenancy import PERMISSIONS, AccessError, Ctx
 from . import executor, recommend, verify
 from .registry import ACTIONS
 
@@ -171,11 +171,12 @@ def _audited(step):
         _person(ctx)
         try:
             return step(ctx, incident, *a, **k)
-        except RunError as e:
-            if e.status == 409:
+        except (RunError, AccessError) as e:  # AccessError: the role is not enough
+            status, message = e.status, e.message
+            if status in (403, 409):
                 try:
                     with db.connect() as conn:
-                        repo.add_audit(conn, ctx.org_id, incident["id"], "remediation_refused", f"{step.__name__.replace('_', ' ')} refused: {e.message}", actor=ctx.email)
+                        repo.add_audit(conn, ctx.org_id, incident["id"], "remediation_refused", f"{step.__name__.replace('_', ' ')} refused: {message}", actor=ctx.email)
                 except psycopg.Error:
                     log.warning("the audit entry of a refused remediation step could not be written")
             raise

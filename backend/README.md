@@ -51,6 +51,9 @@ receivers:
 | `migrations/009_telemetry_limits.sql` | exact storage use per company, kept by triggers; stricter company ownership; date of the last key change |
 | `app/otlp.py` | reads OpenTelemetry requests and brings records into one form; no database |
 | `app/telemetry_store.py`, `app/telemetry_routes.py` | storage, limits and queries; addresses for collectors and people |
+| `migrations/012_remediation.sql` | requests, dry runs, executions and recovery checks, with the rules that must never fail |
+| `app/remediation/` | recommendation, list of actions, approval and execution, recovery check, report ([how it works](../docs/STAGE_3_REMEDIATION.md)) |
+| `app/remediation_routes.py` | their addresses |
 | `app/main.py`, `app/repo.py` | HTTP endpoints and database access |
 
 ## Honest status
