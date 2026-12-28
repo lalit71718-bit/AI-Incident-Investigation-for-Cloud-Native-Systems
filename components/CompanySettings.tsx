@@ -79,7 +79,7 @@ export function CompanySettings({ org }: { org: Org }) {
             <p className="mt-1 text-sm text-[rgba(5,5,5,0.68)]">Your role: <b>{data.org.roleLabel}</b>. {ROLE_HELP[data.org.role]}</p>
             {can("org:update") && (
               <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); act(async () => { await api.send("PATCH", "/api/orgs/current", { name }); window.location.reload(); }, "Name saved."); }}>
-                <label className="text-sm font-medium">Name<br /><input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className={`${field} mt-1 w-72 max-w-full`} /></label>
+                <label className="max-w-full text-sm font-medium">Name<br /><input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className={`${field} mt-1 w-72 max-w-full`} /></label>
                 <button type="submit" disabled={busy || name.trim() === data.org.name} className={`btn-secondary ${small}`}>Save name</button>
               </form>
             )}
@@ -126,7 +126,7 @@ export function CompanySettings({ org }: { org: Org }) {
                   setInvite({ ...invite, email: "" });
                 }, "Invitation created. Send the link below.");
               }}>
-                <label className="text-sm font-medium">Email<br /><input type="email" required value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} className={`${field} mt-1 w-72 max-w-full`} /></label>
+                <label className="max-w-full text-sm font-medium">Email<br /><input type="email" required value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} className={`${field} mt-1 w-72 max-w-full`} /></label>
                 <label className="text-sm font-medium">Role<br />
                   <select value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })} className={`${field} mt-1`}>
                     {data.roles.filter((r) => r.canGive).map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
