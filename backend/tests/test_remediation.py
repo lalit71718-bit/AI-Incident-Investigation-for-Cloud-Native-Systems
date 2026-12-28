@@ -461,6 +461,7 @@ def checked(a, q):
 
 def test_recovered(shop):
     a, _ = shop
+    put(a.url, a.org, a.conn["id"], [log("payment-service", a.start - 20 * MIN, "payment-service started", "INFO")], environment="lab")  # one line in normal times
     q = executed(a)
     traffic(a, a.at + 5 * SEC, a.at + 6 * MIN, 4)
     v = checked(a, q)

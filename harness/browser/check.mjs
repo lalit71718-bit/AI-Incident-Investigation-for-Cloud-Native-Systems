@@ -1,5 +1,5 @@
 // The Workbench in a real browser, against real servers and a real database. See README.md in this folder.
-// Usage: node harness/browser/check.mjs WEB_URL SEED.json SCREENSHOT_DIR PART...     Parts: flow roles decisions data phone storage
+// Usage: node harness/browser/check.mjs WEB_URL SEED.json SCREENSHOT_DIR PART...     Parts: flow roles decisions data phone remediation storage
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -153,6 +153,100 @@ const PARTS = {
     ok("pasted text still works as before, without timeline and related incidents", (await p.locator("#timeline, #related").count()) === 0 && (await text(p, "#evidence")).includes("ERROR timeout"));
     for (const [path, word] of [["dashboard", "Acme Shop"], ["telemetry", "Services ("], ["company", "Acme Shop"], ["", "AEGIS"]]) { await p.goto(`${WEB}/${path}`); await p.getByText(word).first().waitFor({ state: "attached" }); ok(`the page /${path} still opens`); }
     ok("no error in the browser", !p.errors.length); if (p.errors.length) console.log(p.errors);
+  },
+
+  /** Recommendation, roles, approval, rejection and dry run. This server has no test shop, so nothing can be executed; live.mjs does that. */
+  async remediation() {
+    const badge = (p, word) => p.getByTestId("request").locator(".badge", { hasText: new RegExp(word) }).first(); // the look of a state, not the same word in a sentence
+    const box = "#remediation", req = (p) => p.getByTestId("request"), button = (p, name) => p.locator(box).getByRole("button", { name });
+    const p = await as("owner");
+    await open(p, seed.ids.healthy);
+    await p.locator(box).getByText("No fault was found, so there is nothing to repair.").waitFor();
+    ok("no cause: no recommendation, but the reason", (await p.locator("[data-testid^=recommendation-]").count()) === 0);
+    await shot(p, "30-remediation-insufficient", box);
+    await open(p, seed.ids.database);
+    await p.getByTestId("recommendation-restore-database").waitFor();
+    ok("a database gets dry runs only", !(await text(p, box)).includes("CAN BE EXECUTED") && (await text(p, box)).includes("DRY RUN ONLY"));
+    await open(p, seed.ids.shared);
+    await p.getByTestId("recommendation-restart-service").waitFor();
+    ok("before the cause is confirmed nothing can be requested", (await text(p, box)).includes("A person has to confirm the cause first.") && (await button(p, /^Request approval/).count()) === 0);
+    await p.getByTestId("recommendation-restart-service").locator("summary").click();
+    await p.getByTestId("recommendation-restart-service").getByRole("button", { name: /^Open evidence/ }).first().click();
+    await p.locator("dialog[open]").waitFor();
+    ok("a recommendation opens the saved evidence behind it", (await text(p, "dialog[open]")).length > 40);
+    await p.locator("dialog[open]").getByRole("button", { name: "Close" }).click();
+    await shot(p, "31-recommendations", box);
+    await p.getByRole("button", { name: "Confirm Diagnosis" }).click();
+    await p.locator("#approvals").getByRole("link", { name: "Remediation" }).waitFor();
+    ok("the old command text is gone for stored telemetry", (await p.getByRole("button", { name: "Approve Dry-Run" }).count()) === 0 && !(await text(p, "#approvals")).includes("kubectl"));
+
+    const d = await as("developer");
+    await open(d, seed.ids.shared);
+    await d.getByTestId("recommendation-restart-service").getByRole("button", { name: /^Request approval/ }).click();
+    await badge(d, "PENDING APPROVAL").waitFor();
+    ok("a developer can request, but not approve, reject or execute", (await button(d, /^(Approve|Reject|Execute…)$/).count()) === 0 && (await text(d, box)).includes("Your role cannot approve or reject"));
+    const a = await as("auditor");
+    await open(a, seed.ids.shared);
+    await req(a).waitFor();
+    ok("an auditor only reads", (await a.locator(box).getByRole("button").evaluateAll((all) => all.filter((b) => !/^Open evidence|more$/.test(b.getAttribute("aria-label") ?? b.innerText)).length)) === 0 && (await text(a, box)).includes("not request, approve or execute"));
+
+    const s = await as("sre");
+    await open(s, seed.ids.shared);
+    await req(s).waitFor();
+    ok("an approval needs a reason", await button(s, "Approve").isDisabled());
+    await req(s).getByLabel("Reason (needed)").fill("The evidence is clear");
+    await button(s, "Approve").click();
+    await badge(s, "APPROVED").waitFor();
+    ok("the approval shows the person, the reason and its end", await text(s, "[data-testid=request]").then((t) => ["sre@example.com", "The evidence is clear", "Valid until"].every((x) => t.includes(x))));
+    ok("no execution before a dry run has passed", (await button(s, "Execute…").count()) === 0 && (await text(s, box)).includes("a dry run has to pass after the approval"));
+    await button(s, "Dry run").click();
+    await s.getByTestId("dry-run").waitFor();
+    const t = await text(s, "[data-testid=dry-run]");
+    ok("the dry run is called a simulation and says what is missing", t.includes("A SIMULATION, NOTHING WAS CHANGED") && t.includes("Not possible now") && t.includes("No isolated test shop is connected"));
+    ok("still no execution, because there is no test shop", (await button(s, "Execute…").count()) === 0 && (await text(s, box)).includes("Dry runs only."));
+    await s.locator(`${box} summary`, { hasText: "History of all incidents" }).click();
+    await s.locator(`${box} [aria-label="Execution history"] tbody tr`).first().waitFor();
+    ok("the history names the simulation", (await text(s, `${box} [aria-label="Execution history"]`)).includes("Dry run"));
+    await shot(s, "32-approved-dry-run", box);
+    await accessible(s, "Remediation");
+    // the owner's page still shows the request before the approval
+    await p.reload();
+    await open(p, seed.ids.shared);
+    await req(p).waitFor();
+    await req(s).getByLabel("Reason (needed)").fill("Not needed any more");
+    await button(s, "Cancel request").click();
+    await s.locator(`${box} summary`, { hasText: "Rejected and cancelled (1)" }).waitFor();
+    await req(p).getByLabel("Reason (needed)").fill("Too late");
+    await button(p, "Cancel request").click();
+    await p.locator(`${box} [role=alert]`).waitFor();
+    ok("a decision about something that changed meanwhile is refused", (await text(p, `${box} [role=alert]`)).includes("Somebody changed this request meanwhile"));
+    await p.getByTestId("recommendation-restart-service").getByRole("button", { name: /^Request approval/ }).click();
+    await badge(p, "PENDING APPROVAL").waitFor();
+    await req(p).first().getByLabel("Reason (needed)").fill("Wrong moment");
+    await button(p, "Reject").click();
+    await p.locator(`${box} summary`, { hasText: "Rejected and cancelled (2)" }).click();
+    await badge(p, "REJECTED").waitFor();
+    ok("a rejected action offers nothing more", (await button(p, /^(Approve|Reject|Dry run|Execute…)$/).count()) === 0);
+    await shot(p, "33-rejected", box);
+    await p.route("**/remediation", (r) => (r.request().method() === "GET" ? r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "The database is not available." }) }) : r.continue())); // changed on its way to the page
+    await p.reload();
+    await open(p, seed.ids.shared);
+    await p.locator(`${box} [role=alert]`, { hasText: "The database is not available." }).waitFor();
+    ok("an error of the server is said", true);
+    await p.unroute("**/remediation");
+
+    for (const width of [390, 320]) {
+      const m = await as("owner", { viewport: { width, height: 844 }, isMobile: true, hasTouch: true });
+      await open(m, seed.ids.shared);
+      await m.getByTestId("recommendation-restart-service").locator("summary").click();
+      await m.locator(`${box} summary`, { hasText: "Rejected and cancelled" }).click();
+      const wide = await m.evaluate((w) => document.documentElement.scrollWidth - w, width);
+      ok(`phone ${width}: nothing is wider than the page`, wide <= 0);
+      if (width === 390) await shot(m, "34-remediation-phone", box);
+    }
+    await open(p, seed.ids.pasted);
+    ok("pasted text has no remediation section", (await p.locator(box).count()) === 0);
+    ok("no error in the browser", ![p, d, a, s].some((x) => x.errors.length)); for (const x of [p, d, a, s]) if (x.errors.length) console.log(x.errors);
   },
 
   async roles() {
