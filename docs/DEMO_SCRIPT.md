@@ -39,10 +39,13 @@ bash harness/demo/demo.sh orders
 **6. Start the fault.** Half of the payments fail for two minutes:
 
 ```bash
-bash harness/demo/demo.sh fault
+bash harness/demo/demo.sh fault          # now
+bash harness/demo/demo.sh fault 16:05    # or: wait and start at that time
 ```
 
 Report the incident in the Workbench: "Began" is the time that the command shows, "Ended" stays empty. For the recovery, wait until payments were normal for 5 minutes, report it once more with an end time 6 minutes after the fault, and run the investigation again.
+
+**Storage.** The orders fill about 3 MB a minute, measured on a Mac. The normal limit of 100 MB per company would be reached after about 33 minutes, before the recovery, so `start` gives the local AEGIS 1000 MB. Telemetry is kept for 7 days. For many rehearsals, use a new company. `bash harness/demo/demo.sh restart` starts the API and the website again without stopping the shop.
 
 **7. Stop everything.** Accounts and incidents are kept:
 
@@ -86,7 +89,7 @@ docker compose -f lab/compose.yaml -f lab/compose.faults.yaml up -d --build --wa
 AEGIS_EMAIL=<email> AEGIS_PASSWORD=<password> python3 lab/check.py
 ```
 
-**Send normal orders** in a window of its own, 25 minutes before the fault. The window says when it is ready:
+**Send normal orders** in a window of its own, 25 minutes before the fault. Start the API with `AEGIS_TELEMETRY_MAX_MB=1000 AEGIS_TELEMETRY_TOTAL_MB=2000`, or its storage is full after about 33 minutes. The window says when it is ready:
 
 ```bash
 python3 harness/demo/orders.py
@@ -104,7 +107,7 @@ Then report the incident in the Workbench: "Began" is the time of the fault, "En
 
 </details>
 
-**Tried on 28 December 2026** (Stage 2.2, Linux, also from a fresh copy with the script): AEGIS named `payment-service` 75 seconds after the fault began, and the answer was on the page in under one second. After 6 normal minutes it showed the recovery. It counted 110 failed requests, exactly the 110 orders that failed. With only 7 minutes of orders before the fault the confidence was "medium", so do not shorten the 25 minutes. The Collector was replaced by a stand-in and Jaeger was left out, because their images could not be downloaded there. The same day, `setup` and `start` also worked on a Mac with Apple silicon. The repair of Stage 3 needs the steps in [lab/README.md](../lab/README.md) of that version.
+**Tried on 28 December 2026** (Stage 2.2, Linux, also from a fresh copy with the script): AEGIS named `payment-service` 75 seconds after the fault began, and the answer was on the page in under one second. After 6 normal minutes it showed the recovery. It counted 110 failed requests, exactly the 110 orders that failed. With only 7 minutes of orders before the fault the confidence was "medium", so do not shorten the 25 minutes. The Collector was replaced by a stand-in and Jaeger was left out, because their images could not be downloaded there. The same day, `setup`, `start`, `shop` and `orders` also worked on a Mac with Apple silicon, with the original images. The repair of Stage 3 needs the steps in [lab/README.md](../lab/README.md) of that version.
 
 ![The live incident after the recovery](screenshots/15-live-test-shop.png)
 
