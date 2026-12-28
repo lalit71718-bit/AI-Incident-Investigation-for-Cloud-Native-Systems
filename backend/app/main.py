@@ -15,9 +15,10 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from . import auth, auth_routes, config, db, guard, org_routes, platform_status, repo, run_routes, telemetry_routes, webhook
+from . import auth, auth_routes, config, db, guard, org_routes, platform_status, remediation_routes, repo, run_routes, telemetry_routes, webhook
+from . import body as json_body
 from .core import (
-    LIMITS, check_target, check_transition, compare_recovery, gate_state, parse_telemetry_text, redact, redact_items, validate_intake,
+    LIMITS, TOO_LARGE, check_target, check_transition, compare_recovery, endless, gate_state, parse_telemetry_text, redact, redact_items, validate_intake,
 )
 from .investigate import investigate
 from .intelligence import scope as telemetry_scope
@@ -38,8 +39,10 @@ async def lifespan(app: FastAPI):
         auth.seed_demo_user(conn)
         conn.commit()
     cleaner = asyncio.create_task(telemetry_routes.clean_forever())
+    settler = asyncio.create_task(remediation_routes.settle_forever())
     yield
     cleaner.cancel()
+    settler.cancel()
     db.close_pools()
 
 
@@ -50,6 +53,7 @@ app.include_router(auth_routes.router)
 app.include_router(org_routes.router)
 app.include_router(telemetry_routes.router)
 app.include_router(run_routes.router)
+app.include_router(remediation_routes.router)
 
 
 @app.exception_handler(AccessError)
@@ -182,10 +186,7 @@ def list_incidents(ctx: Ctx = Depends(require("read"))):
 async def run_investigation(request: Request, stream: str | None = None, ctx: Ctx = Depends(require("investigate"))):
     if wait := guard.check_rate(request, "investigate", *guard.investigate_limits()):
         return too_many(wait)
-    try:
-        body = await request.json()
-    except ValueError:
-        return err(400, "invalid JSON")
+    body = await json_body.read(request)
     wanted = str(body.get("incidentId", ""))
 
     def load():
@@ -228,10 +229,7 @@ async def _in_thread(fn):
 async def submit_incident(request: Request, ctx: Ctx = Depends(require("incidents:submit"))):
     if wait := guard.check_rate(request, "submit", *guard.submit_limits()):
         return too_many(wait)
-    try:
-        body = await request.json()
-    except ValueError:
-        return err(400, "invalid JSON")
+    body = await json_body.read(request)
     v = validate_intake(body.get("title"), body.get("alerts"), body.get("telemetryText"), body.get("window"))
     if not v["ok"]:
         return err(400, v["error"])
@@ -273,10 +271,7 @@ async def alertmanager_webhook(request: Request):
         return too_many(wait)
     if not webhook.authorised(request.headers.get("authorization", "")):
         return err(401, "bad webhook token")
-    try:
-        body = await request.json()
-    except ValueError:
-        return err(400, "invalid JSON")
+    body = await json_body.parse(request)
     built = webhook.build_incident(body, ORIGINAL_ORG)
     if not built["ok"]:
         return err(400, built["error"])
@@ -347,22 +342,23 @@ HUMAN = {"confirm", "reject", "correct", "approve", "block", "acknowledge"}  # a
 
 @app.post("/api/decisions")
 async def post_decision(request: Request, ctx: Ctx = Depends(require("read"))):
-    try:
-        b = await request.json()
-    except ValueError:
-        return err(400, "invalid JSON")
+    b = await json_body.read(request)
     incident_id, action = str(b.get("incidentId")), b.get("action")
-    if action not in HUMAN:
+    if not isinstance(action, str) or action not in HUMAN:
         return err(400, "unknown action")
     ctx.check("remediation:approve" if action in ("approve", "block") else "diagnosis:review")
     correction = None
     if action == "correct":
         c = b.get("correction") or {}
+        if not isinstance(c, dict):
+            return err(400, "A correction needs a service and a cause.")
         svc, cause = str(c.get("service", "")).strip()[:80], str(c.get("cause", "")).strip()[:300]
         if not svc or not cause:
             return err(400, "A correction needs a service and a cause.")
         correction = {"service": svc, "cause": cause}
     given = str(b.get("title") or "")[:300]
+    if any(type(b.get(k)) is int and not -(2**31) <= b[k] < 2**31 for k in ("hypothesisIndex", "observedIndex")):
+        return err(400, "The number is out of range.")
     def work():
         title = given
         with db.connect() as conn:
@@ -407,16 +403,16 @@ async def post_decision(request: Request, ctx: Ctx = Depends(require("read"))):
 
 @app.post("/api/recovery")
 async def post_recovery(request: Request, ctx: Ctx = Depends(require("remediation:approve"))):
-    try:
-        b = await request.json()
-    except ValueError:
-        return err(400, "invalid JSON")
+    b = await json_body.read(request)
     service = str(b.get("service") or "").strip().lower()
     if not service:
         return err(400, "service is required")
     after_text = str(b.get("afterText") or "")
     if len([l for l in after_text.splitlines() if l.strip()]) > LIMITS["lines"]:
         return err(400, f"At most {LIMITS['lines']} telemetry lines.")
+    parsed = parse_telemetry_text(after_text)[0]
+    if endless(parsed):
+        return err(400, TOO_LARGE)
     def work():
         with db.connect() as conn:
             incident = repo.get_incident(conn, ctx.org_id, str(b.get("incidentId")))
@@ -427,7 +423,7 @@ async def post_recovery(request: Request, ctx: Ctx = Depends(require("remediatio
             refusal = check_transition(state, "recovery_check")
             if refusal:
                 return err(409, refusal, state=state)
-            after = redact_items(parse_telemetry_text(after_text)[0])
+            after = redact_items(parsed)
             report = compare_recovery(redact_items(incident["telemetry"]), after, service)
             entry = repo.add_audit(conn, ctx.org_id, incident["id"], "recovery_check", f"Recovery check on {report['service']}: {report['verdict']}. {report['reason']}", actor=ctx.email)
             conn.commit()

@@ -1,5 +1,5 @@
 // Decision state machine. Pure: the server route feeds it the stored audit entries and persists what it allows.
-export type Action = "investigation_run" | "confirm" | "reject" | "correct" | "approve" | "block" | "recovery_check" | "acknowledge" | "incident_submitted" | "investigation_refused" | "investigation_failed" | "related_accepted" | "related_rejected" | "related_reopened" | "related_suggested_again"; // acknowledge: "I have seen this fault". It confirms no cause and changes no state
+export type Action = "investigation_run" | "confirm" | "reject" | "correct" | "approve" | "block" | "recovery_check" | "acknowledge" | "incident_submitted" | "investigation_refused" | "investigation_failed" | "remediation_requested" | "remediation_approved" | "remediation_rejected" | "remediation_cancelled" | "remediation_dry_run" | "remediation_started" | "remediation_finished" | "remediation_verified" | "remediation_refused" | "related_accepted" | "related_rejected" | "related_reopened" | "related_suggested_again"; // acknowledge: "I have seen this fault". It confirms no cause and changes no state
 
 export type AuditEntry = {
   id: string;

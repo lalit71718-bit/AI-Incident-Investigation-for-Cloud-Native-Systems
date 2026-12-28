@@ -32,6 +32,7 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "investigate": _ALL - {"auditor"},
     "diagnosis:review": frozenset({"owner", "admin", "manager", "sre"}),   # confirm, correct, reject
     "remediation:approve": frozenset({"owner", "admin", "manager", "sre"}),  # approve or block a fix, check recovery
+    "remediation:execute": frozenset({"owner", "admin", "manager", "sre"}),  # run an approved action in the isolated test shop
     "members:manage": frozenset({"owner", "admin"}),
     "org:update": frozenset({"owner", "admin"}),
     "telemetry:manage": frozenset({"owner", "admin"}),            # create and revoke the keys that send telemetry

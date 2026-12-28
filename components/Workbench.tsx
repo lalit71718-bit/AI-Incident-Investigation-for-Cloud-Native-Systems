@@ -16,6 +16,7 @@ import { IncidentOverview, type Incident } from "./IncidentOverview";
 import { ImpactList, IncidentTimeline } from "./IncidentTimeline";
 import { IntakeForm } from "./IntakeForm";
 import { RelatedIncidents } from "./RelatedIncidents";
+import { Remediation } from "./Remediation";
 import { RootCauses, WhatIsKnown } from "./RootCauses";
 import { Cite, EvidenceProvider, SavedEvidence } from "./SavedEvidence";
 import { behind, mapOf, utc, type RunInfo, type SavedRun } from "@/lib/workbenchView";
@@ -59,8 +60,8 @@ type Result = {
 };
 type Step = { name: string; detail: string };
 
-const nav = ["Incidents", "Overview", "Investigation", "Approvals", "Service map", "Timeline", "Evidence", "Related", "Evaluation"];
-const TELEMETRY_ONLY = new Set(["Timeline", "Related"]);
+const nav = ["Incidents", "Overview", "Investigation", "Approvals", "Remediation", "Service map", "Timeline", "Evidence", "Related", "Evaluation"];
+const TELEMETRY_ONLY = new Set(["Remediation", "Timeline", "Related"]);
 
 /** A saved run in the form of every other result, so that the page needs no second way to show it. */
 function resultOf(d: SavedRun): Result | null {
@@ -515,7 +516,8 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
                   </form>
                 )}
                 {decisionErr && <p role="alert" className="text-sm font-semibold">{decisionErr}</p>}
-                {(gate === "confirmed" || gate === "corrected" || gate === "approved" || gate === "blocked") && (
+                {incident?.scope && gate === "confirmed" && <p className="text-sm">The cause is confirmed. Actions, dry runs and the recovery check are under <a href="#remediation" className="font-semibold underline">Remediation</a>.</p>}
+                {!incident?.scope && (gate === "confirmed" || gate === "corrected" || gate === "approved" || gate === "blocked") && (
                   <div className="rounded-2xl border border-[rgba(5,5,5,0.09)] p-3">
                     <p className="text-xs font-bold tracking-widest">DRY-RUN PREVIEW (changes nothing)</p>
                     <pre className="telemetry-viewer mt-2 overflow-x-auto whitespace-pre-wrap p-3 text-[12px]">{dryRunText}</pre>
@@ -529,7 +531,7 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
                     {gate === "blocked" && <p className="mt-3 text-sm font-semibold">Blocked and recorded. No action taken.</p>}
                   </div>
                 )}
-                {can("remediation:approve") && gate === "approved" && (
+                {!incident?.scope && can("remediation:approve") && gate === "approved" && (
                   <div className="rounded-2xl border border-[rgba(5,5,5,0.09)] p-3 text-sm">
                     <p className="text-xs font-bold tracking-widest">RECOVERY CHECK</p>
                     <p className="mt-1 text-xs text-[rgba(5,5,5,0.68)]">After you apply the change yourself, paste telemetry from a later window for <b>{finalService}</b>. AEGIS compares error logs and latency with the earlier window.</p>
@@ -546,6 +548,12 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
               </div>
             )}
           </section>
+
+          {incident?.scope && backend && (
+            <section id="remediation" aria-label="Remediation" className="panel min-w-0 p-6 xl:col-span-3">
+              <Remediation key={sel} api={api} incidentId={sel} orgId={org?.id} me={user?.email ?? null} role={org?.roleLabel} can={can} tick={`${runs?.[0]?.id ?? ""}-${gate}`} onChanged={() => refreshAudit(sel)} />
+            </section>
+          )}
 
           <section id="service-map" aria-label="Service map" className="panel min-w-0 p-6 xl:col-span-3">
             {analysis ? <>

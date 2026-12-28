@@ -1,5 +1,7 @@
 # Integration effort estimate
 
+> Written in December 2026 for the first version. Since Stage 2.1, a customer can also send telemetry with an OpenTelemetry Collector and a connection key, which would replace most of step 3 ([TELEMETRY.md](TELEMETRY.md)). The estimate was not made again.
+
 Requirement S3. **This is the team's estimate, not a measurement.** No integration has been done at a real organisation. The figures are for one engineer who knows the stack, are rounded to the nearest half day, and exclude procurement, security review and waiting time, which usually dominate in practice.
 
 ## What AEGIS needs from a customer environment
@@ -27,4 +29,4 @@ Gemini cost per investigation is reported by `python -m app.evaluate` when price
 
 ## What this estimate does not cover
 
-Security and legal review, data residency decisions, on-call process changes, training, and any action execution. Executing remediation would be a separate project with its own safety case and is out of scope for this prototype.
+Security and legal review, data residency decisions, on-call process changes, training, and any action execution. Executing remediation in a customer's environment would be a separate project with its own safety case and is out of scope for this prototype.

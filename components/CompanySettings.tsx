@@ -9,11 +9,12 @@ type Role = { id: string; label: string; canGive: boolean };
 type Workspace = {
   org: Org;
   you: string | null;
+  sendsEmail?: boolean; // missing on an older server
   roles: Role[];
   members: { id: string; email: string; name: string; role: string }[];
   invitations: { id: string; email: string; role: string; invitedBy: string; expiresAt: string }[];
 };
-type Sent = { email: string; link: string; validDays: number };
+type Sent = { email: string; link: string; validDays: number; emailed: boolean };
 
 const field = "rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fffdf6] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#e048c4] disabled:opacity-60";
 const small = "!px-4 !py-2 text-xs disabled:opacity-60";
@@ -48,13 +49,13 @@ export function CompanySettings({ org }: { org: Org }) {
   }, [api]);
   useEffect(() => { load(); }, [load]);
 
-  async function act(work: () => Promise<unknown>, message: string) {
+  async function act(work: () => Promise<unknown>, message: string | (() => string)) {
     setBusy(true);
     setError("");
     setDone("");
     try {
       await work();
-      setDone(message);
+      setDone(typeof message === "string" ? message : message());
       await load();
     } catch (e) {
       setError((e as Error).message);
@@ -117,15 +118,17 @@ export function CompanySettings({ org }: { org: Org }) {
           {can("members:manage") && (
             <section aria-labelledby="inv" className="panel p-6">
               <h2 id="inv" className="font-display text-xl">Invite someone</h2>
-              <p className="mt-1 text-sm text-[rgba(5,5,5,0.68)]">AEGIS makes a private link and you send it. AEGIS does not send emails itself yet.</p>
+              <p className="mt-1 text-sm text-[rgba(5,5,5,0.68)]">{data.sendsEmail ? "AEGIS sends an email with your company name, the role and a private link." : "AEGIS makes a private link and you send it. Emails are not set up on this server."}</p>
               <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(e) => {
                 e.preventDefault();
                 setSent(null);
+                let note = "";
                 act(async () => {
                   const r = await api.send("POST", "/api/orgs/invitations", invite);
-                  setSent({ email: r.email, validDays: r.validDays, link: `${window.location.origin}/invite#${r.token}` });
+                  setSent({ email: r.email, validDays: r.validDays, emailed: !!r.emailed, link: `${window.location.origin}/invite#${r.token}` });
                   setInvite({ ...invite, email: "" });
-                }, "Invitation created. Send the link below.");
+                  note = r.emailNote ?? "Send the link below.";
+                }, () => `Invitation created. ${note}`);
               }}>
                 <label className="max-w-full text-sm font-medium">Email<br /><input type="email" required value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} className={`${field} mt-1 w-72 max-w-full`} /></label>
                 <label className="text-sm font-medium">Role<br />
@@ -133,12 +136,12 @@ export function CompanySettings({ org }: { org: Org }) {
                     {data.roles.filter((r) => r.canGive).map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
                   </select>
                 </label>
-                <button type="submit" disabled={busy} className={`btn-primary ${small}`}>Create invitation link</button>
+                <button type="submit" disabled={busy} className={`btn-primary ${small}`}>{data.sendsEmail ? "Send invitation" : "Create invitation link"}</button>
               </form>
               <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">{ROLE_HELP[invite.role]}</p>
               {sent && (
                 <div className="mt-4 rounded-2xl bg-[rgba(224,72,196,0.14)] p-4 text-sm">
-                  <p><b>Link for {sent.email}</b> (valid for {sent.validDays} days, shown only now):</p>
+                  <p>{sent.emailed && "If the email does not arrive, look in the spam folder or send the link yourself. "}<b>Link for {sent.email}</b> (valid for {sent.validDays} days, shown only now):</p>
                   <input readOnly aria-label="Invitation link" value={sent.link} onFocus={(e) => e.target.select()} className={`${field} font-mono-ui mt-2 w-full !text-xs`} />
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button type="button" className={`btn-ink ${small}`} onClick={() => copyText(sent.link).then(() => setDone("Link copied."), () => setError("Could not copy. Select the link and copy it."))}>Copy link</button>

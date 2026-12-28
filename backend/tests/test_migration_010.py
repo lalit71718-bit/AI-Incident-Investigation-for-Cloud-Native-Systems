@@ -16,6 +16,16 @@ NEW, LINKS = "010_investigation_intelligence.sql", "011_related_incidents.sql"
 REMOVE = db.MIGRATIONS / "rollback" / "010_remove.sql"
 
 
+@pytest.fixture(autouse=True)
+def only_these(monkeypatch, tmp_path_factory):
+    """Migrations up to 011. The later ones have their own tests, and 012 has to be removed before 010 can be."""
+    d = tmp_path_factory.mktemp("until_011")
+    for f in db.MIGRATIONS.glob("*.sql"):
+        if f.name <= LINKS:
+            (d / f.name).write_bytes(f.read_bytes())
+    monkeypatch.setattr(db, "MIGRATIONS", d)
+
+
 @pytest.fixture()
 def url():
     with database(ADMIN_URL, "aegis_mig") as url:
