@@ -106,6 +106,7 @@ const PARTS = {
     await shot(p, "01-new-incident", "#incidents");
     await p.getByRole("button", { name: "Save alert" }).click();
     await p.getByText("Saved. You can run the investigation now.").waitFor();
+    await p.locator("#overview h2", { hasText: "Checkout errors on the shop" }).waitFor();
     let o = await text(p, "#overview");
     ok("overview before a run: company, environment, severity, UTC time, not investigated", ["Acme Shop", "staging", "Critical", seed.start.slice(11, 19), "Not investigated yet", "Synthetic data."].every((x) => o.includes(x)));
     const began = Date.now();
