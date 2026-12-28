@@ -380,6 +380,22 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 - That the restart is proven to be the reason for the recovery, or that it repairs the reason behind the failure. If the fault comes back, AEGIS says "Not recovered", although the restart worked ([report of such a run](results/stage3/final/not-recovered.md)).
 - That other faults were repaired live. Only errors and once slowness in `payment-service` were tested.
 
+## Setting up a new company
+
+**What it does.** After a company was created, the Set-up page opens with four steps: website, app, Slack, team. The owner copies ready commands, and the page notices by itself when the app sends data.
+
+**Say it in simple words**
+
+| Show | Say |
+|---|---|
+| The four steps | "A new company is ready in four easy steps." |
+| Step 2 | "This is like a health check. The app tells AEGIS how it is doing: messages, numbers, and the path of each request." |
+| The commands | "The engineer copies these commands. They do not change their code, and we never enter their system." |
+| "Connected" | "The page sees by itself that data arrives, and which parts of the app it found." |
+| The pink line on the other pages | "We say honestly what AEGIS cannot see yet." |
+
+**Do not claim** that every problem is found, or that it was tested at a real company.
+
 ## Feature 7: the AI agent
 
 **What it does.** After an incident was opened, Gemini reads the saved evidence with read-only tools and writes what happened, the likely cause, what to do next and which data is missing. It is not told what the rules found. Code checks the services, the evidence and the numbers. All details: [AI_AGENT.md](AI_AGENT.md).

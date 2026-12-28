@@ -10,8 +10,8 @@ const field = "rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fffdf6] px-3 py-
 const small = "!px-4 !py-2 text-xs disabled:opacity-60";
 const muted = "text-[rgba(5,5,5,0.68)]";
 const STATE: Record<Connection["state"], string> = {
-  waiting: "… Waiting for the first data", silent: "! No data for more than 5 minutes", learning: "● Connected. Learning what is normal, about 30 minutes",
-  on: "✓ Connected and watched", off: "– Connected, but the detection is switched off", "too much data": "! Connected, but too much data to watch",
+  waiting: "… Waiting for the first data", silent: "! No data for more than 5 minutes", learning: "● Connected. AEGIS learns what is normal (about 30 minutes)",
+  on: "✓ Connected. AEGIS is watching", off: "– Connected, but the automatic check is switched off", "too much data": "! Connected, but it sends too much data",
 };
 
 function Code({ label, text }: { label: string; text: string }) {
@@ -47,14 +47,14 @@ function Arrived({ c }: { c: Connection }) {
   return (
     <li className="rounded-2xl border border-[rgba(5,5,5,0.15)] p-4 text-sm">
       <p className="break-words font-semibold">{STATE[c.state]}</p>
-      <p className={`mt-0.5 text-xs ${muted}`}>System: {c.environment}, {c.source === "live" ? "real data" : "made-up test data"}</p>
+      <p className={`mt-0.5 text-xs ${muted}`}>Name: {c.environment}, {c.source === "live" ? "real data" : "test data"}</p>
       {(c.state !== "waiting") && (
         <>
-          <p className="mt-2 flex flex-wrap gap-x-4">{(["traces", "logs", "metrics"] as const).map((k) => <span key={k}>{c.signals[k] ? "✓" : "○"} {k}{!c.signals[k] && (k === "metrics" && c.state === "learning" ? " not yet, sent once a minute" : " missing")}</span>)}</p>
-          {c.services.length > 0 && <p className="mt-1 break-words">{c.services.length} {c.services.length === 1 ? "service" : "services"}: <b>{c.services.join(", ")}</b></p>}
+          <p className="mt-2 flex flex-wrap gap-x-4">{([["logs", "Messages"], ["metrics", "Numbers"], ["traces", "Path of requests"]] as const).map(([k, word]) => <span key={k}>{c.signals[k] ? "✓" : "○"} {word}{!c.signals[k] && (k === "metrics" && c.state === "learning" ? ": not yet, sent once a minute" : ": missing")}</span>)}</p>
+          {c.services.length > 0 && <p className="mt-1 break-words">{c.services.length} {c.services.length === 1 ? "part" : "parts"} of your app found: <b>{c.services.join(", ")}</b></p>}
         </>
       )}
-      {c.refused.length > 0 && <p className="mt-2 text-xs font-semibold">Some data was refused: {c.refused.map((r) => REASONS[r] ?? r).join("; ")}.</p>}
+      {c.refused.length > 0 && <p className="mt-2 text-xs font-semibold">AEGIS could not accept some data: {c.refused.map((r) => REASONS[r] ?? r).join("; ")}.</p>}
     </li>
   );
 }
@@ -73,7 +73,7 @@ export function TelemetrySetup({ orgId, state, endpoint, act, busy }: { orgId: s
   const create = () => act(async () => {
     const r = await makeApi(orgId).send("POST", "/api/telemetry/connections", { name: `Set-up: ${form.environment.trim().toLowerCase()}`, ...form });
     setMade(r); setMore(false);
-    return "Your settings are ready. Copy them now: the key is shown only once.";
+    return "Your commands are ready. Copy them now: the secret key is shown only once.";
   });
   const renew = (id: string) => act(async () => {
     setReplacing(null);
@@ -83,7 +83,13 @@ export function TelemetrySetup({ orgId, state, endpoint, act, busy }: { orgId: s
 
   return (
     <>
-      <p className="mt-1 text-sm">Your services send AEGIS their logs, metrics and traces. Only then can it tell you <b>which service</b> is broken and why. AEGIS only receives data: it cannot enter or change your systems.</p>
+      <p className="mt-1 text-sm">This is like a health check for your app. Your app tells AEGIS how it is doing, and AEGIS can say <b>which part is broken</b> and why.</p>
+      <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm">
+        <li><b>Messages</b> your app writes, for example &quot;payment failed&quot; (logs)</li>
+        <li><b>Numbers</b>, for example how fast it answers (metrics)</li>
+        <li><b>The path</b> of a request through your app (traces)</li>
+      </ul>
+      <p className={`mt-2 text-xs ${muted}`}>Engineers call this data &quot;telemetry&quot;. AEGIS only receives it. It cannot enter or change your app.</p>
 
       {list.length > 0 && <ul className="mt-4 space-y-3" aria-live="polite">{list.map((c) => (
         <Arrived key={c.id} c={c} />
@@ -93,35 +99,35 @@ export function TelemetrySetup({ orgId, state, endpoint, act, busy }: { orgId: s
 
       {state.canManage && (!list.length || more) && (
         <form className="mt-2" onSubmit={(e) => { e.preventDefault(); create(); }}>
-          <Choice label="What do you connect?" value={form.source} options={[["synthetic", "A test system with made-up data"], ["live", "A system with real data"]]} onChange={(source) => setForm({ source, environment: form.environment === "test" || form.environment === "production" ? (source === "live" ? "production" : "test") : form.environment })} />
-          <p className={`mt-1.5 text-xs ${muted}`}>{form.source === "live" ? "The AI agent is not used for real data. The fixed rules find the service. Do not write passwords or customer data into your logs; AEGIS hides what it recognises, but can miss some." : "We suggest to start here. The AI agent works too: it sends test data to Google Gemini. Choose this only if no real customer data is in it."}</p>
+          <Choice label="What do you connect?" value={form.source} options={[["synthetic", "A test app, no real customers"], ["live", "Our real app"]]} onChange={(source) => setForm({ source, environment: form.environment === "test" || form.environment === "production" ? (source === "live" ? "production" : "test") : form.environment })} />
+          <p className={`mt-1.5 text-xs ${muted}`}>{form.source === "live" ? "AEGIS finds the broken part with fixed rules. The AI agent is not used for real data. Please keep passwords and customer data out of the messages your app writes. AEGIS hides what it recognises, but can miss some." : "Best for a start. The AI agent also helps here: it sends this data to Google Gemini. So choose this only if there is no real customer data in it."}</p>
           <div className="mt-4 flex flex-wrap items-end gap-3">
-            <label className="text-sm font-medium">Name of this system<br /><input required maxLength={40} pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]*" title="Letters, digits, dots and dashes" autoCapitalize="none" value={form.environment} onChange={(e) => setForm({ ...form, environment: e.target.value })} className={`${field} mt-1 w-48 max-w-full`} /></label>
-            <button type="submit" disabled={busy} className={`btn-primary ${small}`}>Make my settings</button>
+            <label className="text-sm font-medium">Short name for it<br /><input required maxLength={40} pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]*" title="Letters, digits, dots and dashes" autoCapitalize="none" value={form.environment} onChange={(e) => setForm({ ...form, environment: e.target.value })} className={`${field} mt-1 w-48 max-w-full`} /></label>
+            <button type="submit" disabled={busy} className={`btn-primary ${small}`}>Get my commands</button>
           </div>
         </form>
       )}
 
       {state.canManage && open && made && (
         <div className="mt-5 border-t border-[rgba(5,5,5,0.12)] pt-4">
-          <p className="rounded-2xl bg-[rgba(224,72,196,0.14)] p-3 text-sm"><b>These commands contain your secret key.</b> It is shown only now. Give them only to your engineer, and never put them into Git.</p>
-          <Choice label="How many services?" value={way} options={[["direct", "Up to 5: send directly"], ["collector", "More: use a Collector"]]} onChange={setWay} />
+          <p className="rounded-2xl bg-[rgba(224,72,196,0.14)] p-3 text-sm"><b>These commands contain your secret key.</b> It works like a password and is shown only now. Give it only to your engineer.</p>
+          <Choice label="How many parts (services) does your app have?" value={way} options={[["direct", "1 to 5"], ["collector", "More than 5"]]} onChange={setWay} />
           {way === "collector" && (
             <>
-              <p className={`mt-1.5 text-xs ${muted}`}>The Collector is one small free program. All services send to it, and only it knows the key. It needs Docker.</p>
+              <p className={`mt-1.5 text-xs ${muted}`}>For a bigger app you start one small free program, the Collector. All parts send to it, and it sends everything to AEGIS. It needs Docker.</p>
               <Code label="Save this as aegis-collector.yaml" text={collectorFile(endpoint, open.environment)} />
               <Code label="Start the Collector in the same folder" text={collectorRun(made.key)} />
-              <p className={`mt-1.5 text-xs ${muted}`}>Services on other computers or in containers: put the address of the Collector in the place of localhost, and open its port only inside your own network.</p>
+              <p className={`mt-1.5 text-xs ${muted}`}>If a part runs on another computer or in a container, write the address of the Collector instead of localhost. Open its port only inside your own network.</p>
             </>
           )}
-          <Choice label="Language of the service" value={language} options={LANGUAGES} onChange={setLanguage} />
-          <label className="mt-4 block text-sm font-medium">Name of the service<br /><input maxLength={60} autoCapitalize="none" placeholder="payment" value={service} onChange={(e) => setService(e.target.value)} className={`${field} mt-1 w-60 max-w-full`} /></label>
-          <p className={`mt-1 text-xs ${muted}`}>Repeat the next two steps for every service, each with its own name{cleanName(service) ? `. This one: ${cleanName(service)}` : ""}.</p>
-          <Code label="Install OpenTelemetry (your code does not change)" text={install(language)} />
-          <Code label="Start the service with these settings" text={start(language, { way, endpoint, key: made.key, environment: open.environment, service })} />
-          <p className={`mt-1.5 text-xs ${muted}`}>{NOTES[language]} Put your own start command in the last line. On Windows, set the same names as environment variables.</p>
-          <p className="mt-3 text-sm">Then use your app a little. This page shows by itself when data arrives, usually within a minute.</p>
-          <p className={`mt-1.5 text-xs ${muted}`}>AEGIS keeps at most 100 MB per company for 7 days. One request through three services needs about 30 KB, so start with a small system. When the storage is full, this page says so.</p>
+          <Choice label="Which language is it written in?" value={language} options={LANGUAGES} onChange={setLanguage} />
+          <label className="mt-4 block text-sm font-medium">Name of this part<br /><input maxLength={60} autoCapitalize="none" placeholder="payment" value={service} onChange={(e) => setService(e.target.value)} className={`${field} mt-1 w-60 max-w-full`} /></label>
+          <p className={`mt-1 text-xs ${muted}`}>Do the next two steps for every part. Give each part its own name{cleanName(service) ? `. This one: ${cleanName(service)}` : ""}.</p>
+          <Code label="First: install the free helper (you do not change your code)" text={install(language)} />
+          <Code label="Then: start this part with these commands" text={start(language, { way, endpoint, key: made.key, environment: open.environment, service })} />
+          <p className={`mt-1.5 text-xs ${muted}`}>{NOTES[language]} The last line starts your app: write your own start command there. The helper is called OpenTelemetry. On Windows, set the same names as environment variables.</p>
+          <p className="mt-3 text-sm">Now use your app a little. This page notices by itself when data arrives, usually within a minute.</p>
+          <p className={`mt-1.5 text-xs ${muted}`}>AEGIS can save about 3,300 requests of a small app (100 MB), each for 7 days. So start small. When the storage is full, this page tells you.</p>
         </div>
       )}
 
@@ -131,12 +137,12 @@ export function TelemetrySetup({ orgId, state, endpoint, act, busy }: { orgId: s
             <p key={c.id} className="mt-2 flex flex-wrap items-center gap-2">
               {replacing === c.id
                 ? <><span>The old key of {c.environment} stops at once.</span><button type="button" disabled={busy} className={`btn-ink ${small}`} onClick={() => renew(c.id)}>Yes, make a new key</button><button type="button" className={`btn-secondary ${small}`} onClick={() => setReplacing(null)}>Cancel</button></>
-                : <button type="button" disabled={busy} className={`btn-secondary ${small}`} onClick={() => setReplacing(c.id)}>Show the steps for {c.environment} again, with a new key</button>}
+                : <button type="button" disabled={busy} className={`btn-secondary ${small}`} onClick={() => setReplacing(c.id)}>Show the commands for {c.environment} again, with a new key</button>}
             </p>
           ))}
         </div>
       )}
-      {state.canManage && list.length > 0 && !more && <button type="button" className="mt-4 text-xs underline" onClick={() => { setMore(true); setMade(null); }}>Connect another system</button>}
+      {state.canManage && list.length > 0 && !more && <button type="button" className="mt-4 text-xs underline" onClick={() => { setMore(true); setMade(null); }}>Connect another app</button>}
     </>
   );
 }
