@@ -4,7 +4,7 @@
 #   bash harness/demo/demo.sh check     are all tools here, and are the ports free?
 #   bash harness/demo/demo.sh setup     once, with internet: install and build
 #   bash harness/demo/demo.sh start     database, API and website; then open http://localhost:3000
-#   bash harness/demo/demo.sh shop      test shop; asks for the connection key of the Telemetry page
+#   bash harness/demo/demo.sh shop      test shop; the first time it asks for the connection key of the Telemetry page
 #   bash harness/demo/demo.sh orders    normal orders until Ctrl+C; 25 minutes before the fault
 #   bash harness/demo/demo.sh fault     half of the payments fail for two minutes
 #   bash harness/demo/demo.sh stop      stops everything; accounts and incidents stay for the next start
@@ -88,10 +88,13 @@ start)
   ;;
 shop)
   answers http://127.0.0.1:8000/api/health || die "AEGIS is not running. First: bash harness/demo/demo.sh start"
+  if [ -z "${AEGIS_CONNECTION_KEY:-}" ] && [ -f .env.demo ]; then AEGIS_CONNECTION_KEY=$(sed -n 's/^AEGIS_CONNECTION_KEY=//p' .env.demo | tail -1); fi
   if [ -z "${AEGIS_CONNECTION_KEY:-}" ]; then
     printf 'Paste the connection key and press Enter (it is not shown): '; read -r -s AEGIS_CONNECTION_KEY; echo
+    [ -n "$AEGIS_CONNECTION_KEY" ] || die "No key."
+    (umask 077; printf 'AEGIS_CONNECTION_KEY=%s\n' "$AEGIS_CONNECTION_KEY" >>.env.demo)
+    echo "Saved for the next start in .env.demo. Git ignores this file."
   fi
-  [ -n "$AEGIS_CONNECTION_KEY" ] || die "No key."
   export AEGIS_CONNECTION_KEY
   say "Starting the test shop (the first time takes some minutes)"
   $SHOP up -d --build --wait || die "The test shop did not start."
