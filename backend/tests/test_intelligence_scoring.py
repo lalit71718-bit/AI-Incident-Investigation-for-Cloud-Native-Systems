@@ -419,6 +419,29 @@ def test_two_problems_on_the_same_way_stay_apart(world):
     assert {(c["service"], c["failure"]) for p in r["problems"] for c in p["causes"]} == {("payment", "errors"), ("inventory", "slow")} and len(r["problems"]) == 2
 
 
+
+@pytest.mark.parametrize("own", [0, 1, 2, 3, 8])
+@pytest.mark.parametrize("slow_first", [True, False])
+def test_the_common_entry_service_never_joins_two_problems(world, own, slow_first):
+    """red is slow and blue fails, on different routes behind one gateway. Whether the gateway also had some slow requests of its own must not matter.
+    Eight of them are a real slowdown of the gateway, which may then be named as well."""
+    a, n = world, 12 if own == 0 else 40
+    red, blue = (40, n) if slow_first else (n, 40)
+    a.traffic.requests(a.before, 30, ok("gateway", ok("red"))).requests(a.before + 5 * MIN, 30, ok("gateway", ok("blue"))).requests(a.before + 10 * MIN, 30, ok("gateway"))
+    a.traffic.requests(a.start, red, ok("gateway", ok("red", ms=900)), 1.0).requests(a.start + 50 * SEC, blue, bad("gateway", bad("blue")), 1.0).requests(a.start + 100 * SEC, own, ok("gateway", ms=700)).write()
+    r = a.answer()
+    named = [{(c["service"], c["failure"]) for c in p["causes"]} - ({("gateway", "slow")} if own == 8 else set()) for p in r["problems"]]
+    assert sorted(named, key=str) == [{("blue", "errors")}, {("red", "slow")}]
+    for i, p in enumerate(r["problems"]):
+        assert (own == 8 or labels(r, i)["gateway"] == "direct") and labels(r, i)["blue" if p["causes"][0]["service"] == "red" else "red"] == "separate problem"
+
+
+def test_two_problems_that_fail_together_stay_one_below_a_common_service(world):
+    """The other side: a and b fail in the same requests, so they are one problem, with and without failures of the gateway itself."""
+    a = world
+    a.traffic.requests(a.before, 30, ok("gateway", ok("a"), ok("b"))).requests(a.start, 20, bad("gateway", bad("a"), bad("b"))).requests(a.start + 60 * SEC, 5, bad("gateway", ok("a"), ok("b"))).write()
+    assert len(a.answer()["problems"]) == 1
+
 def test_fewer_than_three_shared_requests_are_only_possibly_affected(world):
     a = world
     a.traffic.requests(a.before, 20, ok("web", ok("pay"))).requests(a.before, 20, ok("web")).requests(a.start, 20, bad("pay")).requests(a.start, 2, bad("web", bad("pay"))).requests(a.start + 60 * SEC, 20, bad("web")).write()

@@ -41,7 +41,7 @@ RELATED = {  # section 7 of the design. Not part of the scoring and not in a sna
     "arrival_s": 120,                     # a run surely knew a trace only if it read this long after it
 }
 RELATED_SHA = hashlib.sha256(json.dumps(RELATED, sort_keys=True).encode()).hexdigest()
-ENGINE = f"{VERSION}+timeline-1"
+ENGINE = f"{VERSION}+grouping-2+timeline-1"  # grouping-2: a common entry service no longer joins two separate problems. The numbers above did not change
 SCORING_SHA = hashlib.sha256(json.dumps(SCORING, sort_keys=True).encode()).hexdigest()
 
 

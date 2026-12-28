@@ -63,7 +63,8 @@ class Problem:
 
 # ---------- which requests belong together ----------
 def problems(e: EvidenceSet, graph: Graph) -> list[Problem]:
-    """Two origins belong to one problem when the trouble of one lies inside the trouble of the other, or when they usually fail in the same requests."""
+    """Two origins belong to one problem when the trouble of one lies inside the trouble of the other, or when they usually fail in the same requests.
+    A service above several problems, like a common entry service, belongs to the one it shares most with. It never joins them: they would be the same two faults without it."""
     count: dict = defaultdict(int)
     together: dict = defaultdict(int)
     for p in e.facts.patterns:
@@ -85,14 +86,25 @@ def problems(e: EvidenceSet, graph: Graph) -> list[Problem]:
         a, b = sorted((top(a), top(b)))
         boss[b] = a
 
+    links: dict = defaultdict(dict)  # service -> services below it that it belongs together with, and in how many requests
     for (a, b), n in sorted(together.items()):
         if n >= S["group_requests"] and n >= S["group_overlap"] * min(count[a], count[b]):
-            join(a, b)
+            up, down = graph.shared(b, a), graph.shared(a, b)
+            if up == down:  # side by side
+                join(a, b)
+            else:
+                high, low = (a, b) if up > down else (b, a)
+                links[high][low] = n
     for low in sorted(count):
         for high in sorted(count):
             n = graph.shared(low, high) if low != high else 0
             if n >= S["group_requests"] and n >= S["group_explained"] * count[high]:
-                join(low, high)
+                links[high][low] = max(n, links[high].get(low, 0))
+    for high in sorted(links, key=lambda o: (sum(graph.shared(x, o) > 0 for x in count), o)):  # from below to above
+        shared: dict = defaultdict(int)
+        for low, n in links[high].items():
+            shared[top(low)] = max(shared[top(low)], n)
+        join(high, min(shared, key=lambda g: (-shared[g], g)))
     groups: dict = defaultdict(set)
     for o in count:
         groups[top(o)].add(o)

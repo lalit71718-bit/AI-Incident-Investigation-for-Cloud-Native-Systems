@@ -21,6 +21,7 @@ sys.path.insert(0, str(LAB))
 from render import render  # noqa: E402
 
 KNOWN = {s["id"]: s for s in json.loads((LAB / "scenarios.json").read_text(encoding="utf8"))["scenarios"]}
+REGRESSIONS = {s["id"]: s for s in json.loads((LAB / "regressions.json").read_text(encoding="utf8"))["scenarios"]}  # not part of the benchmark
 
 
 def store(url, connection, scenario, start):
@@ -57,10 +58,10 @@ def checks(scenario, a) -> dict:
     return out
 
 
-@pytest.fixture(params=sorted(KNOWN))
+@pytest.fixture(params=sorted(KNOWN | REGRESSIONS))
 def known(request, two, test_db_url):  # noqa: F811
     a, _ = two
-    s = KNOWN[request.param]
+    s = (KNOWN | REGRESSIONS)[request.param]
     start = moment(60)
     store(test_db_url, a.conn, s, start)
     iid = reported(a, start, start + timedelta(seconds=s["incident_s"]))
