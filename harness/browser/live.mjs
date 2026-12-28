@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
-const [WEB, DIR, PYTHON = "python"] = process.argv.slice(2);
+const [WEB, DIR, PYTHON = "python", GO_ON] = process.argv.slice(2); // GO_ON: an incident whose action was executed already; only the steps after it
 const root = new URL("../../", import.meta.url).pathname;
 const set = Object.fromEntries(fs.readFileSync(`${root}lab/.env.remediation`, "utf8").split("\n").filter(Boolean).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
 let bad = 0;
@@ -29,12 +29,14 @@ async function as(email, options = {}) {
 
 try {
   const dev = await as(set.DEMO_DEVELOPER), owner = await as(set.DEMO_OWNER);
+  let id = GO_ON;
+  if (!GO_ON) {
   const start = new Date(Date.now() - 5000).toISOString();
   execFileSync(PYTHON, [`${root}lab/remediation_demo.py`, "fault"]);
   ok("the fault is active in payment-service; waiting 6 minutes");
   await sleep(360);
   const made = await dev.context().request.post(`${WEB}/api/incidents`, { data: { title: "Customers cannot pay", alerts: "api-gateway: many orders fail", telemetryScope: { start, end: null, environment: "lab", source: "synthetic" } }, headers: { origin: WEB } });
-  const id = (await made.json()).incident.id;
+  id = (await made.json()).incident.id;
   await dev.open(id);
   await dev.getByRole("button", { name: "Run Investigation" }).click();
   await dev.getByTestId("recommendation-restart-service").first().waitFor({ timeout: 60000 });
@@ -60,9 +62,10 @@ try {
   await owner.getByLabel(/^Type payment-service/).fill("payment-service");
   await owner.shot("41-live-confirm");
   await owner.button("Execute now").click();
-  await dev.open(id);
   await dev.badge("EXECUTION IN PROGRESS|COMPLETED").waitFor();
+  ok("the developer's page shows the execution by itself", true);
   await dev.shot("42-live-executing");
+  } else { await dev.open(id); await owner.open(id); }
   await owner.badge("COMPLETED").waitFor({ timeout: 90000 });
   const e = await owner.getByTestId("execution").innerText();
   ok("executed, and not called a recovery", e.includes("Done.") && e.includes("This is not a recovery"));
