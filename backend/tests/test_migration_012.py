@@ -19,9 +19,10 @@ def stage22(url, monkeypatch, tmp_path):  # noqa: F811
     for f in db.MIGRATIONS.glob("*.sql"):
         if f.name < REMEDIATION:
             (tmp_path / f.name).write_bytes(f.read_bytes())
-    with monkeypatch.context() as m:
-        m.setattr(db, "MIGRATIONS", tmp_path)
-        assert db.migrate(url)[-1].startswith("011")
+    newest = db.MIGRATIONS / REMEDIATION
+    monkeypatch.setattr(db, "MIGRATIONS", tmp_path)  # later migrations have their own tests
+    assert db.migrate(url)[-1].startswith("011")
+    (tmp_path / REMEDIATION).write_bytes(newest.read_bytes())
     return url
 
 
