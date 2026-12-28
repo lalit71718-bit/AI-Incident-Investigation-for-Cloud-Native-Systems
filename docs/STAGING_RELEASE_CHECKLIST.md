@@ -82,10 +82,12 @@ The backend applies missing migrations by itself at its start, all in one transa
 | 010 investigation | Time and environment of an incident, saved evidence, links, limits of runs | No | Run the version before. By hand: `rollback/010_remove.sql` |
 | 011 related incidents | More columns of the links | No | As 010: `rollback/011_remove.sql` |
 | 012 remediation | Three tables for requests, runs and recovery checks | No | As 010: `rollback/012_remove.sql`. Run it before 011 and 010 |
+| 013 second opinions | One table for the opinions of Gemini | No | As 010: `rollback/013_remove.sql` |
 
 - **Staging** has 001 to 009, so this release applies **010, 011 and 012**.
 - **Production** has 001 to 006, so a later release would apply **007 to 012**. It needs its own plan, a backup and a test with a copy of the production database.
 - Tested with new databases and upgrades on PostgreSQL 16.16 and 18.7, locally. **Not tested on Neon.**
+- **013 came after the release of 28 December 2026.** A merge of it into `main` applies it to production at once: make a backup first. Tested on PostgreSQL 16, locally.
 - The scripts for going back delete data. Normally they are not needed.
 
 Before the release:

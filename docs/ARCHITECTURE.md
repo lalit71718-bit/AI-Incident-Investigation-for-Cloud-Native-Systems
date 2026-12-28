@@ -4,7 +4,7 @@ The short overview is in the [main README](../README.md#architecture). This page
 
 ## The way of an incident
 
-At the two diamonds AEGIS waits for a person.
+At the two diamonds AEGIS waits for a person. The dotted way is optional: without Gemini everything else works the same ([how it works](GEMINI_SECOND_OPINION.md)).
 
 ```mermaid
 flowchart LR
@@ -14,6 +14,8 @@ flowchart LR
   I --> X
   X --> E[Suspected cause, impact, timeline<br/>saved with a checksum]
   E --> H{Person confirms,<br/>corrects or rejects}
+  E -.->|on request, measured values only| M[[Gemini<br/>second opinion]]
+  M -.->|cited items checked by code| H
   H --> P[Recommendation<br/>1 of 4 allowed actions]
   P --> Q{Person approves<br/>or rejects}
   Q --> D[Dry run, then restart<br/>test shop only]
@@ -27,7 +29,7 @@ Pasted text goes the older way of Stage 1, with Gemini or offline rules:
 flowchart LR
   A[Alerts + telemetry<br/>logs, metrics, traces] --> B[Bounded fetch<br/>+ redaction]
   B --> C[Context control<br/>merge, truncate, rank]
-  C --> D[Gemini 2.5 Flash<br/>single prompt or ADK agent]
+  C --> D[Gemini 3.5 Flash-Lite<br/>single prompt or ADK agent]
   D --> E[Evidence audit<br/>plain-code citation check]
   E --> F[Ranked hypotheses<br/>with confidence]
   F --> G{Human gate<br/>confirm / correct / reject}
@@ -53,6 +55,7 @@ flowchart TB
     N[Telemetry intake and<br/>rule-based investigation]
     M[Remediation<br/>approval, action, recovery]
     V[Redaction, context control,<br/>citation verifier, approval gate]
+    SO[Second opinion<br/>checks and comparison]
     A[Google ADK agent<br/>4 read-only tools]
   end
   subgraph Shop[Only on the computer that runs the demo]
@@ -60,7 +63,7 @@ flowchart TB
     G2[Shop agent] --> TS[Test shop<br/>four services] --> K
   end
   DB[(PostgreSQL<br/>Neon / local Docker)]
-  G[[Gemini 2.5 Flash]]
+  G[[Gemini 3.5 Flash-Lite]]
   W -->|HTTPS| F
   F --> N
   F --> M
@@ -69,6 +72,7 @@ flowchart TB
   F --> DB
   K -->|OTLP + connection key| N
   M -->|restart one service| G2
+  N -->|saved evidence| SO --> G
   V --> G
   A --> G
   subgraph Lab[Team laptop]
@@ -90,6 +94,7 @@ erDiagram
   organizations ||--o{ telemetry_connections : owns
   telemetry_connections ||--o{ telemetry_records : receives
   investigations ||--o| investigation_snapshots : "saves its evidence in"
+  investigations ||--o{ gemini_opinions : "second opinion"
   incidents ||--o{ incident_links : "is related by"
   incidents ||--o{ telemetry_items : has
   incidents ||--o{ investigations : "investigated by"

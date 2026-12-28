@@ -42,8 +42,8 @@ def _delay(attempt: int, retry_after: str | None) -> float:
     return min(BASE_DELAY_S * 2**attempt, MAX_DELAY_S)
 
 
-def call_gemini(prompt: str, key: str, model: str, *, client: httpx.Client | None = None, sleep=time.sleep, within_s: float | None = None) -> GeminiReply:
-    """`within_s`: a person is waiting, so no request and no pause goes on after this many seconds."""
+def call_gemini(prompt: str, key: str, model: str, *, client: httpx.Client | None = None, sleep=time.sleep, within_s: float | None = None, settings: dict | None = None) -> GeminiReply:
+    """`within_s`: a person is waiting, so no request and no pause goes on after this many seconds. `settings` replaces the temperature."""
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     own = client is None
     client = client or httpx.Client(timeout=60)
@@ -59,7 +59,7 @@ def call_gemini(prompt: str, key: str, model: str, *, client: httpx.Client | Non
                 res = client.post(
                     url,
                     headers={"x-goog-api-key": key},
-                    json={"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1}},
+                    json={"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": {"responseMimeType": "application/json", **({"temperature": 0.1} if settings is None else settings)}},
                     **({} if within_s is None else {"timeout": max(1.0, min(60.0, left()))}),
                 )
             except httpx.TransportError as e:  # network error: treat like a temporary failure

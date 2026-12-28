@@ -28,7 +28,8 @@ All start with `/api`. The website passes them on, except the telemetry intake, 
 | `POST /incidents` | Report an incident, with `telemetryScope` or pasted text | investigate |
 | `GET /investigate` | Samples and incidents of the company | read |
 | `POST /investigate` | Start an investigation: `incidentId` | investigate |
-| `GET /incidents/{incident}/runs`, `/runs/{run}` | Saved investigations with their evidence | read |
+| `GET /incidents/{incident}/runs`, `/runs/{run}` | Saved investigations with their evidence and the opinions of Gemini | read |
+| `POST /incidents/{incident}/runs/{run}/opinion` | Ask Gemini for a [second opinion](GEMINI_SECOND_OPINION.md) on the saved evidence. A failed request is saved too and answers 200 with `state: "failed"`; 409 without a key or evidence, 429 at a limit | investigate |
 | `GET /incidents/{incident}/related`, `/related/{other}` | Related incidents, comparison of two | read |
 | `POST /incidents/{incident}/related/{other}` | Accept, reject or reopen a suggestion | decide |
 | `GET /decisions` | Decisions and audit entries of an incident | read |

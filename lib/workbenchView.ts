@@ -40,7 +40,7 @@ export type SavedRun = {
 
 export type OpinionCause = { service: string; known: boolean; failure: string; confidence: "low" | "medium" | "high"; explanation: string; evidence: string[]; invented: string[]; figures: string[]; status: "supported" | "partly" | "unsupported" };
 export type Opinion = {
-  id: string; at: string; by: string; state: "answered" | "unusable" | "failed"; model: string; servedModel: string | null; tokensIn: number | null; tokensOut: number | null; latencyMs: number; requests: number; retries: number;
+  id: string; at: string; by: string; state: "answered" | "unusable" | "failed"; model: string; servedModel: string | null; tokensIn: number | null; tokensOut: number | null; tokensThinking: number | null; latencyMs: number; requests: number; retries: number;
   sent: { items: number; available: number; characters: number }; error: string | null;
   opinion: { answer: string; causes: OpinionCause[]; summary: string; evidence: string[]; invented: string[]; figures: string[]; doubts: string[]; nextCheck: string } | null;
   agreement: { result: string; text: string; rules: { answer: string; causes: [service: string, failure: string][] } } | null;

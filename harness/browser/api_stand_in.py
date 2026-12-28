@@ -38,7 +38,7 @@ def answer(request: httpx.Request) -> httpx.Response:
     asked[prompt] += 1
     time.sleep(1)
     text = [json.dumps(good), json.dumps(other), "", "This is no JSON.", json.dumps(good)][min(n, 4)]
-    return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": text}]}}], "modelVersion": MODEL, "usageMetadata": {"promptTokenCount": len(prompt) // 4, "candidatesTokenCount": len(text) // 4, "totalTokenCount": (len(prompt) + len(text)) // 4}})
+    return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": text}]}}], "modelVersion": MODEL, "usageMetadata": {"promptTokenCount": len(prompt) // 4, "candidatesTokenCount": len(text) // 4, "thoughtsTokenCount": 640, "totalTokenCount": len(prompt) // 4 + len(text) // 4 + 640}})
 
 
 opinion.call_gemini = lambda prompt, key, model, **k: call_gemini(prompt, key, model, client=httpx.Client(transport=httpx.MockTransport(answer)), sleep=lambda s: None, **k)

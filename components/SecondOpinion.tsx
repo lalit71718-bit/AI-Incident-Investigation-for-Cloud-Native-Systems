@@ -44,7 +44,7 @@ function Answer({ o, onUse }: { o: Opinion; onUse?: (service: string, cause: str
         {a.nextCheck && <p className="mt-3 break-words text-sm"><b>What to check next:</b> {a.nextCheck}</p>}
       </>}
       <p className={`mt-3 break-words text-xs ${muted}`}>
-        {o.servedModel ?? `${o.model} (asked for)`} · {o.sent.items} of {o.sent.available} evidence lines sent · {o.tokensIn === null ? "tokens not reported" : `${o.tokensIn.toLocaleString("en")} tokens in, ${(o.tokensOut ?? 0).toLocaleString("en")} out`} · {(o.latencyMs / 1000).toFixed(1)} s
+        {o.servedModel ?? `${o.model} (asked for)`} · {o.sent.items} of {o.sent.available} evidence lines sent · {o.tokensIn === null ? "tokens not reported" : `${o.tokensIn.toLocaleString("en")} tokens in, ${(o.tokensOut ?? 0).toLocaleString("en")} out${o.tokensThinking ? `, ${o.tokensThinking.toLocaleString("en")} for thinking` : ""}`} · {(o.latencyMs / 1000).toFixed(1)} s
         {o.retries > 0 && ` · ${o.retries} repeated`} · asked by {o.by}, {utc(o.at)}
       </p>
     </div>
