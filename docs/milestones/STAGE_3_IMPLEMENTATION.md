@@ -92,3 +92,30 @@ Security and company tests: another company sees "not found" for every address, 
 2. `main` and `staging` on GitHub do not contain Stage 2.2 yet. Stage 3 builds on it.
 3. Backup of the database, then migration 012 (it only adds tables).
 4. Leave the four `AEGIS_DEMO_CONTROL_…` settings empty on Render. Then everything works except the execution.
+
+## Corrections after the audit of 28 December 2026
+
+An audit of `12cf2a9` found two defects in the result of the recovery check. The owner approved their correction. Everything above describes `12cf2a9`; this section describes `3a3ce2a`. **The stage is still not accepted.**
+
+| | Defect | Correction |
+|---|---|---|
+| F1 | A service that got worse could be "Partially recovered": from 38 of 75 failed requests to 8 of 8, or from 34% to 100% when the failures were fast. With only a reachability fault before, the rule alone even gave "Recovered" for 8 of 8 failed requests | "Partially recovered" needs something that is really better. A larger share of failures than before is "Not recovered". Few requests of which some failed are "Insufficient evidence". No threshold was changed |
+| F2 | Every check and report said "the trouble ended after the action" | Each result has its own words. [not-recovered.md](../results/stage3/not-recovered.md) was made before the correction and is kept as it was; its first limit is wrong |
+
+| Test of `3a3ce2a` | Result | `12cf2a9` |
+|---|---|---|
+| Backend, PostgreSQL 16.16 and 18.7 | 1108 passed on each, 0 failed, 0 skipped. 28 are new, none was changed or removed | 1080 on each |
+| Browser | 106 of 106, twice | 105, 106, 106 of 106 |
+| Browser, full evidence storage | 4 of 4 | 4 of 4 |
+| Stage 2.2 end to end | 44 of 44 | 44 of 44 |
+| Benchmark tools; Node tests, type check, build, secret scan | 84 passed; passed | the same |
+
+18 of the 28 new tests fail on the old code. The others hold results that were right before.
+
+**Live run with another fault**, made with `12cf2a9` before the correction: `payment-service` answered slowly. The slowest 5% of its requests took 2,425 ms before the restart and 5 ms after it, and AEGIS said **Recovered** ([report](../results/stage3/recovered-slow.md)). The corrected rules were not tried with the live shop.
+
+Limits of the correction:
+
+- A larger share of failures has no tolerance. If another signal got better while the failures rose by a hair, the result is "Not recovered", not "Partially recovered".
+- Checks stored by version `3.0-verify-1` keep their result and words on the page. Their reports use the present words. A new check judges the same 5 minutes with the present rules.
+- Still open from the audit: after a crash of the server, an environment stays busy until somebody opens the page (F3); an execution with a wrong confirmation name is not in the audit log (F4).
