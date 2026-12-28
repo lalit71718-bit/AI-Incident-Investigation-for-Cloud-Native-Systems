@@ -85,6 +85,8 @@ def list_incidents(conn, org_id: str | None) -> list[dict]:
 
 def get_incident(conn, org_id: str | None, incident_id: str) -> dict | None:
     """None both for an unknown incident and for one of another company, so that nobody learns that it exists."""
+    if "\x00" in incident_id:  # PostgreSQL cannot even look for it
+        return None
     r = conn.execute(
         """SELECT i.*, (SELECT coalesce(json_agg(json_build_object('id',t.id,'kind',t.kind,'service',t.service,'ts',t.ts,'text',t.text,'value',t.value) ORDER BY t.seq), '[]'::json)
                         FROM telemetry_items t WHERE t.incident_id = i.id) AS telemetry

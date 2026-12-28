@@ -3,18 +3,21 @@
 #
 #   bash harness/demo/demo.sh check     are all tools here, and are the ports free?
 #   bash harness/demo/demo.sh setup     once, with internet: install and build
-#   bash harness/demo/demo.sh start     database, API and website; then open http://localhost:3000
-#   bash harness/demo/demo.sh shop      test shop; the first time it asks for the connection key of the Telemetry page
+#   bash harness/demo/demo.sh start     database, API, website and the agent that may restart a shop service; the first time also a test company
+#   bash harness/demo/demo.sh logins    the two test logins, owner and developer
+#   bash harness/demo/demo.sh shop      test shop
 #   bash harness/demo/demo.sh orders    normal orders until Ctrl+C; 25 minutes before the fault
-#   bash harness/demo/demo.sh fault     half of the payments fail for two minutes; "fault 16:05" waits until that time
-#   bash harness/demo/demo.sh restart   API and website only; the shop, the orders and all data stay
+#   bash harness/demo/demo.sh fault     60% of the payments fail until the service is restarted; "fault 16:05" waits until that time
+#   bash harness/demo/demo.sh fault-end ends the fault without a restart
+#   bash harness/demo/demo.sh restart   API, website and agent only; the shop, the orders and all data stay
 #   bash harness/demo/demo.sh phone     the address for a phone on the same Wi-Fi
 #   bash harness/demo/demo.sh stop      stops everything; accounts and incidents stay for the next start
 set -u
 cd "$(dirname "$0")/../.." || exit 1
 LOGS="${TMPDIR:-/tmp}/aegis-demo"
 PY=backend/.venv/bin/python
-SHOP="docker compose -f lab/compose.yaml -f lab/compose.faults.yaml"
+SHOP="docker compose -f lab/compose.yaml -f lab/compose.faults.yaml -f lab/compose.remediation.yaml"
+KEEP=lab/.env.remediation # made by lab/remediation_demo.py: the key, the settings of the agent and the two logins. Git ignores it
 mkdir -p "$LOGS"
 
 say() { printf '\n== %s\n' "$*"; }
@@ -46,10 +49,30 @@ check() {
 
 stay_awake() { if command -v caffeinate >/dev/null 2>&1; then caffeinate -i -w $$ & fi; } # a sleeping Mac sends no orders
 
+load() { [ -f "$KEEP" ] || die "Run this first: bash harness/demo/demo.sh start"; set -a; . "./$KEEP"; set +a; }
+
+start_api() {
+  if ! running api; then
+    busy 8000 && die "Port 8000 is used by another program. Close it first."
+    host=127.0.0.1; [ "$(uname)" = Linux ] && host=0.0.0.0 # on Linux, containers cannot reach 127.0.0.1 of the computer
+    # The orders of the shop fill about 3 MB a minute. With the normal limit of 100 MB per company, the storage is full after half an hour.
+    AEGIS_TELEMETRY_MAX_MB="${AEGIS_TELEMETRY_MAX_MB:-1000}" AEGIS_TELEMETRY_TOTAL_MB="${AEGIS_TELEMETRY_TOTAL_MB:-2000}" AEGIS_TELEMETRY_MAX_RECORDS="${AEGIS_TELEMETRY_MAX_RECORDS:-1000000}" \
+      AEGIS_REQUIRE_AUTH=1 nohup "$PY" -m uvicorn app.main:app --app-dir backend --host "$host" --port 8000 >"$LOGS/api.log" 2>&1 &
+    echo $! >"$LOGS/api.pid"
+  fi
+  wait_for http://127.0.0.1:8000/api/health API "$LOGS/api.log"
+}
+
+stop_part() {
+  if running "$1"; then kill "$(cat "$LOGS/$1.pid")" && echo "stopped  $1"; fi
+  rm -f "$LOGS/$1.pid"
+}
+
+free() { n=0; while busy "$1"; do n=$((n + 1)); [ "$n" -gt 20 ] && die "Port $1 is still in use."; sleep 1; done; }
+
 stop_aegis() {
-  for part in web api; do
-    if running "$part"; then kill "$(cat "$LOGS/$part.pid")" && echo "stopped  $part"; fi
-    rm -f "$LOGS/$part.pid"
+  for part in agent web api; do
+    stop_part "$part"
   done
 }
 
@@ -59,7 +82,7 @@ case "${1:-help}" in
 check)
   say "Tools"; check
   say "Ports"
-  for p in 3000 8000 5433 8088; do if busy "$p"; then echo "IN USE  port $p (fine if the demo is already running)"; else echo "OK    port $p is free"; fi; done
+  for p in 3000 8000 5433 8088 8098; do if busy "$p"; then echo "IN USE  port $p (fine if the demo is already running)"; else echo "OK    port $p is free"; fi; done
   ;;
 setup)
   check
@@ -80,15 +103,18 @@ start)
   say "Starting"
   docker compose up -d --wait db || die "The database did not start."
   echo "OK    database"
-  if ! running api; then
-    busy 8000 && die "Port 8000 is used by another program. Close it first."
-    host=127.0.0.1; [ "$(uname)" = Linux ] && host=0.0.0.0 # on Linux, containers cannot reach 127.0.0.1 of the computer
-    # The orders of the shop fill about 3 MB a minute. With the normal limit of 100 MB per company, the storage is full after half an hour.
-    AEGIS_TELEMETRY_MAX_MB="${AEGIS_TELEMETRY_MAX_MB:-1000}" AEGIS_TELEMETRY_TOTAL_MB="${AEGIS_TELEMETRY_TOTAL_MB:-2000}" AEGIS_TELEMETRY_MAX_RECORDS="${AEGIS_TELEMETRY_MAX_RECORDS:-1000000}" \
-      AEGIS_REQUIRE_AUTH=1 nohup "$PY" -m uvicorn app.main:app --app-dir backend --host "$host" --port 8000 >"$LOGS/api.log" 2>&1 &
-    echo $! >"$LOGS/api.pid"
+  if [ -f "$KEEP" ]; then load; start_api; else
+    start_api
+    "$PY" lab/remediation_demo.py setup || die "The test company could not be made."
+    load; stop_part api; free 8000; start_api # again, now with the settings of the agent
   fi
-  wait_for http://127.0.0.1:8000/api/health API "$LOGS/api.log"
+  if ! running agent; then
+    busy 8098 && die "Port 8098 is used by another program. Close it first."
+    nohup "$PY" lab/control.py >"$LOGS/agent.log" 2>&1 &
+    echo $! >"$LOGS/agent.pid"; sleep 1
+    running agent || { tail -5 "$LOGS/agent.log"; die "The agent of the test shop did not start."; }
+  fi
+  echo "OK    agent of the test shop"
   if ! running web; then
     busy 3000 && die "Port 3000 is used by another program. Close it first."
     BACKEND_URL=http://localhost:8000 nohup node node_modules/next/dist/bin/next start -p 3000 >"$LOGS/web.log" 2>&1 &
@@ -96,19 +122,18 @@ start)
   fi
   wait_for http://127.0.0.1:3000/ website "$LOGS/web.log"
   say "AEGIS runs: http://localhost:3000"
-  echo "First time: create an account and a company with an invented name. Then Telemetry, Connections, New connection:"
-  echo "environment 'lab', kind of data 'Synthetic demonstration'. Copy the key. Next: bash harness/demo/demo.sh shop"
+  echo "Two test logins, an owner and a developer: bash harness/demo/demo.sh logins"
+  echo "Next: bash harness/demo/demo.sh shop"
+  ;;
+logins)
+  load
+  echo "Owner      $DEMO_OWNER"
+  echo "Developer  $DEMO_DEVELOPER"
+  echo "Password   $DEMO_PASSWORD   (both, only for this computer)"
   ;;
 shop)
   answers http://127.0.0.1:8000/api/health || die "AEGIS is not running. First: bash harness/demo/demo.sh start"
-  if [ -z "${AEGIS_CONNECTION_KEY:-}" ] && [ -f .env.demo ]; then AEGIS_CONNECTION_KEY=$(sed -n 's/^AEGIS_CONNECTION_KEY=//p' .env.demo | tail -1); fi
-  if [ -z "${AEGIS_CONNECTION_KEY:-}" ]; then
-    printf 'Paste the connection key and press Enter (it is not shown): '; read -r -s AEGIS_CONNECTION_KEY; echo
-    [ -n "$AEGIS_CONNECTION_KEY" ] || die "No key."
-    (umask 077; printf 'AEGIS_CONNECTION_KEY=%s\n' "$AEGIS_CONNECTION_KEY" >>.env.demo)
-    echo "Saved for the next start in .env.demo. Git ignores this file."
-  fi
-  export AEGIS_CONNECTION_KEY
+  load
   say "Starting the test shop (the first time takes some minutes)"
   $SHOP up -d --build --wait || die "The test shop did not start."
   code=$(curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 10 -X POST http://127.0.0.1:8088/orders -H 'content-type: application/json' -d '{"item":"book","card":"ok"}')
@@ -124,9 +149,12 @@ fault)
     echo "The fault starts at $2. Leave this window open."
     until [ "$(date +%H%M)" -ge "$(printf %s "$2" | tr -d :)" ]; do sleep 1; done
   fi
-  echo "Note the time: $(date '+%Y-%m-%d %H:%M:%S'). Use it as 'Began' in the Workbench."
-  python3.12 lab/fault.py errors payment-service --share 0.5 --seconds 120 || die "The fault could not start. Is the shop running?"
+  began=$(date '+%Y-%m-%d %H:%M:%S')
+  "$PY" lab/remediation_demo.py fault || die "The fault could not start. Is the shop running?"
+  echo "It began at $began. Use this time as 'Began' in the Workbench."
+  echo "Report the incident 6 minutes later, so that the recovery check has enough to compare."
   ;;
+fault-end) "$PY" lab/remediation_demo.py fault --clear ;;
 phone)
   answers http://127.0.0.1:3000/ || die "AEGIS is not running. First: bash harness/demo/demo.sh start"
   if [ "$(uname)" = Darwin ]; then ip=$(ipconfig getifaddr "$(route -n get default 2>/dev/null | awk '/interface:/ {print $2}')"); else ip=$(hostname -I | awk '{print $1}'); fi
@@ -138,7 +166,7 @@ phone)
   ;;
 restart)
   stop_aegis
-  n=0; while busy 8000 || busy 3000; do n=$((n + 1)); [ "$n" -gt 20 ] && die "Port 8000 or 3000 is still in use."; sleep 1; done
+  free 8000; free 3000; free 8098
   exec bash harness/demo/demo.sh start
   ;;
 stop)
@@ -147,5 +175,5 @@ stop)
   docker compose stop db
   say "Stopped. Accounts and incidents are kept."
   ;;
-*) sed -n '2,12p' "$0" | cut -c3- ;;
+*) sed -n '2,14p' "$0" | cut -c3- ;;
 esac

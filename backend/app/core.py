@@ -2,6 +2,7 @@
 decision gate and recovery check. Python port of the TypeScript lib/ used by the Next.js prototype."""
 from __future__ import annotations
 
+import math
 import re
 from typing import Any
 
@@ -236,6 +237,14 @@ def parse_telemetry_text(text: str) -> tuple[list[Item], int]:
     return items, skipped
 
 
+TOO_LARGE = "A number in the telemetry is too large."
+
+
+def endless(items: list[Item]) -> bool:
+    """A number with hundreds of digits is read as infinite. No comparison with it means anything, and it cannot be sent as JSON."""
+    return any(math.isinf(i.get("value") or 0) for i in items)
+
+
 def validate_intake(title: Any, alerts: Any, telemetry_text: Any, window: Any = None) -> dict:
     t = title.strip() if isinstance(title, str) else ""
     if not t:
@@ -257,6 +266,8 @@ def validate_intake(title: Any, alerts: Any, telemetry_text: Any, window: Any = 
     if any(len(l) > LIMITS["lineLen"] for l in lines):
         return {"ok": False, "error": f"Each telemetry line must be at most {LIMITS['lineLen']} characters."}
     items, skipped = parse_telemetry_text(text)
+    if endless(items):
+        return {"ok": False, "error": TOO_LARGE}
     w = window.strip()[:60] if isinstance(window, str) and window.strip() else "user-supplied window"
     return {"ok": True, "title": t, "window": w, "alerts": al, "telemetry": items, "skipped": skipped}
 

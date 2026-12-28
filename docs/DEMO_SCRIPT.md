@@ -8,44 +8,60 @@ For macOS and Linux. Do this the day before, with an internet connection: the fi
 
 **1. Install the tools.** On a Mac with Homebrew: `brew install python@3.12 node git`, then `brew install --cask docker-desktop` (needs macOS 14 or newer). Open Docker Desktop and wait until it runs.
 
-**2. Get the code and set it up (once)**
+**2. Get the code and set it up (once, and again after every `git pull`)**
 
 ```bash
-git clone -b feature/b-demo-docs https://github.com/lalit71718-bit/AI-Incident-Investigation-for-Cloud-Native-Systems.git aegis
+git clone https://github.com/lalit71718-bit/AI-Incident-Investigation-for-Cloud-Native-Systems.git aegis
 cd aegis
 bash harness/demo/demo.sh setup
 ```
 
-**3. Start AEGIS**
+If the file is missing, this branch is not merged yet: `git checkout feature/b-demo-docs`.
+
+**3. Start AEGIS and the test shop**
 
 ```bash
 bash harness/demo/demo.sh start
-```
-
-Open http://localhost:3000, create an account and a company with an invented name. Then **Telemetry**, tab **Connections**: any name, environment `lab`, kind of data "Synthetic demonstration". Copy the key; it is shown only once. Lost it? "New key" on the same page makes another one; then also delete the old line in `.env.demo`.
-
-**4. Start the test shop.** The first time it asks for the key and saves it in `.env.demo`, a private file that Git ignores:
-
-```bash
 bash harness/demo/demo.sh shop
 ```
 
-**5. Send normal orders** in a second window, 25 minutes before the fault. The window says when it is ready:
+The first start makes a test company with two people, an **owner** and a **developer**, and the connection key. They are in `lab/.env.remediation`, which Git ignores. Show the two logins:
+
+```bash
+bash harness/demo/demo.sh logins
+```
+
+Open http://localhost:3000 in **two browsers**, or in a normal and a private window, and sign in as one person in each.
+
+**4. Send normal orders** in a second terminal window, and leave it running. After 25 minutes it says that it is ready:
 
 ```bash
 bash harness/demo/demo.sh orders
 ```
 
-**6. Start the fault.** Half of the payments fail for two minutes:
+**5. Start the fault.** 60% of the payments fail until the service is restarted, at most 30 minutes:
 
 ```bash
 bash harness/demo/demo.sh fault          # now
 bash harness/demo/demo.sh fault 16:05    # or: wait and start at that time
 ```
 
-Report the incident in the Workbench: "Began" is the time that the command shows, "Ended" stays empty. For the recovery, wait until payments were normal for 5 minutes, report it once more with an end time 6 minutes after the fault, and run the investigation again.
+It shows when the fault began. Report the incident **6 minutes later**: "Began" is that time, "Ended" stays empty, environment `lab`.
 
-**Storage.** The orders fill about 3 MB a minute, measured on a Mac. The normal limit of 100 MB per company would be reached after about 33 minutes, before the recovery, so `start` gives the local AEGIS 1000 MB. Telemetry is kept for 7 days. For many rehearsals, use a new company. `bash harness/demo/demo.sh restart` starts the API and the website again without stopping the shop.
+**6. The repair in the browser**
+
+| Who | Do |
+|---|---|
+| Developer | Report the incident and **Run Investigation** |
+| Owner | **Confirm Diagnosis** |
+| Developer | Section Remediation: **Request approval**. This person has no button to approve |
+| Owner | Write a reason, **Approve**, then **Dry run** |
+| Owner | **Execute…**, type `payment-service`, **Execute now** |
+| Either | After 5 minutes: **Check recovery**, then **Report (Markdown)** |
+
+Between two runs, wait **25 minutes** with normal orders. `bash harness/demo/demo.sh fault-end` ends a fault without a restart. The other three results (partially recovered, not recovered, insufficient evidence): [lab/README.md](../lab/README.md#remediation-demo).
+
+**Storage.** The orders fill about 3 MB a minute, measured on a Mac. The normal limit of 100 MB per company would be reached after about 33 minutes, so `start` gives the local AEGIS 1000 MB. Telemetry is kept for 7 days. For a new company, delete `lab/.env.remediation` and run `restart`, then `shop`.
 
 **On a real phone.** With AEGIS running, this shows the address for a phone on the same Wi-Fi. Use your own Wi-Fi or a hotspot, because everybody in it can open the page:
 
@@ -61,61 +77,9 @@ Sign in on the phone and look at Dashboard, Workbench, Telemetry and Company. No
 bash harness/demo/demo.sh stop
 ```
 
-<details><summary>The same steps without the script</summary>
+The same steps without the script: [local installation](../README.md#local-installation) and [remediation demo](../lab/README.md#remediation-demo).
 
-**Get the code and install it**
-
-```bash
-git clone -b feature/b-demo-docs https://github.com/lalit71718-bit/AI-Incident-Investigation-for-Cloud-Native-Systems.git aegis
-cd aegis
-npm install
-python3.12 -m venv backend/.venv
-backend/.venv/bin/python -m pip install -r backend/requirements.txt
-BACKEND_URL=http://localhost:8000 npm run build
-```
-
-**Start AEGIS.** Three terminal windows, all in the folder `aegis`:
-
-| Window | Command |
-|---|---|
-| Database | `docker compose up -d --wait db` |
-| API | `AEGIS_REQUIRE_AUTH=1 backend/.venv/bin/python -m uvicorn app.main:app --app-dir backend --port 8000` (on Linux add `--host 0.0.0.0`, or the test shop cannot reach it) |
-| Website | `BACKEND_URL=http://localhost:8000 npm start` |
-
-Open http://localhost:3000, create an account and a company with an invented name.
-
-**Start the test shop.** On the page **Telemetry**, tab **Connections**, make a new connection: environment `lab`, kind of data "Synthetic demonstration". Copy the key; it is shown only once.
-
-```bash
-export AEGIS_CONNECTION_KEY=<the key>
-docker compose -f lab/compose.yaml -f lab/compose.faults.yaml up -d --build --wait
-```
-
-**Check that everything arrives.** All lines must say PASS:
-
-```bash
-AEGIS_EMAIL=<email> AEGIS_PASSWORD=<password> python3 lab/check.py
-```
-
-**Send normal orders** in a window of its own, 25 minutes before the fault. Start the API with `AEGIS_TELEMETRY_MAX_MB=1000 AEGIS_TELEMETRY_TOTAL_MB=2000`, or its storage is full after about 33 minutes. The window says when it is ready:
-
-```bash
-python3 harness/demo/orders.py
-```
-
-**Start the fault.** Half of the payments fail for two minutes:
-
-```bash
-python3 lab/fault.py errors payment-service --share 0.5 --seconds 120
-```
-
-Then report the incident in the Workbench: "Began" is the time of the fault, "Ended" stays empty. For the recovery, wait until payments were normal for 5 minutes, report it once more with an end time 6 minutes after the fault, and run the investigation again.
-
-**Stop everything.** `AEGIS_CONNECTION_KEY=x docker compose -f lab/compose.yaml down -v` (without a key, any value, Docker refuses the command), then `docker compose stop db`, and Ctrl+C in the other windows.
-
-</details>
-
-**Tried on 28 December 2026, Stage 2.2.** On a Mac with Apple silicon, with this script, the original images and 27 minutes of orders before the fault (Indian time; the page shows UTC):
+**Tried on 28 December 2026 with Stage 2.2.** On a Mac with Apple silicon, with an earlier version of this script and a fault of two minutes, the original images and 27 minutes of orders before the fault (Indian time; the page shows UTC):
 
 | Time | Result |
 |---|---|
@@ -127,7 +91,7 @@ Afterwards the cause was confirmed and the dry run approved on the Mac. The page
 
 While an incident goes on, AEGIS never says more than "medium", because data may still arrive. "High" is possible 2 minutes after the end time at the earliest. The rules compare with the 15 minutes that end 10 minutes before the fault, so 25 minutes of orders fill this time completely. With 10 minutes or less there is nothing to compare with, and the confidence stays "medium" also afterwards.
 
-The same steps also worked on Linux, from a fresh copy: 110 failed orders, and AEGIS counted 110. There the Collector was a stand-in and Jaeger was left out, because their images could not be downloaded. The repair of Stage 3 needs the steps in [lab/README.md](../lab/README.md) of that version.
+The same steps also worked on Linux, from a fresh copy: 110 failed orders, and AEGIS counted 110. There the Collector was a stand-in and Jaeger was left out, because their images could not be downloaded.
 
 ![The run on the Mac: the suspected cause, and the recovery in the timeline](screenshots/16-mac-run.png)
 
@@ -135,28 +99,29 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 
 ## Mentor demo in 10 minutes
 
-**Everything runs on your computer.** The live site is an older version and cannot show steps 3 to 8.
+**Everything runs on your computer.** The live site has no test shop, so it cannot show steps 3 to 8.
 
 | When | Prepare |
 |---|---|
-| The day before | Build the website with an internet connection. Do the whole demo once. Take a screenshot of every step, as a plan B |
-| 40 minutes before | Start everything and the normal orders ([steps 2 to 5](#set-up-the-demo-computer)). The rules compare with about 25 minutes of normal orders |
-| 5 minutes before | Sign in. Open the Dashboard, the Telemetry page and the Workbench in three tabs. Close everything else |
-| Just before step 1 | Start the fault ([step 6](#set-up-the-demo-computer)). After about one minute there are enough failed orders. For step 4 to work, the fault must have begun, but it may already be over |
+| The day before | `setup` with an internet connection. Do the whole demo once. Take a screenshot of every step, as a plan B |
+| 80 minutes before | `start`, `shop`, `orders` ([steps 3 and 4](#set-up-the-demo-computer)) |
+| 55 minutes before | First `fault`, and one complete repair ([steps 5 and 6](#set-up-the-demo-computer)). Leave its finished result open in a tab: this is step 8 |
+| 10 minutes before | Sign in as owner and as developer in two browsers. Open the Dashboard, the Telemetry page and the Workbench. Close everything else |
+| 6 minutes before step 4 | Second `fault`. It must be at least 25 minutes after the first repair ended |
 
 | Step | Minutes | Show | Say |
 |---|---|---|---|
 | 1 | 1 | Landing page | "When a cloud system breaks, engineers search logs by hand. An AI can guess fast, but it can also invent a cause. AEGIS shows proof for everything it says." |
 | 2 | 1 | Dashboard | "First we are honest: this page shows what is proven and what is not." |
 | 3 | 1 | Telemetry page | "This is our test shop with four services. It sends logs, metrics and traces all the time. The data is synthetic, and the page says so." |
-| 4 | 1 | Report the incident in the Workbench | "Payments in our shop have started to fail. A person reports it. AEGIS does not detect it by itself yet." |
+| 4 | 1 | As the developer, report the incident in the Workbench | "Payments in our shop have started to fail. A person reports it. AEGIS does not detect it by itself yet." |
 | 5 | 2 | Run Investigation: observed facts, suspected cause, service map | "No AI model here, only fixed rules. Three services have errors, but the trouble starts in payment. The other two are only affected. The confidence is 'medium', because the incident is still going on. After it ends, AEGIS can say 'high'." |
 | 6 | 1 | Click a small label like R1, then the checksum | "Every sentence has proof. This is the original record. The checksum shows that nobody changed it." |
-| 7 | 1 | Confirm the cause, then approve the repair | "AEGIS waits. A person must confirm the cause and approve the repair." |
-| 8 | 1 | Dry run, restart, recovery check | "The dry run changes nothing. Then one service restarts, only in our test shop. A restart is not proof, so AEGIS checks new telemetry." |
+| 7 | 1 | Owner: Confirm Diagnosis. Developer: Request approval, and show that there is no Approve button. Owner: write a reason, Approve | "AEGIS waits. The developer can ask, but not approve. Another person must confirm the cause and approve the repair." |
+| 8 | 1 | Dry run, Execute…, type `payment-service`. Then the finished recovery check of the run from before | "The dry run changes nothing. Then one service restarts, only in our test shop. A restart is not proof, so AEGIS checks new telemetry." |
 | 9 | 1 | Report, then the limits | "What is missing: real company data, automatic detection, and Stage 4. We would like your advice on what to do first." |
 
-**The recovery check needs about 5 minutes of new orders, and the whole repair about 13 minutes.** So run one full repair before the mentor arrives, and show its finished result in step 8.
+**The recovery check needs 5 minutes of new orders after the restart, and the whole repair about 13 minutes.** That is why one full repair runs before the mentor arrives. If there is time at the end, press **Check recovery** in the new one too.
 
 **If something goes wrong**
 
@@ -228,7 +193,7 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 
 **What it does.** Every company has its own workspace: people, incidents, investigations, decisions and audit history. People have one of six roles. The server checks the company and the role on every request; hiding a button is never the protection.
 
-| Role | Read | Submit and investigate | Review a diagnosis, approve a fix | Invite and manage people |
+| Role | Read | Submit, investigate, request a fix, dry run | Review a diagnosis, approve and execute a fix | Invite and manage people |
 |---|---|---|---|---|
 | Organization Owner | yes | yes | yes | yes, including owners |
 | Organization Admin | yes | yes | yes | yes, except owners |
@@ -255,7 +220,7 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 - *What if a page has a bug?* The server decides, not the page. The database also refuses a record that belongs to one company but points at another company's incident.
 
 **Do not claim**
-- That AEGIS sends invitation emails. It makes a private link, and you send it.
+- That AEGIS always sends invitation emails. It makes a private link; an email is sent only when the server has a [mail key](DEPLOYMENT.md#invitation-emails-optional), and the demo computer has none.
 - That email addresses are verified, or that there is password reset or multi-factor sign-in. There is not, yet.
 - That it had an outside security audit. It has our own automated tests.
 - Use made-up company names, not real customers.
@@ -303,7 +268,7 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 
 ## Feature 6: repair and recovery check (Stage 3)
 
-> Written from the project handover of 28 December 2026. Compare the button names with the Stage 3 version before the demo.
+![A checked recovery](screenshots/08-remediation-recovered.png)
 
 **What it does.** After a person has confirmed the cause, fixed rules recommend one of four allowed actions and explain the risk. An Owner, Admin, Manager or SRE approves or rejects with a reason; an approval lasts 60 minutes. The dry run checks five conditions and changes nothing. Then AEGIS can restart one service, only in the test shop. At the end it compares normal times, up to 5 minutes before and 5 minutes after the action.
 
@@ -314,11 +279,22 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 | Not recovered | The trouble is still there, or came back |
 | Insufficient evidence | Not enough new telemetry to say |
 
+**Check it:** [steps 5 and 6 of the setup](#set-up-the-demo-computer).
+
+**Show it to the judges (about 2 minutes)**
+
+| Do | Say |
+|---|---|
+| Developer's window: the request without an Approve button | "A developer can ask for a repair, but not approve it." |
+| Dry run: "A simulation, nothing was changed" and the five conditions | "First only a simulation. If one condition is missing, AEGIS does not go on." |
+| After the restart: "This is not a recovery" | "The restart worked. But that is not a repair yet." |
+| Recovery check: failed requests before and after | "Now new telemetry decides. Before, 60 percent of the payments failed. After it, none." |
+
 **Likely questions**
-- *Can AEGIS break our production?* No. It has no credentials for any cluster. The restart works only in our test shop on this computer.
-- *Can one person approve their own request?* Today yes. Approval by two people is an idea for Stage 4.
-- *How often did it work?* 4 of 4 live repairs were judged correctly: three recovered, and one "not recovered" when the fault came back.
+- *Can AEGIS break our production?* No. It has no credentials for any cluster. The restart works only in our test shop on this computer, and a public server never executes anything.
+- *Can one person approve their own request?* Today yes, and the report says so. Approval by two people is an idea for Stage 4.
+- *How often did it work?* 10 of 10 live repairs were judged correctly: six recovered, one partially, two not, and once there was too little data to say ([record](milestones/STAGE_3_IMPLEMENTATION.md)).
 
 **Do not claim**
-- That the restart is proven to be the reason for the recovery.
-- That other faults were repaired live. Only failing requests in `payment-service` were tested.
+- That the restart is proven to be the reason for the recovery, or that it repairs the reason behind the failure. If the fault comes back, AEGIS says "Not recovered", although the restart worked ([report of such a run](results/stage3/final/not-recovered.md)).
+- That other faults were repaired live. Only errors and once slowness in `payment-service` were tested.

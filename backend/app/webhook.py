@@ -8,7 +8,7 @@ import hmac
 import os
 import re
 
-from .core import LIMITS, parse_telemetry_text, redact, redact_items
+from .core import LIMITS, TOO_LARGE, endless, parse_telemetry_text, redact, redact_items
 
 
 def token() -> str | None:
@@ -60,6 +60,9 @@ def build_incident(payload, org_id: str = "") -> dict:
     """Returns {"ok": True, "incident", "received", "skipped"} or {"ok": False, "error"}."""
     if not isinstance(payload, dict) or not isinstance(payload.get("alerts"), list):
         return {"ok": False, "error": "Expected an Alertmanager webhook body with an 'alerts' array."}
+    parts = [payload.get("commonLabels"), *(a.get(k) for a in payload["alerts"] if isinstance(a, dict) for k in ("labels", "annotations"))]
+    if any(p and not isinstance(p, dict) for p in parts):
+        return {"ok": False, "error": "Labels and annotations must be objects."}
     firing = [a for a in payload["alerts"] if isinstance(a, dict) and a.get("status", "firing") == "firing"]
     if not firing:
         return {"ok": True, "incident": None, "received": 0, "skipped": 0}
@@ -75,6 +78,8 @@ def build_incident(payload, org_id: str = "") -> dict:
     # Optional extension: telemetry lines in the intake format, added by a relay. Alertmanager itself sends none.
     extra = "\n".join(l[: LIMITS["lineLen"]] for l in str(payload.get("telemetryText") or "").splitlines() if l.strip())
     items, skipped = parse_telemetry_text("\n".join(extra.splitlines()[: LIMITS["lines"]]))
+    if endless(items):
+        return {"ok": False, "error": TOO_LARGE}
     incident = {
         "id": ident,
         "title": title,

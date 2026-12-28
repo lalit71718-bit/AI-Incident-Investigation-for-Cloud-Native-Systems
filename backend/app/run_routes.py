@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import db, repo
+from . import body, db, repo
 from .intelligence import related, retrieval, snapshots
 from .intelligence.errors import RunError
 from .intelligence.run import Run
@@ -160,10 +160,7 @@ async def compare_incidents(incident_id: str, other: str, ctx: Ctx = Depends(req
 @router.post("/incidents/{incident_id}/related/{other}")
 async def decide_related(incident_id: str, other: str, request: Request, ctx: Ctx = Depends(require("diagnosis:review"))):
     """Accept, reject or reopen. `revision` is the one the person saw, so that nobody decides about something that has changed."""
-    try:
-        b = await request.json()
-    except ValueError:
-        raise _bad("invalid JSON") from None
+    b = await body.parse(request)
     if not isinstance(b, dict) or b.get("action") not in list(related.MOVES):
         raise _bad("action must be accept, reject or reopen")
     if type(b.get("revision")) is not int:

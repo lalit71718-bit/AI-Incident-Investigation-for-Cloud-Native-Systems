@@ -377,7 +377,10 @@ def _time(v: str) -> datetime:
 def filters(minutes: int = 60, start: str = "", end: str = "", service: str = "", environment: str = "", source: str = "", q: str = "") -> dict:
     """The shared filters. Without start and end: the last `minutes`."""
     stop = _time(end) if end else datetime.now(timezone.utc) + otlp.FUTURE
-    begin = _time(start) if start else (_time(end) if end else datetime.now(timezone.utc)) - timedelta(minutes=min(max(minutes, 1), 60 * 24 * 31))
+    try:
+        begin = _time(start) if start else (_time(end) if end else datetime.now(timezone.utc)) - timedelta(minutes=min(max(minutes, 1), 60 * 24 * 31))
+    except OverflowError:  # before the year 1
+        raise _bad("The time is out of range.") from None
     if begin >= stop:
         raise _bad("The start must be before the end.")
     if "\x00" in service + environment + source + q:

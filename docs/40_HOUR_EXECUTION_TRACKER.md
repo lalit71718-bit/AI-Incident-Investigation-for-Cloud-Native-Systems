@@ -11,7 +11,7 @@ Status words: **Done** = built and checked, with the check named. **Open** = not
 | Login, companies, roles, invitations | Done | `backend/tests/test_tenancy.py`, `test_auth.py` | |
 | Investigation, evidence check, approval, audit log | Done | backend tests | |
 | Staging: website, API and database | Done | Addresses checked without signing in, 27 December | |
-| Signed-in checks on staging (create a company, run an investigation) | Open | Needs a person with a staging account | |
+| Signed-in checks on staging (create a company, run an investigation) | Done | With Stage 2.1: 22 sign-in, 20 company and 9 Stage 1 checks, [milestone record](milestones/STAGE_2_1_FINAL_VERIFICATION.md#d-final-test-results) | |
 
 ## Stage 2.1: Better Data Collection
 
@@ -63,8 +63,12 @@ The proofs in this table come from one development machine. The main functions w
 
 ## Stage 2.2: Investigation Intelligence
 
-Steps 0 to 7 are done on a development machine; nothing is pushed or deployed. Results, the acceptance checklist and open points: [milestone record](milestones/STAGE_2_2_IMPLEMENTATION.md). The stage waits for the owner's decision about the missed S05 target.
+Steps 0 to 7 are done on a development machine; nothing is deployed. Results, the acceptance checklist and open points: [milestone record](milestones/STAGE_2_2_IMPLEMENTATION.md). The owner accepted the stage on 28 December 2026 at commit `f4e5cca`, with the missed S05 target as a known limitation.
 
-## Stages 2.3, 3 and 4
+## Stage 3: Remediation and Recovery
 
-Not started. See [ROADMAP.md](ROADMAP.md).
+Implemented and tested on a development machine; nothing is deployed. The owner accepted the stage on 28 December 2026 at commit `d25d134`, with the known limits in the record. Results, limits and corrections: [milestone record](milestones/STAGE_3_IMPLEMENTATION.md).
+
+## Stages 2.3 and 4
+
+Not started. Stage 2.3 is deferred by decision of the owner. See [ROADMAP.md](ROADMAP.md).
