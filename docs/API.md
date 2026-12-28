@@ -16,7 +16,7 @@ All start with `/api`. The website passes them on, except the telemetry intake, 
 | `GET /orgs/workspace` | People, roles, invitations | read |
 | `PATCH /orgs/current` | Rename the company | manage |
 | `PATCH`, `DELETE /orgs/members/{user}` | Change a role, remove a person. Everyone may leave | manage |
-| `POST /orgs/invitations`, `DELETE /orgs/invitations/{invitation}` | Invite, withdraw | manage |
+| `POST /orgs/invitations`, `DELETE /orgs/invitations/{invitation}` | Invite (also by email, if set up), withdraw | manage |
 | `POST /invitations/preview` | What an invitation link offers | open |
 | `POST /invitations/{answer}` | Accept or decline | signed in |
 

@@ -73,6 +73,15 @@ Staging has this migration; production does not have it yet. All migrations: [ch
 
 Leave `AEGIS_WEBHOOK_TOKEN` unset and the endpoint answers 404. To enable it, add the variable under the Render service's **Environment** tab and give the same value to the alerting tool.
 
+## Invitation emails (optional)
+
+Without these settings, the person who invites gets a link and sends it. With them, AEGIS also sends an email with the company, the role and the link. Free Render servers cannot use the usual email ports, so it goes through the web API of [Brevo](https://www.brevo.com).
+
+1. In Brevo, confirm a sender address and create an API key.
+2. In Render, under **Environment**, set `AEGIS_MAIL_KEY` (the key), `AEGIS_MAIL_FROM` (the confirmed address) and `AEGIS_WEB_URL` (the address of the website).
+
+Limits per day: 3 emails to one address, 20 from one account, 100 together (`AEGIS_MAIL_PER_DAY`). They are kept in memory and start again after a restart. Brevo sees the invited address and the private link, and may count opens and clicks. Without an own domain, emails can land in the spam folder.
+
 ## Login settings (Render)
 
 `AEGIS_REQUIRE_AUTH=1` is in `render.yaml`; a public deployment requires login by default even without it. If the service was created before this setting existed, run **Manual sync** on the blueprint or add the variable under the service's **Environment** tab. Optional: `AEGIS_DEMO_EMAIL` and `AEGIS_DEMO_PASSWORD` for a shared reviewer account. No Vercel change is needed beyond a redeploy, which happens automatically on push.
