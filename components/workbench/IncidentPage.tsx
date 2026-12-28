@@ -109,7 +109,7 @@ export function IncidentPage() {
                 <tr key={i.id} className={i.id === sel ? "bg-ui-well" : "hover:bg-ui-hover"}>
                   <th scope="row"><button type="button" disabled={loading} aria-pressed={i.id === sel} onClick={() => { select(i.id); window.scrollTo({ top: 0 }); }} className="min-h-6 text-left underline-offset-4 hover:underline">{short(i.title)}</button></th>
                   <td>{i.severity ? <span className={i.severity === "critical" ? "font-semibold text-ui-bad" : ""}>{capital(i.severity)}</span> : <span className="text-ui-ink2">–</span>}</td>
-                  <td>{i.scope ? "From the app" : i.source === "submitted" ? "Typed in" : "Sample"}</td>
+                  <td>{i.scope ? "From the app" : i.id.startsWith("live-") ? "Website check" : i.source === "submitted" ? "Typed in" : "Sample"}</td>
                   <td className="whitespace-nowrap text-ui-ink2">{i.scope ? `${utcDay(i.scope.start)}, ${utcTime(i.scope.start).slice(0, 5)} UTC` : i.createdAt ? `${utcDay(i.createdAt)}, ${utcTime(i.createdAt).slice(0, 5)} UTC` : "–"}</td>
                   {taken && <td className="max-w-[14rem] break-words text-ui-ink2">{i.ack?.by ?? "–"}</td>}
                 </tr>

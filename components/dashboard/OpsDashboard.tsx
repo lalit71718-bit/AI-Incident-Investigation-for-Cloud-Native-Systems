@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/app/Picker";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
@@ -136,7 +137,7 @@ export function OpsDashboard({ orgId }: { orgId: string | null }) {
         <Panel title="Requests per second" note={newest ? silent ? `No new data since ${when(new Date(newest).toISOString())}. This is the last ${hours === "1" ? "hour" : `${hours} hours`} before that.` : `Up to ${when(new Date(newest).toISOString())}` : undefined}
           action={(
             <div className="flex flex-wrap items-center gap-2">
-              {services.length > 1 && <select aria-label="Service in the chart" value={service} onChange={(e) => setChosen(e.target.value)} className="h-8 rounded-lg border border-ui-line2 bg-ui-field px-2 text-[13px] font-medium">{services.map((s) => <option key={s}>{s}</option>)}</select>}
+              {services.length > 1 && <Select quiet label="Service in the chart" value={service} onChange={setChosen} options={services.map((s) => [s, s])} className="w-52 max-w-full" />}
               <SegmentedControl label="Time range" size="sm" value={hours} onChange={setHours}>{RANGES.map(([v, l]) => <SegmentedControlItem key={v} value={v} label={l} />)}</SegmentedControl>
             </div>
           )}>
