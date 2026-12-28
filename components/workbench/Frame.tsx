@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { Picker } from "../app/Picker";
 import { PageHead } from "../app/Shell";
 import type { Incident } from "./incident";
 import { PAGES, pageOf } from "./pages";
@@ -17,16 +18,13 @@ function IncidentBar() {
   const { incidents, incident, sel, select, loading, run, can, gate, status, result } = useWorkbench();
   const own = incidents.filter((i) => i.source === "submitted"), samples = incidents.filter((i) => i.source !== "submitted");
   const tone: Tone = gate === "rejected" ? "bad" : gate === "no-diagnosis" ? (result ? "warn" : "quiet") : "good";
-  const options = (rows: Incident[]) => rows.map((i) => <option key={i.id} value={i.id}>{short(i.title)}{day(i)}{i.source === "submitted" && !i.scope ? " (pasted text)" : ""}</option>);
+  const options = (rows: Incident[]) => rows.map((i) => ({ id: i.id, label: `${short(i.title)}${day(i)}${i.source === "submitted" && !i.scope ? " (pasted text)" : ""}` }));
   return (
     <div id="incident-bar" className="z-20 border-b border-ui-line bg-ui-panel lg:sticky lg:top-0">
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 md:px-7">
-        <label className="flex min-w-0 flex-[1_1_18rem] items-center gap-3 text-sm font-medium text-ui-ink2"><span className="shrink-0">Incident</span>
-          <select value={sel} onChange={(e) => select(e.target.value)} disabled={loading || !incidents.length} className="h-10 w-full min-w-0 max-w-[34rem] text-ellipsis rounded-lg border border-ui-line2 bg-ui-field px-3 text-[15px] font-semibold text-ui-ink outline-none focus:ring-2 focus:ring-ui-focus disabled:opacity-60">
-            {own.length > 0 && <optgroup label="Your company">{options(own)}</optgroup>}
-            {samples.length > 0 && <optgroup label="Samples">{options(samples)}</optgroup>}
-          </select>
-        </label>
+        <div className="flex min-w-0 flex-[1_1_18rem] items-center gap-3 text-sm font-medium text-ui-ink2"><span aria-hidden="true" className="shrink-0">Incident</span>
+          <Picker label="Incident" value={sel} onPick={select} disabled={loading || !incidents.length} className="w-full max-w-[34rem]" groups={[{ title: "Your company", items: options(own) }, { title: "Samples", items: options(samples) }]} />
+        </div>
         {incident?.severity && <Pill tone={incident.severity === "critical" || incident.severity === "high" ? "bad" : "quiet"}>{capital(incident.severity)}</Pill>}
         {incident && (loading ? <Pill tone="warn" sign="…">Investigation running</Pill> : <Pill tone={tone}>{status}</Pill>)}
         <button type="button" onClick={run} disabled={loading || !sel || !can("investigate")} className={`${result ? "btn-secondary" : "btn-primary"} !min-h-10 !px-4 !py-2 text-sm`}>{loading ? "Investigating…" : "Run Investigation"}</button>
