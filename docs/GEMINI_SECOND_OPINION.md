@@ -30,7 +30,7 @@ flowchart LR
 
 | Step | What happens |
 |---|---|
-| 1. Select | Requests, errors, times, calls, error lines, CPU, memory, reachability and missing data become short lines with an id, for example `S14: payment-service \| during the incident \| 152 requests in traces: 45 failed (29.6%)` |
+| 1. Select | Requests, errors, times, calls, error lines, CPU, memory, reachability and missing data become short lines with an id, for example `S14: payment-service \| DURING THE INCIDENT \| 152 requests in traces: 45 failed (29.6%)` |
 | 2. Hold back | Gemini does **not** get the points, the suspected cause, where failures start, or the paths of failures. These are conclusions of the rules. It also gets no company, person, incident number or original record |
 | 3. Limit | At most 24,000 characters, about 8,000 tokens. What is abnormal goes in first, and the page says how many lines were sent |
 | 4. Ask | One request, medium thinking, JSON as the answer. Log texts are marked as data that is never an instruction |
@@ -44,7 +44,8 @@ flowchart LR
 | Does every cited item exist in what was sent? | Shown as "Not in the evidence" |
 | Does at least one item belong to the named service? | "No real evidence". The page says: do not use this opinion |
 | Is the service in the evidence? | The same |
-| Are times and percentages in the text also in the cited items? | "Check the numbers" |
+| Are times, percentages and counts such as "109 server errors" in the text also in the cited items? | "Check the numbers" |
+| Has a doubt evidence? | "No evidence given" stands behind it |
 | Does the answer have the agreed form? | It is thrown away, and this is recorded |
 
 The checks prove that the evidence exists and belongs to the service. They do **not** prove that Gemini's reasoning is right.
@@ -74,9 +75,15 @@ If Gemini names another service, the button **Enter this cause myself** fills th
 
 **Data.** Secrets with known patterns are removed when telemetry arrives, again when it is read, and in Gemini's answer. On the free tier, Google may use what is sent to improve its products, so use only synthetic data there.
 
+## The first real answer
+
+On 28 December 2026 at 15:56 UTC, on a Mac with a real key: 109 failed requests in the test shop, model `gemini-3.5-flash-lite`, 6.7 seconds, 4,400 tokens in, 289 out and 1,407 for thinking. Gemini named the same cause as the rules, and all 11 cited items exist.
+
+**One of its doubts was wrong:** "Payment-service counter reported 0 server errors". The counter had 109; 0 was the normal time before. At that time AEGIS did not check doubts, so nothing was marked. Since then a doubt needs evidence too, counts are checked, and the question names the time of every line in capitals. One example shows that it works, not how often it is right.
+
 ## How good is it?
 
-**Not measured yet with a real key.** The program and the page are tested with a stand-in for Google's server, which says nothing about Gemini's quality. This measures it, on the same faults for Gemini, the rules and two simple baselines: [benchmark](../lab/benchmark/README.md#second-opinion-of-gemini-and-the-baselines).
+**Not measured yet.** The automatic tests use a stand-in for Google's server, which says nothing about Gemini's quality. This measures it, on the same faults for Gemini, the rules and two simple baselines: [benchmark](../lab/benchmark/README.md#second-opinion-of-gemini-and-the-baselines).
 
 ## Where it is in the code
 
@@ -86,6 +93,6 @@ If Gemini names another service, the button **Enter this cause myself** fills th
 | `backend/app/gemini.py` | The request, with limited retries |
 | `backend/migrations/013_gemini_opinions.sql` | One new table. Nothing existing is changed. By hand back: `rollback/013_remove.sql` |
 | `components/SecondOpinion.tsx` | The page |
-| `backend/tests/test_opinion.py` | 61 tests |
+| `backend/tests/test_opinion.py` | 71 tests |
 
 This is not Stage 2.3 of the [roadmap](ROADMAP.md): Gemini does not search by itself and changes no result.
