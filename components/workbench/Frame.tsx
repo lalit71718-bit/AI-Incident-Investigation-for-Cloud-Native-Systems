@@ -8,16 +8,16 @@ import { PageHead } from "../app/Shell";
 import type { Incident } from "./incident";
 import { PAGES, pageOf } from "./pages";
 import { useWorkbench } from "./state";
-import { capital, Empty, Go, Pill, short, type Tone } from "./ui";
+import { Empty, Go, short } from "./ui";
 
 // UTC, like every other time in the workbench
 const day = (i: Incident) => { const at = i.scope?.start ?? i.createdAt; return at ? `, ${new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC` : ""; };
 
 /** Which incident all pages are about. It stays in the same place, so that nobody loses it on the way. */
 function IncidentBar() {
-  const { incidents, incident, sel, select, loading, run, can, gate, status, result } = useWorkbench();
+  const { incidents, sel, select, loading, run, can, result } = useWorkbench();
   const own = incidents.filter((i) => i.source === "submitted"), samples = incidents.filter((i) => i.source !== "submitted");
-  const tone: Tone = gate === "rejected" ? "bad" : gate === "no-diagnosis" ? (result ? "warn" : "quiet") : "good";
+  const page = pageOf(usePathname()).id, here = loading || page === "incident" || page === "investigation"; // the only pages where somebody starts one
   const options = (rows: Incident[]) => rows.map((i) => ({ id: i.id, label: `${short(i.title)}${day(i)}${i.source === "submitted" && !i.scope ? " (pasted text)" : ""}` }));
   return (
     <div id="incident-bar" className="z-20 border-b border-ui-line bg-ui-panel lg:sticky lg:top-0">
@@ -25,9 +25,7 @@ function IncidentBar() {
         <div className="flex min-w-0 flex-[1_1_18rem] items-center gap-3 text-sm font-medium text-ui-ink2"><span aria-hidden="true" className="shrink-0">Incident</span>
           <Picker label="Incident" value={sel} onPick={select} disabled={loading || !incidents.length} className="w-full max-w-[34rem]" groups={[{ title: "Your company", items: options(own) }, { title: "Samples", items: options(samples) }]} />
         </div>
-        {incident?.severity && <Pill tone={incident.severity === "critical" || incident.severity === "high" ? "bad" : "quiet"}>{capital(incident.severity)}</Pill>}
-        {incident && (loading ? <Pill tone="warn" sign="…">Investigation running</Pill> : <Pill tone={tone}>{status}</Pill>)}
-        <button type="button" onClick={run} disabled={loading || !sel || !can("investigate")} className={`${result ? "btn-secondary" : "btn-primary"} !min-h-10 !px-4 !py-2 text-sm`}>{loading ? "Investigating…" : "Run Investigation"}</button>
+        {here && <button type="button" onClick={run} disabled={loading || !sel || !can("investigate")} className={`${result ? "btn-secondary" : "btn-primary"} !min-h-10 !px-4 !py-2 text-sm`}>{loading ? "Investigating…" : "Run Investigation"}</button>}
       </div>
     </div>
   );
