@@ -231,7 +231,7 @@ export function GlassCarousel({ results }: { results: EvalResults | null }) {
         >
           →
         </button>
-        <span className="font-mono-ui ml-2 text-[11px] tracking-[0.2em] text-black/50">DRAG · ARROWS · KEYBOARD</span>
+        <span className="font-mono-ui ml-2 text-[11px] tracking-[0.2em] text-black/65">DRAG · ARROWS · KEYBOARD</span>
       </div>
 
       {open && (

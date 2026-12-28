@@ -77,7 +77,7 @@ export function IntakeForm({ api, stored, onSaved }: { api: ReturnType<typeof ma
           <select required value={form.target} onChange={set("target")} className={field}><option value="" disabled>{targets === null ? "Loading…" : "Choose"}</option>{targets?.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select>
         </label>
         {targets?.length === 0 && <p role="note" className="text-xs font-semibold">No telemetry has arrived yet. <Link href="/telemetry" className="underline">Connect a source</Link> or paste text.</p>}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
           <label className="block font-medium">Began<input required type="datetime-local" step={1} value={form.start} onChange={set("start")} className={field} /></label>
           <label className="block font-medium">Ended<input type="datetime-local" step={1} value={form.end} onChange={set("end")} className={field} /></label>
         </div>
