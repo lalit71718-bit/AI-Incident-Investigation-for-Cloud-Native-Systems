@@ -163,6 +163,8 @@ One failure, one question, one decision, one checked recovery. What each part do
 
 This run found one mistake: AEGIS wrote "failed" for the execution, although the version was back, because the pipeline used another name for the new start time. It was corrected, and a second run passed ([`harness/browser/story.mjs`](../harness/browser/story.mjs)). For the second run, the telemetry of the first failure was deleted from the test database, so that no 25 minutes of waiting were needed. Gemini was a stand-in in both, and a person started the investigation. On a Mac, the story was not tried yet.
 
+**Run with the automatic investigation and the AI agent, 28 December 2026** (Linux, containers, real Gemini, first try, after 26 minutes of normal orders): alert 36 seconds after the release, cause and changed line named after 2 minutes without a click, the change taken back 9 seconds after the approval, **Recovered** after 8 minutes: 105 of 255 payments failed before, 0 of 565 after. The alert and the detection shared one incident. One run is no proof that it always works.
+
 **If something goes wrong**
 
 | Problem | Do |
