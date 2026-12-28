@@ -584,13 +584,14 @@ def test_the_report_tells_the_whole_story(shop):
     r = a.get(url).json()
     assert r["finalStatus"]["status"] == "recovered" and r["decisions"]["decision"] == "approved" and r["decisions"]["diagnosis"]["by"] == a.email
     kinds = [r[k]["kind"] for k in ("observedFacts", "investigation", "recommendation", "decisions", "dryRun", "execution", "verification")]
-    assert len(set(kinds)) == 7
+    assert len(set(kinds)) == 7 and kinds[4:6] == ["simulation, nothing was changed", "really executed in the isolated test shop"]
     assert [e["action"] for e in r["audit"]] == ["investigation_run", "confirm", "remediation_requested", "remediation_approved", "remediation_dry_run", "remediation_started", "remediation_finished", "remediation_verified"]
     assert "The same person requested and approved the action." in r["limitations"] and any("can come back" in x for x in r["remainingRisks"])
     m = a.get(url + "?format=md")
     assert m.headers["content-type"].startswith("text/markdown") and "attachment" in m.headers["content-disposition"]
     for n, title in enumerate(("Observed facts", "Conclusion of the investigation", "Recommendation and risk", "Decisions of people", "Dry run", "Execution", "Recovery check", "Remaining risks", "Limits of this report", "Audit log"), 1):
         assert f"## {n}. {title}" in m.text
+    assert "*Simulation, nothing was changed.*" in m.text and "*Really executed in the isolated test shop.*" in m.text and "(in normal times: 0" in m.text and "failed (before:" not in m.text.split("## 7")[1]
     assert "**Recovered**" in m.text and TOKEN not in m.text and a.get(url + "?format=pdf").status_code == 400
 
 

@@ -455,7 +455,7 @@ def recovery_check(ctx: Ctx, incident: dict, request_id: str) -> dict:
         for name, e in (("before", before), ("after", after)):
             ids = list(dict.fromkeys(i for s in result["signals"] for i in s["records"][name]))[:EVIDENCE]
             found, _ = retrieval.originals(conn, e.scope, ids, [])
-            kept += [{"record": i, "window": name, "kind": o["kind"], "service": o["service"], "at": _iso(o["ts"]), "text": (o["body"] or o["name"])[:300], "status": o["status"], "severity": o["severity"], "traceId": o["trace_id"], "sha256": o["sha"]} for i, o in sorted(found.items())]
+            kept += [{"record": i, "window": name, "kind": o["kind"], "service": o["service"], "at": _iso(o["ts"]), "text": (o["body"] or (o["name"] if o["value"] is None else f"{o['name']} = {o['value']:g}"))[:300], "status": o["status"], "severity": o["severity"], "traceId": o["trace_id"], "sha256": o["sha"]} for i, o in sorted(found.items())]
         content = snapshots.canonical(result | {"executionId": run["id"], "investigationId": q["investigationId"], "evidence": kept})
         _lock(conn, ctx, incident["id"])
         vid = uuid.uuid4()

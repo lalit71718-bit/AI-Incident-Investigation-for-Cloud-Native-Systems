@@ -116,10 +116,10 @@ def trouble(both: EvidenceSet, signals: Signals, services: list[str]) -> list[di
     for s in services:
         for kind, x in ((k, signals.of(s).get(k)) for k in JUDGED):
             if x:
-                out.append({"service": s, "signal": kind, "text": x.text, "records": list(x.ids)})
+                out.append({"service": s, "signal": kind, "text": x.text.replace("(before: ", "(in normal times: "), "records": list(x.ids)})
         if is_database(s) and "database" not in signals.of(s) and _database_slow(both, s):
             f, u = figures(both, s, "incident"), figures(both, s, "earlier")
-            out.append({"service": s, "signal": "database", "text": f"The slowest 5% of the calls took {f['p95Ms']:g} ms or more (before: {u['p95Ms']:g} ms)", "records": []})
+            out.append({"service": s, "signal": "database", "text": f"The slowest 5% of the calls took {f['p95Ms']:g} ms or more (in normal times: {u['p95Ms']:g} ms)", "records": []})
     return out
 
 
