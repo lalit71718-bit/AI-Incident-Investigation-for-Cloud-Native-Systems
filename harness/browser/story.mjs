@@ -62,8 +62,8 @@ try {
     console.log(said);
     await owner.shot("51-story-agent", "#ai-agent");
   }
-  await owner.getByRole("button", { name: "Confirm Diagnosis" }).click();
-  await owner.locator("#approvals").getByRole("link", { name: "Remediation" }).waitFor();
+  await owner.getByRole("button", { name: "Yes, this is the cause" }).click();
+  await owner.locator("#approvals").getByRole("link", { name: "Repair" }).waitFor();
   await dev.open(id);
   await dev.getByRole("button", { name: /^Request approval: Take the new version back/ }).first().click();
   await dev.badge("PENDING APPROVAL").waitFor();
@@ -74,19 +74,19 @@ try {
   await owner.button("Approve").click();
   await owner.badge("APPROVED").waitFor();
   await owner.button("Dry run").click();
-  await owner.getByText("DRY RUN: A SIMULATION").waitFor();
+  await owner.getByText("DRY RUN: ONLY PRACTICE").waitFor();
   ok("the dry run passed on live telemetry", (await owner.getByTestId("dry-run").innerText()).includes("All conditions are met."));
   await owner.shot("53-story-dry-run");
-  await owner.button("Execute…").click();
+  await owner.button("Repair now…").click();
   await owner.getByLabel(/^Type payment-service/).fill("payment-service");
   await owner.shot("54-story-confirm");
-  await owner.button("Execute now").click();
+  await owner.button("Yes, repair it").click();
   await owner.badge("COMPLETED").waitFor({ timeout: 130000 });
   const e = await owner.getByTestId("execution").innerText();
-  ok("the change was taken back in Git and is live", /Commit [0-9a-f]{7} was taken back in Git with the new commit [0-9a-f]{7}/.test(e) && e.includes("version 1.0.0 is live") && e.includes("This is not a recovery"));
+  ok("the change was taken back in Git and is live", /Commit [0-9a-f]{7} was taken back in Git with the new commit [0-9a-f]{7}/.test(e) && e.includes("version 1.0.0 is live") && e.includes("This does not mean that it works again"));
   await owner.shot("55-story-executed");
-  await owner.button("Check recovery").waitFor({ timeout: 400000 });
-  await owner.button("Check recovery").click();
+  await owner.button("Check if it works again").waitFor({ timeout: 400000 });
+  await owner.button("Check if it works again").click();
   await owner.getByTestId("recovery").waitFor({ timeout: 60000 });
   const t = await owner.getByTestId("recovery").innerText();
   ok("recovered, from telemetry", /✓\s*RECOVERED/.test(t));

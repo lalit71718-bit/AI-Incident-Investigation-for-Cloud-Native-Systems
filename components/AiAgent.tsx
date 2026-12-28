@@ -48,8 +48,8 @@ export function AiAgent({ api, id, newest, canAsk }: { api: ReturnType<typeof ma
       <div aria-live="polite">
         {!state && <p className="mt-3 text-sm">Loading…</p>}
         {state?.whyNot && !r && <p className="mt-3 text-sm">{state.whyNot}</p>}
-        {state && !state.whyNot && !last && <p className={`mt-3 text-sm ${muted}`}>{newest ? "It reads the saved evidence of the investigation, names a likely cause and writes the next steps." : "Run an investigation first. The AI agent reads its saved evidence."}</p>}
-        {running && <p className="mt-3 text-sm"><span className="badge mr-2">… Working</span>It reads the metrics, traces, logs and code changes. This takes up to two minutes.</p>}
+        {state && !state.whyNot && !last && <p className={`mt-3 text-sm ${muted}`}>{newest ? "It reads the data of this incident, names a likely cause and says what to do next." : "First press “Find the cause”. The AI agent reads that result."}</p>}
+        {running && <p className="mt-3 text-sm"><span className="badge mr-2">… Working</span>It reads the numbers, messages, request paths and code changes. This takes up to two minutes.</p>}
         {last?.state === "failed" && <p className="mt-3 text-sm font-semibold">{last.problem} The result of the fixed rules is not affected.</p>}
       </div>
       {r && last && (
@@ -63,16 +63,16 @@ export function AiAgent({ api, id, newest, canAsk }: { api: ReturnType<typeof ma
               <ul className="mt-2 space-y-3 text-sm">
                 {r.causes.map((c) => (
                   <li key={c.service} className="break-words rounded-xl border border-[rgba(5,5,5,0.15)] px-3 py-2">
-                    <b>{c.service}</b> · {c.kind} <span className="badge ml-1">Confidence {c.confidence}</span>
+                    <b>{c.service}</b> · {c.kind} <span className="badge ml-1">How sure: {c.confidence}</span>
                     <p className="mt-1">{c.why}</p>
-                    {!c.supported && <p className="mt-1 font-semibold">! No saved evidence about this service was named, so treat it as a guess.</p>}
-                    {c.evidence.length > 0 && <details className="mt-1 text-xs"><summary className="cursor-pointer underline">Evidence ({c.evidence.length})</summary><ul className="mt-1 list-disc space-y-1 pl-5">{c.evidence.map((e) => <li key={e.id}>{e.text} <span className={`font-mono-ui ${muted}`}>{e.id}</span></li>)}</ul></details>}
+                    {!c.supported && <p className="mt-1 font-semibold">! It gave no proof for this service, so treat it as a guess.</p>}
+                    {c.evidence.length > 0 && <details className="mt-1 text-xs"><summary className="cursor-pointer underline">Proof ({c.evidence.length})</summary><ul className="mt-1 list-disc space-y-1 pl-5">{c.evidence.map((e) => <li key={e.id}>{e.text} <span className={`font-mono-ui ${muted}`}>{e.id}</span></li>)}</ul></details>}
                   </li>
                 ))}
               </ul>
               <p className="mt-2 text-sm font-semibold">{AGREES[r.agreement]}</p>
               {r.namesChange && <p className="mt-2 rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm"><b>The code change is a hint, not a proof.</b> A person has to check it.</p>}
-              {!!r.numbers?.length && <p className="mt-2 break-words rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm"><b>! Check these numbers.</b> AEGIS did not find them in the evidence: {r.numbers.join(", ")}.</p>}
+              {!!r.numbers?.length && <p className="mt-2 break-words rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm"><b>! Check these numbers.</b> AEGIS did not find them in the data: {r.numbers.join(", ")}.</p>}
             </div>
             <div className="min-w-0">
               <h3 className="text-sm font-bold">What to do next</h3>
@@ -83,10 +83,10 @@ export function AiAgent({ api, id, newest, canAsk }: { api: ReturnType<typeof ma
               {r.missing.length > 0 && <><h3 className="mt-4 text-sm font-bold">Missing data</h3><ul className="mt-1 list-disc pl-5 text-sm">{r.missing.map((m) => <li key={m}>{m}</li>)}</ul></>}
             </div>
           </div>
-          <p className={`mt-4 text-xs ${muted}`}>Written by {last.model} on {utc(last.at)} from the saved evidence{last.investigationId !== newest && " of an earlier investigation"}. It can be wrong. The evidence lines come from the stored data, the other sentences from the AI model. It cannot change anything.{r.removed > 0 && ` ${r.removed} reference(s) that do not exist were removed.`}</p>
+          <p className={`mt-4 text-xs ${muted}`}>Written by {last.model} on {utc(last.at)} from the saved data{last.investigationId !== newest && " of an older result"}. It can be wrong. The proof lines come from your data, the other sentences from the AI. It cannot change anything.{r.removed > 0 && ` ${r.removed} reference(s) that do not exist were removed.`}</p>
         </>
       )}
-      {state && !state.whyNot && <p className={`mt-2 text-xs ${muted}`}>The evidence goes to Google Gemini on a free tier, where Google may use it to improve its products. Only synthetic test data is sent, without names of people.</p>}
+      {state && !state.whyNot && <p className={`mt-2 text-xs ${muted}`}>The data goes to Google Gemini. It is the free version, so Google may use it to improve its products. Only test data is sent, without names of people.</p>}
     </section>
   );
 }

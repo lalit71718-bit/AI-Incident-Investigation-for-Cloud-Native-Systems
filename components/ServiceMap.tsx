@@ -60,21 +60,21 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="panel-header font-display text-xl">Service map</h2>
+        <h2 className="panel-header font-display text-xl">Map of your services</h2>
         {map && map.source !== "none" && <span className="badge">{map.source === "measured" ? details ? "CALLS PROVEN BY TRACES" : "CALLS RECORDED WITH THE INCIDENT" : "CALLS INFERRED · INCOMPLETE"}</span>}
       </div>
-      {!hasResult && <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">Run an investigation to see which services call each other and where the failures are.</p>}
-      {hasResult && !map && <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">The service map needs the AEGIS backend.</p>}
-      {map && map.edges.length === 0 && <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">This incident has no information about which service called which, so no map can be drawn.</p>}
+      {!hasResult && <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">Press &ldquo;Find the cause&rdquo; to see which services work together and where it breaks.</p>}
+      {hasResult && !map && <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">The map needs the AEGIS server.</p>}
+      {map && map.edges.length === 0 && <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">The data does not say which service called which, so there is no map.</p>}
       {map && map.edges.length > 0 && (
         <>
           <p className="mt-2 text-sm">
-            {details ? <>The labels show what the stored requests prove. Failures travel from the called service back to its callers.</> : map.source === "inferred" ? (
-              <>This incident was collected before service calls were recorded. These links come from request names only, so some are missing.</>
+            {details ? <>A broken service also breaks the services that call it. The labels show what the data proves.</> : map.source === "inferred" ? (
+              <>These links come from the names of the requests only, so some are missing.</>
             ) : map.deepest.length > 0 ? (
-              <>The trouble goes as deep as <b>{map.deepest.join(", ")}</b>: problems show there, but not in anything it calls. This is a hint, not a diagnosis.</>
+              <>The trouble goes as deep as <b>{map.deepest.join(", ")}</b>: problems show there, but not in anything it calls. This is a hint, not a proof.</>
             ) : (
-              <>No single end point of the trouble stands out.</>
+              <>No single service stands out.</>
             )}
           </p>
           <div ref={box} className="mt-4 overflow-x-auto rounded-2xl border border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] p-2" tabIndex={0} role="group" aria-label="Service map, scrolls sideways">
@@ -125,7 +125,7 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
               })}
             </svg>
           </div>
-          <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Arrows point from the caller to the service it calls. Thick pink arrows had failed calls. Select a service for details.<span className="sm:hidden"> Move the map sideways to see every service.</span></p>
+          <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">An arrow means: this service calls that one. Thick pink arrows: calls failed. Click a service for details.<span className="sm:hidden"> Move the map sideways to see every service.</span></p>
           {node && details && <div className="mt-3 rounded-2xl border border-[rgba(5,5,5,0.09)] p-4 text-sm" role="status">{details(node.service)}</div>}
           {node && !details && (
             <div className="mt-3 rounded-2xl border border-[rgba(5,5,5,0.09)] p-4 text-sm" role="status">

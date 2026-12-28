@@ -58,7 +58,7 @@ def main() -> None:
     base = f"/api/incidents/{inc['id']}"
     runs = boss.call(f"{base}/runs")["runs"]
     if not runs:
-        sys.exit(f"Incident {inc['id']} was not investigated yet. Open it in the Workbench and press Run Investigation.")
+        sys.exit(f"Incident {inc['id']} was not investigated yet. Open it in the Workbench and press Find the cause.")
     view = boss.call(f"{base}/remediation")
     q = next((r for r in view["requests"] if r["execution"]), None)
     rid = q["investigationId"] if q else runs[0]["id"]

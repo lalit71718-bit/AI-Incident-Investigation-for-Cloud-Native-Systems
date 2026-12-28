@@ -32,7 +32,7 @@ export function SopPanel({ steps, reconsidered }: { steps: SopStep[]; reconsider
           </li>
         ))}
       </ol>
-      <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Plain code runs these checks, not the model. Steps 1 to 6 run first and their findings go to the model; step 7 tests its answers. &ldquo;Fits as a cause&rdquo; is not proof: you still confirm the diagnosis.</p>
+      <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Fixed rules do these checks, not the AI. The AI gets the results of steps 1 to 6; step 7 tests its answers. &ldquo;Fits as a cause&rdquo; is not proof: a person still decides.</p>
     </details>
   );
 }

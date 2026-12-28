@@ -14,7 +14,7 @@ const small = "!px-4 !py-2 text-xs disabled:opacity-60";
 const muted = "text-[rgba(5,5,5,0.68)]";
 const TABS = [["health", "Health"], ["logs", "Logs"], ["metrics", "Metrics"], ["traces", "Traces"], ["connections", "Connections"]] as const;
 type Tab = (typeof TABS)[number][0];
-const SOURCE: Record<Source, string> = { live: "LIVE", synthetic: "SYNTHETIC", historical: "HISTORICAL" };
+const SOURCE: Record<Source, string> = { live: "REAL DATA", synthetic: "TEST DATA", historical: "OLDER TEST DATA" };
 
 export function SourceBadge({ s }: { s: Source }) {
   const look = { live: "bg-[#050505] text-[#ece8dc]", synthetic: "bg-[rgba(224,72,196,0.14)]", historical: "border-dashed" }[s];

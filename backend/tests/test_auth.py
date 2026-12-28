@@ -206,8 +206,8 @@ def test_platform_confidence_follows_the_recorded_results(client):
     assert (acc["level"] == "meets-target") == (acc["scored"] >= acc["minScenarios"] and top3 >= 0.75)
     assert p["headline"].startswith("Prototype:")
     areas = {a["area"]: a for a in p["assessments"]}
-    assert areas["Diagnosis accuracy"]["level"] == acc["level"]
-    assert areas["Practitioner validation"]["level"] == "not-established"
+    assert areas["Finding the right cause"]["level"] == acc["level"]
+    assert areas["Checked by outside engineers"]["level"] == "not-established"
     assert p["completion"]["percent"] <= 100 and set(p["levels"]) == {"verified", "tested", "partial", "not-established"}
 
 
@@ -254,7 +254,7 @@ def test_platform_works_with_a_stored_evaluation_and_shows_no_answers(client, te
                 assert (acc["source"], acc["scored"], acc["top1"], acc["top3"], acc["baselineTop3"], acc["level"]) == ("this deployment's database", 5, 1, 3, 2, "moderate")
                 assert [(x["faultId"], x["aegisRank"]) for x in acc["rows"]] == [("case-01", 1), ("case-02", 3), ("case-03", None), ("case-04", None), ("case-05", 2)]
                 assert all(set(x) == {"faultId", "truth", "aegis", "aegisRank"} and isinstance(x["aegis"], list) and isinstance(x["truth"], str) for x in acc["rows"])  # the shape the dashboard draws
-                assert "Includes case-05, answered by the offline rules" in acc["detail"]
+                assert "In case-05 the AI did not answer, so fixed rules did" in acc["detail"]
     finally:
         with psycopg.connect(test_db_url) as conn:
             conn.execute("DELETE FROM eval_runs WHERE id = ANY(%s)", (stored,))

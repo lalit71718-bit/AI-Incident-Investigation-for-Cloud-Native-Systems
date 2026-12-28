@@ -19,13 +19,13 @@ AEGIS is a decision-support prototype. The live site does not run actions and is
 | # | Do this | You should see | Requirement it shows |
 |---|---|---|---|
 | 1 | Read the **Dashboard** | A confidence level for accuracy with the rule behind it, claims checked, real faults scored (misses included), and a rating with evidence for each area | We report what is and is not proven (R5, S1) |
-| 2 | Click **Open the workbench**, pick *Checkout latency spike*, click **Run Investigation** | Live steps, then three ranked causes. The label says GEMINI with token counts | Real Gemini use inside the product, with bounded context (R2, C) |
+| 2 | Click **Open the workbench**, pick *Checkout latency spike*, click **Find the cause** | Live steps, then three ranked causes. The label says GEMINI with token counts | Real Gemini use inside the product, with bounded context (R2, C) |
 | 3 | Open the top hypothesis | Cited metric, trace and log items, each marked VERIFIED or FLAGGED | Conclusions linked to specific evidence (R3, S2) |
-| 4 | Click **Confirm Diagnosis**; note the approval buttons appear only now; click **Approve Dry-Run** | The proposed command is marked dry-run; nothing executes | Mandatory human approval, read-only by default (R4, S2) |
+| 4 | Click **Yes, this is the cause**; note the approval buttons appear only now; click **Approve the practice run** | The proposed command is marked dry-run; nothing executes | Mandatory human approval, read-only by default (R4, S2) |
 | 5 | Click **Block Unsafe Action** on the other proposal | It is recorded as blocked | The user can block proposed actions (R4) |
-| 6 | Click **Check recovery** | A before and after verdict for the affected service | Verification after approval (workflow) |
+| 6 | Click **Check if it works again** | A before and after verdict for the affected service | Verification after approval (workflow) |
 | 7 | Open the **Audit log** | Run, decision and recovery entries, each with your account | Traceability |
-| 8 | In **Incident intake**, submit an alert whose text includes `Authorization: Bearer test_FAKE_1234567890` and `jane.doe@example.com` | Both appear redacted in the telemetry shown | Secrets redacted before the model and the browser (S2) |
+| 8 | In **Choose an incident**, submit an alert whose text includes `Authorization: Bearer test_FAKE_1234567890` and `jane.doe@example.com` | Both appear redacted in the telemetry shown | Secrets redacted before the model and the browser (S2) |
 | 9 | Submit an alert with **no telemetry** | "No data, not investigated", and no model call | Honest missing-data handling (R5, C) |
 | 10 | Submit an alert with only a few log lines | A "partial telemetry" note | Partial-data handling |
 | 11 | In the repository, open `docs/EVALUATION.md` and `docs/results/` | Method, three analyzers on the same telemetry, every scenario reported including misses, faults not yet run | Evaluation with a baseline (R5, S1) |

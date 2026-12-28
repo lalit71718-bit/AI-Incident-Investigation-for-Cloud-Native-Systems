@@ -45,7 +45,7 @@ try:
     W(lambda x: "/login" not in x.current_url); ok("sign in with email and password", True)
     for name, w, h in (("phone", 390, 844), ("small phone", 320, 640), ("tablet", 820, 1100)):
         d.set_window_size(max(w, 460), h + 60); time.sleep(.5)
-        for path, word in (("", "AEGIS"), ("dashboard", "Platform confidence"), ("telemetry", "Services ("), ("company", "People ("), ("workbench", "Incident intake")):
+        for path, word in (("", "AEGIS"), ("dashboard", "Can you trust AEGIS?"), ("telemetry", "Services ("), ("company", "People ("), ("workbench", "Choose an incident")):
             frame(w, h, path); W(has(word)); time.sleep(1)
             r = d.execute_script(WIDE)
             ok(f"{name} ({r['w']} px): /{path} is not wider than the screen", r["scroll"] <= 0 and not r["out"], str(r))
@@ -53,12 +53,12 @@ try:
     d.switch_to.default_content(); d.set_window_size(460, 904); frame(390, 844, "workbench"); W(lambda x: len(x.find_elements(By.CSS_SELECTOR, "#incidents select option")) > 3)
     Select(d.find_element(By.CSS_SELECTOR, "#incidents select")).select_by_value(SEED["ids"]["again"])
     W(lambda x: x.find_elements(By.CSS_SELECTOR, "#timeline ol li")); body = d.execute_script("return document.body.innerText")
-    ok("an investigated incident opens: cause, map, timeline, checksum", all(t.lower() in body.lower() for t in ("suspected cause", "service map", "incident timeline", "checksum correct")))
+    ok("an investigated incident opens: cause, map, timeline, checksum", all(t.lower() in body.lower() for t in ("likely cause", "map of your services", "what happened when", "checksum correct")))
     r = d.execute_script(WIDE); ok(f"the opened incident ({r['w']} px) is not wider than the screen", r["scroll"] <= 0 and not r["out"], str(r))
     d.execute_script("document.querySelector('#service-map').scrollIntoView({behavior:'instant'})"); time.sleep(1); d.save_screenshot(f"{SHOTS}/webkit-map.png")
-    runs = lambda x: int((x.execute_script("return (document.body.innerText.match(/Investigation history \\((\\d+)/)||[])[1]") or 0))
-    before = runs(d); tap(button("Run Investigation")); W(lambda x: runs(x) == before + 1); ok("Run Investigation works", True)
-    tap(button("Submit your own alert")); W(lambda x: x.find_elements(By.CSS_SELECTOR, "input[type=datetime-local]"))
+    runs = lambda x: int((x.execute_script("return (document.body.innerText.match(/Earlier results \\((\\d+)/)||[])[1]") or 0))
+    before = runs(d); tap(button("Find the cause")); W(lambda x: runs(x) == before + 1); ok("Find the cause works", True)
+    tap(button("Report a problem yourself")); W(lambda x: x.find_elements(By.CSS_SELECTOR, "input[type=datetime-local]"))
     r = d.execute_script(WIDE); ok("the report form is not wider than the screen", r["scroll"] <= 0 and not r["out"], str(r))
     cut = d.execute_script("return [...document.querySelectorAll('input[type=datetime-local]')].map(e=>[e.scrollWidth,e.clientWidth])"); ok("the time fields show the whole time", all(a <= b + 1 for a, b in cut), str(cut))
     d.execute_script("document.querySelector('input[type=datetime-local]').scrollIntoView({block:'center',behavior:'instant'})"); time.sleep(.5); d.save_screenshot(f"{SHOTS}/webkit-form.png")
