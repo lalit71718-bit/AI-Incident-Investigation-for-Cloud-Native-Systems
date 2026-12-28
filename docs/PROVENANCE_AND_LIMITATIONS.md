@@ -39,7 +39,8 @@ Written for the CODERED'26 PS 02 brief (requirements D2 and C). Everything here 
 10. **Automatic detection has limits.** It sees only telemetry that a company sends, misses small faults below its limits, and was measured with synthetic data only ([results](MONITORING.md#measured)). A person or an Alertmanager webhook can report an incident too. The webhook is off by default and was not tested with a running Alertmanager.
 11. **Login is prototype-grade:** no password reset, email verification or multi-factor authentication. Sign-up is open.
 12. **No practitioner validation yet.** No SRE has reviewed the output. See `docs/PRACTITIONER_FEEDBACK.md` for the questions prepared; the answers must come from real practitioners.
-13. **Free hosting.** The live API sleeps when idle (first request about a minute) and the database is a free tier. Not meant for sustained use.
+13. **The AI agent can be wrong.** Code checks that the evidence it names exists, not that its sentences are true. It works with synthetic data only and was measured with generated faults only ([results](AI_AGENT.md#measured)).
+14. **Free hosting.** The live API sleeps when idle (first request about a minute) and the database is a free tier. Not meant for sustained use.
 
 ## What would change these limitations
 

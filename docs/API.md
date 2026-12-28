@@ -67,6 +67,7 @@ Rules and answers to senders: [TELEMETRY.md](TELEMETRY.md).
 | `PATCH /monitoring/detection` | Automatic detection on or off (`watch`) for one `environment` and `source` | manage |
 | `POST /monitoring/github`, `DELETE /monitoring/github/{id}` | Prepare a GitHub repository (the answer holds the address and, once, the secret) or remove it | manage |
 | `POST /webhooks/github/{id}` | For GitHub: `push` and `ping` | signature |
+| `GET /incidents/{incident}/agent`, `POST /incidents/{incident}/agent` | The newest report of the [AI agent](AI_AGENT.md); ask for a new one (answer 202, it runs in the background) | read; investigate |
 | `GET /incidents/{incident}/changes` | Code changes around the beginning of an incident | read |
 | `POST /incidents/{incident}/ack` | "I'm on it". The first person counts | investigate |
 

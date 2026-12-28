@@ -15,14 +15,15 @@ NAMES = {"web": "zebra-front", "calls": "quokka-orders", "below": "mango-rates"}
 
 
 @pytest.fixture()
-def shop(app, monkeypatch, test_db_url):  # noqa: F811
+def shop(app, monkeypatch, test_db_url, request):  # noqa: F811
     s = type("Shop", (), {})()
     s.sent, s.url, s.at = [], test_db_url, moment(90)
     monkeypatch.setattr(alerts, "later", lambda fn, *a: fn(*a))
     monkeypatch.setattr(alerts, "send", lambda org, iid, head, lines, emails=True: s.sent.append((head, lines, emails)))
+    s.source = getattr(request, "param", "live")
     detection.forget()
     s.boss = person(app, "ana", "Blue Bakery")
-    c = s.boss.post("/api/telemetry/connections", json={"name": "shop", "environment": "staging", "source": "live"}).json()
+    c = s.boss.post("/api/telemetry/connections", json={"name": "shop", "environment": "staging", "source": s.source}).json()
     s.connection = c["connection"]["id"] if "connection" in c else c["id"]
     s.n = 0
 
@@ -39,13 +40,13 @@ def shop(app, monkeypatch, test_db_url):  # noqa: F811
                 if name not in skip:
                     rows.append(span(name, ts + timedelta(milliseconds=i), n, n * 10 + sid, n * 10 + parent if parent else None, ms=ms + 9 - 3 * i, code=code, status="error" if fails else "unset") | {"received_at": ts})
             t += every
-        put(s.url, s.boss.org, s.connection, rows, source="live")
+        put(s.url, s.boss.org, s.connection, rows, source=s.source)
 
     def look(minute, seen=True):
         at = s.at + timedelta(minutes=minute)
         if seen:
             with detection._lock:
-                k = (s.boss.org, "staging", "live")
+                k = (s.boss.org, "staging", s.source)
                 detection._streams.setdefault(k, detection.Stream(*k, at)).seen = at
         for place in (retrieval, scope):  # an investigation of that moment, not of today
             monkeypatch.setattr(place, "build", lambda org, sc, now: BUILD(org, sc, at))
@@ -57,7 +58,7 @@ def shop(app, monkeypatch, test_db_url):  # noqa: F811
 
 
 def state(s):
-    return detection.known(s.boss.org, "staging", "live")
+    return detection.known(s.boss.org, "staging", s.source)
 
 
 def incidents(s):

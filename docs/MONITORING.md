@@ -27,7 +27,7 @@ As soon as a company sends [telemetry](TELEMETRY.md), AEGIS looks at every envir
 
 - A sign must be there in two looks in a row. "Before" is the half hour before the last 15 minutes. Trouble that was always there does not count.
 - One environment has one open incident. Services that join are added to it. A separate second cause is told again.
-- AEGIS investigates at once with fixed rules, without an AI model, and names a **suspected** cause or says that it is not clear. A person must confirm it, and nothing is repaired automatically.
+- AEGIS investigates at once with fixed rules, without an AI model, and names a **suspected** cause or says that it is not clear. For synthetic data the [AI agent](AI_AGENT.md) then writes a second message to Slack. A person must confirm it, and nothing is repaired automatically.
 - When the last five minutes look normal in two looks, the incident ends and the whole course is investigated once more. If the same trouble comes back within 30 minutes, the same incident goes on.
 - After 5 hours of trouble, or an hour without any data, AEGIS stops comparing.
 - Data marked "historical" is never watched. An owner or admin can switch the detection off per environment.
@@ -42,6 +42,7 @@ Synthetic data only, replayed minute by minute with [`lab/benchmark/detect.py`](
 | The ten known scenarios (S06 counts twice), which existed while the rules were written | 9 of 9 faults with enough data noticed after 127 s; the healthy one and the one with too little data stayed quiet |
 | 12 new faults in a shop with other services, first try | 11 noticed after 127 to 247 s. **Missed:** cart errors in 3% of the requests, below the limit |
 | The cause in those 11 | Right service named in 9. Memory and CPU without an effect on requests: service shown, cause left open |
+| The real services of the [test shop](../lab/README.md), run without Docker, two faults one after the other | Failing payments: alert after 91 s. Slow stock service: alert after 178 s. Both times the right service, and one incident each. "Working again" came 6.5 minutes after the first fault had ended |
 | 6 healthy shops, 65 minutes each, some with many refused requests, warnings and slow requests | No incident |
 
 Results of the new scenarios: [`detection-new.json`](../lab/benchmark/results/detection-new.json).
