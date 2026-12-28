@@ -99,10 +99,11 @@ AEGIS_REQUIRE_AUTH=1 python -m uvicorn app.main:app --app-dir backend --port 800
 python lab/remediation_demo.py setup
 ```
 
-2. Stop the backend and start it again **with these settings**, then the agent and the shop, each in its own window:
+2. Stop the backend and start it again **with these settings and more storage**, then the agent and the shop, each in its own window:
 
 ```bash
-set -a; . lab/.env.remediation; set +a; AEGIS_REQUIRE_AUTH=1 python -m uvicorn app.main:app --app-dir backend --port 8000
+set -a; . lab/.env.remediation; set +a
+AEGIS_TELEMETRY_MAX_MB=1000 AEGIS_TELEMETRY_TOTAL_MB=2000 AEGIS_TELEMETRY_MAX_RECORDS=1000000 AEGIS_REQUIRE_AUTH=1 python -m uvicorn app.main:app --app-dir backend --port 8000
 ```
 
 ```bash
@@ -136,5 +137,5 @@ Expected: Recovered. Wait 25 minutes between two runs. The other results:
 **By hand in the browser:** `python lab/remediation_demo.py fault`, wait 6 minutes, sign in with a login from `lab/.env.remediation`, report the incident with environment `lab` and synthetic data, and follow the section "Remediation". With Playwright, `harness/browser/live.mjs` does the same.
 
 - The fault lasts until the service is restarted, at most 30 minutes. `python lab/remediation_demo.py fault --clear` ends it.
-- The shop stores about 1,000 records per minute. After about 90 minutes a company reaches the normal limit of 100,000; for longer demos raise `AEGIS_TELEMETRY_MAX_RECORDS` and `AEGIS_TELEMETRY_MAX_MB`.
+- **Storage:** the orders fill about 2.6 MB and 1,200 records per minute (measured on 28 December 2026). The normal limit of 100 MB per company would be reached after about 38 minutes, at the end of the first run. AEGIS then refuses new telemetry, and the recovery check would lack data. That is why step 2 raises the limits.
 - On Linux without Docker Desktop, add `--host 0.0.0.0` to the backend so that the shop can reach it.
