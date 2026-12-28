@@ -1,5 +1,5 @@
 // The Workbench in a real browser, against real servers and a real database. See README.md in this folder.
-// Usage: node harness/browser/check.mjs WEB_URL SEED.json SCREENSHOT_DIR PART...     Parts: flow roles decisions data phone storage
+// Usage: node harness/browser/check.mjs WEB_URL SEED.json SCREENSHOT_DIR PART...     Parts: flow roles decisions data phone pages storage
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -324,6 +324,22 @@ const PARTS = {
       }
       if (name === "tablet") await shot(p, "27-tablet");
       await p.context().close();
+    }
+  },
+
+  /** The other pages on small screens: nothing sticks out, and the browser reports no error. */
+  async pages() {
+    for (const [size, width, height] of [["phone", 390, 844], ["small phone", 320, 640], ["tablet", 820, 1180]]) {
+      for (const [path, word, who] of [["", "AEGIS", null], ["login", "Sign in", null], ["dashboard", "Platform confidence", "owner"], ["telemetry", "Services (", "owner"], ["company", "People (", "owner"]]) {
+        const p = await as(who, { viewport: { width, height }, hasTouch: true, isMobile: width < 500 });
+        await p.goto(`${WEB}/${path}`);
+        await p.getByText(word).first().waitFor({ state: "attached" });
+        await p.waitForTimeout(500);
+        const wide = await p.evaluate((screen) => document.documentElement.scrollWidth - screen, width);
+        ok(`${size}: /${path} is not wider than the screen, no error in the browser`, wide <= 0 && !p.errors.length);
+        if (wide > 0 || p.errors.length) console.log("    ", wide, p.errors);
+        await p.context().close();
+      }
     }
   },
 
