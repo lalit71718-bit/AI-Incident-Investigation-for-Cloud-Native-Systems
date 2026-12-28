@@ -1,6 +1,41 @@
-# Demo script, feature by feature
+# Demo script
 
-One section per feature: how to check it, what to say, and what not to claim. A feature is added here only after it works in the platform.
+First the [mentor demo in 10 minutes](#mentor-demo-in-10-minutes), then every feature by itself: how to check it, what to say, and what not to claim. A feature is added here only after it works in the platform.
+
+## Mentor demo in 10 minutes
+
+**Everything runs on your computer.** The live site is an older version and cannot show steps 3 to 8.
+
+| When | Prepare |
+|---|---|
+| The day before | Build the website with an internet connection. Do the whole demo once. Take a screenshot of every step, as a plan B |
+| 40 minutes before | Start the database, the API, the website and the test shop ([lab/README.md](../lab/README.md)). The rules need about 25 minutes of normal orders to compare with |
+| 5 minutes before | Sign in. Open the Dashboard, the Telemetry page and the Workbench in three tabs. Close everything else |
+| Just before step 1 | Start the fault, so that enough failed orders have arrived by step 4. Check this timing in the rehearsal |
+
+| Step | Minutes | Show | Say |
+|---|---|---|---|
+| 1 | 1 | Landing page | "When a cloud system breaks, engineers search logs by hand. An AI can guess fast, but it can also invent a cause. AEGIS shows proof for everything it says." |
+| 2 | 1 | Dashboard | "First we are honest: this page shows what is proven and what is not." |
+| 3 | 1 | Telemetry page | "This is our test shop with four services. It sends logs, metrics and traces all the time. The data is synthetic, and the page says so." |
+| 4 | 1 | Report the incident in the Workbench | "Payments in our shop have started to fail. A person reports it. AEGIS does not detect it by itself yet." |
+| 5 | 2 | Run Investigation: observed facts, suspected cause, service map | "No AI model here, only fixed rules. Three services have errors, but the trouble starts in payment. The other two are only affected." |
+| 6 | 1 | Click a small label like R1, then the checksum | "Every sentence has proof. This is the original record. The checksum shows that nobody changed it." |
+| 7 | 1 | Confirm the cause, then approve the repair | "AEGIS waits. A person must confirm the cause and approve the repair." |
+| 8 | 1 | Dry run, restart, recovery check | "The dry run changes nothing. Then one service restarts, only in our test shop. A restart is not proof, so AEGIS checks new telemetry." |
+| 9 | 1 | Report, then the limits | "What is missing: real company data, automatic detection, and Stage 4. We would like your advice on what to do first." |
+
+**The recovery check needs about 5 minutes of new orders, and the whole repair about 13 minutes.** So run one full repair before the mentor arrives, and show its finished result in step 8.
+
+**If something goes wrong**
+
+| Problem | Do |
+|---|---|
+| "Insufficient evidence" | Say: "This is an honest answer: AEGIS does not guess." Then open the finished run from before |
+| The test shop does not start | Show steps 5 to 9 with the finished run from before |
+| The computer fails | Use the screenshots |
+
+**Do not claim:** automatic detection, use in production, accuracy on real systems, or that the restart is proven to be the reason for the recovery.
 
 ## Feature 1: service map
 
@@ -93,3 +128,66 @@ One section per feature: how to check it, what to say, and what not to claim. A 
 - That email addresses are verified, or that there is password reset or multi-factor sign-in. There is not, yet.
 - That it had an outside security audit. It has our own automated tests.
 - Use made-up company names, not real customers.
+
+## Feature 4: investigation of stored telemetry (Stage 2.2)
+
+![Suspected cause](screenshots/09-suspected-cause.png)
+
+**What it does.** AEGIS reads the logs, metrics and traces around the incident and compares them with the time before. Fixed rules find what is abnormal, follow the calls between the services, and name a suspected cause. No AI model is used, so the same data always gives the same answer.
+
+**Check it**
+1. **Workbench**, *Submit your own alert*, "Stored in AEGIS". Fill in the time. The form uses **your local time**; all other times on the page are **UTC**.
+2. **Run Investigation**. It takes a few seconds.
+3. Look at the four boxes: observed facts, suspected cause, confirmed by a person, acknowledged faults.
+4. Open **Service map**: suspected cause in black, affected services in pink.
+5. Click a small label such as `R1`. The saved evidence opens, and from there the original record.
+
+**Show it to the judges (about 60 seconds)**
+
+| Do | Say |
+|---|---|
+| Point at the first two boxes | "Facts and guesses are never mixed. Left is measured. Right is a suspicion." |
+| Point at the service map | "The gateway and the order service also have errors. But they only suffer, because payment fails." |
+| Open one label and the checksum | "You can check every sentence yourself." |
+
+**Likely questions**
+- *Why no AI here?* A rule gives the same answer every time, and everybody can check it. Gemini is still used for pasted text.
+- *What do the points mean?* How well the evidence fits. They are not the chance of being right.
+- *What if it does not know?* It says "insufficient evidence", and which data would help.
+- *How good is it?* 20 of 23 live test runs named the right cause, with no false alarm in 30 runs. All data was synthetic.
+
+**Do not claim**
+- That it was tested with real company data. It was not.
+- That it always names the kind of failure. A paused database is found, but called "errors" instead of "not reachable".
+
+## Feature 5: storage for saved evidence
+
+![Full storage](screenshots/14-storage-full.png)
+
+**What it does.** Every investigation saves its evidence, and AEGIS never deletes it. The page shows how much room is left: a notice from 80%, a warning from 95%, and "full" when no further investigation fits. Then a new run is refused before it starts, and all earlier results stay.
+
+**Say:** "Evidence is never thrown away in silence. When the storage is full, AEGIS says so and stops."
+
+**Check it:** [`harness/browser`](../harness/browser/README.md), part `storage`, at 80%, 95% and full.
+
+## Feature 6: repair and recovery check (Stage 3)
+
+> Written from the project handover of 28 December 2026. Compare the button names with the Stage 3 version before the demo.
+
+**What it does.** After a person has confirmed the cause, fixed rules recommend one of four allowed actions and explain the risk. An Owner, Admin, Manager or SRE approves or rejects with a reason; an approval lasts 60 minutes. The dry run checks five conditions and changes nothing. Then AEGIS can restart one service, only in the test shop. At the end it compares normal times, up to 5 minutes before and 5 minutes after the action.
+
+| Result | Meaning |
+|---|---|
+| Recovered | The new telemetry is normal again |
+| Partially recovered | Better, but not normal |
+| Not recovered | The trouble is still there, or came back |
+| Insufficient evidence | Not enough new telemetry to say |
+
+**Likely questions**
+- *Can AEGIS break our production?* No. It has no credentials for any cluster. The restart works only in our test shop on this computer.
+- *Can one person approve their own request?* Today yes. Approval by two people is an idea for Stage 4.
+- *How often did it work?* 4 of 4 live repairs were judged correctly: three recovered, and one "not recovered" when the fault came back.
+
+**Do not claim**
+- That the restart is proven to be the reason for the recovery.
+- That other faults were repaired live. Only failing requests in `payment-service` were tested.

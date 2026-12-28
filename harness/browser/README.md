@@ -21,7 +21,7 @@ AEGIS_BACKEND_URL=http://127.0.0.1:8000 BACKEND_URL=http://127.0.0.1:8000 npx ne
 ```
 
 ```bash
-python harness/browser/seed.py $TEST_DB http://127.0.0.1:8000 http://127.0.0.1:3000 seed.json && node harness/browser/check.mjs http://127.0.0.1:3000 seed.json shots roles data phone flow decisions
+python harness/browser/seed.py $TEST_DB http://127.0.0.1:8000 http://127.0.0.1:3000 seed.json && node harness/browser/check.mjs http://127.0.0.1:3000 seed.json shots roles data phone pages flow decisions
 ```
 
 ```bash
@@ -30,4 +30,4 @@ python harness/browser/fill.py $TEST_DB http://127.0.0.1:8000 http://127.0.0.1:3
 
 The last command again with `strong-warning` and `WANT=strong`, then with `full` and `WANT=full`. `seed.json` holds sessions of the test users: do not commit it.
 
-`next build` must run with the two backend addresses of `next start`. Three states are made by changing the server's answer on its way to the page, and the check says so in its output: late or expired data, a wrong checksum, and a record that was deleted meanwhile. The backend tests cover the real cases.
+`next build` must run with the two backend addresses of `next start`, and with an internet connection: it downloads the fonts from Google. Three states are made by changing the server's answer on its way to the page, and the check says so in its output: late or expired data, a wrong checksum, and a record that was deleted meanwhile. The backend tests cover the real cases.
