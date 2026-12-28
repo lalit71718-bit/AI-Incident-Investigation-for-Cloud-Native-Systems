@@ -150,7 +150,7 @@ Use invented companies and data only.
 
 ## Known and accepted for staging
 
-- Malformed requests outside the repair can give a server error ([limitations](../README.md#limitations)). It decides nothing and stores nothing, but should be corrected before production.
+- The shared sign-in limit (60 per minute) can still be used up by somebody who calls the API directly and invents visitor addresses ([limitations](../README.md#limitations)).
 - The benchmark limitation S05.
 - `/docs` and `/openapi.json` can be read without a login.
 - Free servers sleep. The first request can take about a minute.

@@ -297,7 +297,7 @@ The order is fixed: [ROADMAP.md](docs/ROADMAP.md). Evidence for each stage: [mil
 - A recovery is watched for 5 minutes. A later relapse is not noticed.
 
 **Security and operation**
-- **Malformed requests outside the repair:** sign-in, new incidents, new companies and decisions can answer very deeply nested data or characters that cannot be stored with a server error (500) instead of a clear refusal. The repair addresses refuse them correctly.
+- **Shared request limits:** one visitor cannot use up the shared sign-in limit through the website. Somebody who calls the API directly and invents a new visitor address for every request, or who has many addresses, still can. Five wrong passwords a minute also block that one account for up to a minute.
 - Refused steps of a repair have no limit in the audit log.
 - No password reset, email verification or multi-factor sign-in. Anyone can create an account.
 - Request limits live in the memory of one server, and two backends must not run migrations at the same time.

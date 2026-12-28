@@ -118,6 +118,65 @@ def test_login_attempts_are_throttled_per_email(client):
     assert codes[:5] == [401] * 5 and codes[5:] == [429, 429]
 
 
+def login(c, ip, email="ana@example.com", pw=PW):
+    return c.post("/api/auth/login", json={"email": email, "password": pw}, headers={"x-forwarded-for": ip}).status_code
+
+
+def test_one_visitor_cannot_block_the_login_of_others(client):
+    """Before, every refused attempt used up the limit that all visitors share: 60 attempts by one visitor, and nobody could sign in."""
+    signup(client)
+    client.cookies.clear()
+    codes = [login(client, "6.6.6.6", f"q{n}@example.com") for n in range(200)]
+    assert codes == [401] * 10 + [429] * 190
+    assert login(client, "7.7.7.7") == 200
+    assert login(client, "6.6.6.6") == 429  # the visitor's own limit still holds, also with the right password
+
+
+def test_attempts_refused_for_one_account_do_not_block_other_accounts(client):
+    signup(client)
+    client.cookies.clear()
+    codes = [login(client, f"6.6.6.{n}", "bob@example.com") for n in range(100)]
+    assert codes == [401] * 5 + [429] * 95
+    assert login(client, "7.7.7.7") == 200
+
+
+def test_the_shared_login_limit_still_holds(client):
+    """Many visitors, or one who invents addresses, still get at most 60 attempts per minute together. What is refused then costs a person none of their own attempts."""
+    signup(client)
+    client.cookies.clear()
+    codes = [login(client, f"8.8.{n}.1", f"q{n}@example.com") for n in range(70)]
+    assert codes == [401] * 60 + [429] * 10
+    assert [login(client, "7.7.7.7") for _ in range(20)] == [429] * 20
+    hits = guard.limiter._hits
+    assert len(hits["login:global"]) == 60 and "login:7.7.7.7" not in hits and "login:email:ana@example.com" not in hits
+
+
+def test_refused_sign_ups_do_not_block_others(client):
+    codes = [client.post("/api/auth/signup", json={}, headers={"x-forwarded-for": "6.6.6.6"}).status_code for _ in range(60)]
+    assert codes == [400] * 5 + [429] * 55
+    assert signup(client).status_code == 201
+
+
+def test_several_limits_count_an_attempt_together(monkeypatch):
+    r = guard.RateLimiter()
+    now = [1000.0]
+    monkeypatch.setattr(guard.time, "monotonic", lambda: now[0])
+    both = lambda who: r.check_all([(who, 2), ("all", 3)])
+    assert [both("a"), both("a")] == [0, 0] and both("a") == 61 and len(r._hits["all"]) == 2
+    assert both("b") == 0 and both("b") > 0 and len(r._hits["b"]) == 1
+    now[0] += 60
+    assert both("b") == 0 and len(r._hits["all"]) == 1
+
+
+def test_at_most_the_limit_when_many_try_at_once():
+    from concurrent.futures import ThreadPoolExecutor
+
+    r = guard.RateLimiter()
+    with ThreadPoolExecutor(16) as pool:
+        got = list(pool.map(lambda n: r.check_all([(f"v{n % 40}", 10), ("all", 60)]), range(800)))
+    assert got.count(0) == 60 and len(r._hits["all"]) == 60 and sum(len(q) for k, q in r._hits.items() if k != "all") == 60
+
+
 def test_public_deployment_requires_login_unless_switched_off(monkeypatch):
     monkeypatch.delenv("AEGIS_REQUIRE_AUTH", raising=False)
     monkeypatch.delenv("AEGIS_PUBLIC", raising=False)

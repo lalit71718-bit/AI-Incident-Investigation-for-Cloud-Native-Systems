@@ -30,7 +30,7 @@ Set by `render.yaml` (`AEGIS_PUBLIC=1`), tested in `backend/tests/test_public.py
 | Evaluation run disabled | on | it makes many model calls; run it locally |
 | Request body limit | 256 KB | no huge pastes |
 | Login required for every API call except health and sign-in | on (`AEGIS_REQUIRE_AUTH=1`) | strangers cannot use the model or write to the database without an account |
-| Login throttling | 10 per minute per visitor and 5 per email per minute | password guessing |
+| Login throttling | 10 per minute per visitor, 5 per email and 60 for all visitors together. A refused attempt counts for none of them, so one visitor cannot use up the shared limit | password guessing |
 | Redaction before model and before the browser | always | secrets in pasted text |
 
 Login: email and password accounts (salted scrypt hashes, server-side sessions, HttpOnly cookies). Anyone can create an account, so login identifies users and audit entries but does not restrict who may use the demo. An optional shared demo account is created at start-up when `AEGIS_DEMO_EMAIL` and `AEGIS_DEMO_PASSWORD` are set in Render's settings (never in the repository).

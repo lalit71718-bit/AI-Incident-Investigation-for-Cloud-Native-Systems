@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import auth, db, guard, repo
+from . import auth, body, db, guard, repo
 from .tenancy import RANK, ROLES, AccessError, Ctx, current, require, set_cookie
 
 router = APIRouter(prefix="/api")
@@ -21,17 +21,12 @@ def _bad(message: str, status: int = 400):
     return AccessError(status, message, "invalid")
 
 
-async def _body(request: Request) -> dict:
-    try:
-        b = await request.json()
-    except ValueError:
-        b = None
-    if not isinstance(b, dict):
-        raise _bad("invalid JSON")
-    return b
+_body = body.read
 
 
 def _name(value, what: str) -> str:
+    if isinstance(value, (dict, list)):
+        raise _bad(f"{what} must be text.")
     n = " ".join(str(value or "").split())
     if not 2 <= len(n) <= 80:
         raise _bad(f"{what} must have 2 to 80 characters.")
@@ -46,7 +41,7 @@ def _uuid(value) -> str:
 
 
 def _role(value) -> str:
-    if value not in ROLES:
+    if not isinstance(value, str) or value not in ROLES:
         raise _bad("Unknown role.")
     return value
 
