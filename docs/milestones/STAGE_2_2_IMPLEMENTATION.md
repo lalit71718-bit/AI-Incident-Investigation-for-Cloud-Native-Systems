@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status, 28 December 2026 | **Built and verified on one development machine. Not marked complete:** one benchmark target was missed (S05), see [Open points](#open-points) |
-| Branch | `claude/inspiring-bell-fq1dtu`. Not pushed, not deployed |
+| Status, 28 December 2026 | **Accepted by the owner with a known limitation and closed** at commit `f4e5cca`. Built and verified on one development machine. One benchmark target was missed (S05) and stays missed: see [Open points](#open-points). No result was changed for the acceptance |
+| Branch | `claude/inspiring-bell-fq1dtu`, on GitHub at `f4e5cca`. Not merged into `main` or `staging`, not deployed |
 | Baseline | `797153c` (Stage 2.1) |
 | Data | Only synthetic. Nothing here shows accuracy on real systems |
 
@@ -130,7 +130,7 @@ Section 17 of the design. "Tests" means `backend/tests`.
 
 ## Open points
 
-1. **S05, a paused database** is named as "errors", not as "not reachable". The shop reports `couldn't get a connection after 2.00 sec`, which can also mean that all connections are busy. A fix needs a decision.
+1. **S05, a paused database** is named as "errors", not as "not reachable". The shop reports `couldn't get a connection after 2.00 sec`, which can also mean that all connections are busy. **Accepted limitation:** all 3 live runs of S05 named the paused database `db:postgresql` with the failure "errors" and low confidence. The place is right, the kind of failure is not.
 2. **No independent variants.** All unseen scenarios come from Claude's generator.
 3. **No real data.** Neither accuracy nor usefulness on a real company's systems is measured.
 4. **Neon is not measured.** All timings are from a local PostgreSQL; the free Neon plan is slower.

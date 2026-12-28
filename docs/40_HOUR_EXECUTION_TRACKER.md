@@ -63,7 +63,7 @@ The proofs in this table come from one development machine. The main functions w
 
 ## Stage 2.2: Investigation Intelligence
 
-Steps 0 to 7 are done on a development machine; nothing is pushed or deployed. Results, the acceptance checklist and open points: [milestone record](milestones/STAGE_2_2_IMPLEMENTATION.md). The stage waits for the owner's decision about the missed S05 target.
+Steps 0 to 7 are done on a development machine; nothing is deployed. Results, the acceptance checklist and open points: [milestone record](milestones/STAGE_2_2_IMPLEMENTATION.md). The owner accepted the stage on 28 December 2026 at commit `f4e5cca`, with the missed S05 target as a known limitation.
 
 ## Stages 2.3, 3 and 4
 
