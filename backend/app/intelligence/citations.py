@@ -140,8 +140,9 @@ class Book:
         return [*out[:6], *(("record", i, n) for n, i in enumerate(x.ids))]
 
     def service(self, o: str) -> list:
-        """What is known about its requests, or how much it sent."""
-        return self.ids("steps", o, window=("incident",)) or self.ids("requests", o, window=("incident",)) or [c for s in ("traces", "metrics", "logs") for c in self.ids("coverage", o, s, window=("incident",))]
+        """What is known about its requests, or how much it sent. A part that sends nothing itself, like a database, and was not called during the incident: the calls before it."""
+        now = self.ids("steps", o, window=("incident",)) or self.ids("requests", o, window=("incident",)) or [c for s in ("traces", "metrics", "logs") for c in self.ids("coverage", o, s, window=("incident",))]
+        return now or self.ids("steps", o) or self.ids("requests", o) or [("item", r["id"]) for r in self.tables["calls"] if o in (r["caller"], r["target"])][:6]
 
     def traces(self, some) -> list:
         return [("trace", t, n) for n, t in enumerate(some)]
