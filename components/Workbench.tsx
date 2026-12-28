@@ -71,7 +71,12 @@ function resultOf(d: SavedRun): Result | null {
   return r ? { ...(r as unknown as Pick<Result, "hypotheses" | "steps" | "outcome" | "outcomeReason" | "analysis">), investigationId: d.run.id, mode: "telemetry", note: d.run.note ?? undefined, redactions: 0, tokensApprox: 0, latencyMs: d.run.latencyMs, telemetry: [] } : null;
 }
 
-export function Workbench({ user = null, org = null, orgs = [] }: { user?: { email: string; name: string } | null; org?: Org | null; orgs?: OrgRef[] }) {
+/** A saved run of a reported incident (pasted lines, an alert or a live check). */
+function reported(d: SavedRun): Result {
+  return { investigationId: d.run.id, mode: d.run.mode as Result["mode"], model: d.run.model ?? undefined, note: d.run.note ?? undefined, failed: d.run.failed, outcome: (d.run.outcome ?? undefined) as Result["outcome"], redactions: 0, tokensApprox: 0, latencyMs: d.run.latencyMs, steps: d.run.steps ?? [], hypotheses: (d.run.hypotheses ?? []) as Hyp[], telemetry: (d.telemetry ?? []) as Item[] };
+}
+
+export function Workbench({ user = null, org = null, orgs = [], start }: { user?: { email: string; name: string } | null; org?: Org | null; orgs?: OrgRef[]; start?: string }) {
   const api = useMemo(() => makeApi(org?.id), [org?.id]);
   // Only hides what the server would refuse anyway. Without login there are no roles.
   const can = (permission: string) => !org || org.permissions.includes(permission);
@@ -108,12 +113,13 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
       setIncidents(d.incidents);
       setGemini(d.geminiConfigured);
       setBackend(d.backend === "fastapi");
-      setSel((cur) => select ?? (cur || d.incidents[0]?.id) ?? "");
-      setError("");
+      const linked = d.incidents.some((i: Incident) => i.id === start) ? start : undefined;
+      setSel((cur) => select ?? (cur || linked || d.incidents[0]?.id) ?? "");
+      setError(start && !linked ? "The incident of this link is not in this company. If you belong to another company, choose it at the top of the page." : "");
     } catch (e) {
       setError(`Could not load incidents. ${(e as Error).message}`);
     }
-  }, [api]);
+  }, [api, start]);
 
   useEffect(() => {
     loadIncidentList();
@@ -148,6 +154,11 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
       if (wanted.current !== id) return;
       setSaved(d);
       if (d) setResult(resultOf(d));
+      else if (all[0]) {
+        const last: SavedRun = await api.get(`${base}/${all[0].id}`);
+        if (wanted.current !== id) return;
+        if (last.telemetry) setResult((cur) => cur ?? reported(last)); // a result that just arrived knows more
+      }
       setPicked(0);
     } catch (e) {
       if (wanted.current === id) setError(`Could not load the investigations. ${(e as Error).message}`);
@@ -189,6 +200,17 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
   function select(id: string) {
     if (id === sel) return;
     setSel(id); setResult(null); setRuns(null); setSaved(null); setLiveSteps([]); setRecovery(null); setCorrecting(false); setDecisionErr(""); setError("");
+  }
+
+  async function takeIt() {
+    const id = sel;
+    try {
+      const { ack } = await api.send("POST", `/api/incidents/${encodeURIComponent(id)}/ack`);
+      setIncidents((all) => all.map((i) => (i.id === id ? { ...i, ack } : i)));
+      refreshAudit(id);
+    } catch (e) {
+      setError((e as Error).message);
+    }
   }
 
   async function run() {
@@ -377,7 +399,7 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
           </section>
 
           <section id="overview" aria-label="Overview" className="panel min-w-0 p-6 xl:col-span-2">
-            {incident ? <IncidentOverview incident={incident} company={org?.name ?? null} runs={runs} saved={saved} gate={gate} entries={entries} pasted={result && !incident.scope ? result.telemetry.length : null} busy={loading || opening} onRun={(id) => loadRuns(sel, id)} /> : <p className="text-sm">{error ? "No incident is loaded." : "Loading…"}</p>}
+            {incident ? <IncidentOverview incident={incident} company={org?.name ?? null} runs={runs} saved={saved} gate={gate} entries={entries} pasted={result && !incident.scope ? result.telemetry.length : null} busy={loading || opening} onRun={(id) => loadRuns(sel, id)} onIt={backend && incident.source === "submitted" && can("investigate") ? takeIt : undefined} /> : <p className="text-sm">{error ? "No incident is loaded." : "Loading…"}</p>}
           </section>
 
           <section id="investigation" className="panel min-w-0 p-6 xl:col-span-2">

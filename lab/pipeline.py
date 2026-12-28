@@ -77,6 +77,7 @@ def push_release() -> str:
     git("fetch", "--quiet", "origin")
     git("checkout", "--quiet", "-B", "main", "origin/main")
     _copy("v1.1.0")
+    git("read-tree", "--empty")  # Git reads every file again. By size and time alone it can overlook that 1.0.0 became 1.1.0
     git("add", "-A")
     if not git("status", "--porcelain"):
         raise Stopped("Version 1.1.0 is on main already. Take it back first, in AEGIS or by hand: python lab/pipeline.py undo")

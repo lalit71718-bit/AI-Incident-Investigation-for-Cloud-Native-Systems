@@ -45,7 +45,7 @@ const SCALE = [
 
 type Company = { org?: Org | null; orgs?: OrgRef[] };
 
-export function AppHeader({ active, user, org = null, orgs = [] }: { active: "dashboard" | "workbench" | "telemetry" | "company"; user: { name: string; email: string } | null } & Company) {
+export function AppHeader({ active, user, org = null, orgs = [] }: { active: "dashboard" | "workbench" | "telemetry" | "monitoring" | "company"; user: { name: string; email: string } | null } & Company) {
   const link = (on: boolean) => `rounded-full px-3 py-2 text-xs font-bold transition sm:px-4 ${on ? "bg-[#050505] text-[#ece8dc]" : "text-[rgba(5,5,5,0.68)] hover:bg-[rgba(224,72,196,0.14)]"}`;
   return (
     <header className="border-b border-[rgba(5,5,5,0.09)] bg-[#f7f5ee]">
@@ -56,6 +56,7 @@ export function AppHeader({ active, user, org = null, orgs = [] }: { active: "da
             <Link href="/dashboard" className={link(active === "dashboard")} aria-current={active === "dashboard" ? "page" : undefined}>Dashboard</Link>
             <Link href="/workbench" className={link(active === "workbench")} aria-current={active === "workbench" ? "page" : undefined}>Workbench</Link>
             <Link href="/telemetry" className={link(active === "telemetry")} aria-current={active === "telemetry" ? "page" : undefined}>Telemetry</Link>
+            {org && <Link href="/monitoring" className={link(active === "monitoring")} aria-current={active === "monitoring" ? "page" : undefined}>Monitoring</Link>}
             {org && <Link href="/company" className={link(active === "company")} aria-current={active === "company" ? "page" : undefined}>Company</Link>}
           </nav>
         </div>

@@ -15,7 +15,7 @@ from test_remediation import MIN, SEC, ask, base, decide, dry, execute, investig
 from test_telemetry import fresh, two  # noqa: F401
 from test_tenancy import app  # noqa: F401
 
-from app import guard, opinion, webhook
+from app import alerts, guard, opinion, webhook
 from app.remediation import executor, recommend
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lab"))
@@ -281,13 +281,15 @@ def test_the_whole_cycle_in_git(repository):
     assert charge(p.BUILD, "upi") == "Paid Rs 499.00 by upi"
     bad = p.push_release()
     p.pipeline(bad)  # the tests of the developer pass: nobody tested UPI
-    assert p.live["commit"] == bad and p.live["version"] == "1.1.0" and charge(p.BUILD, "card:hdfc").endswith("HDFC Bank") and "IndexError" in charge(p.BUILD, "upi")
+    assert (p.live["commit"], p.live["version"]) == (bad, "1.1.0")
+    assert charge(p.BUILD, "card:hdfc") == "Paid Rs 499.00 by card, HDFC Bank" and "IndexError" in charge(p.BUILD, "upi")
     files, diff = p.changed(first, bad)
     assert "payment.py" in files and "+    bank = method.split" in diff and "test_payment" not in diff and "VERSION" not in diff
     out = p.take_back(bad)
-    assert out["takenBack"] == bad and out["version"] == "1.0.0" and p.live["commit"] == out["commit"] and charge(p.BUILD, "upi") == "Paid Rs 499.00 by upi"
+    assert (out["takenBack"], out["version"], out["commit"]) == (bad, "1.0.0", p.live["commit"])
+    assert charge(p.BUILD, "upi") == "Paid Rs 499.00 by upi"
     log_ = p.history()
-    assert log_.count("\n") == 2 and 'AEGIS: Take back "Print the bank name on the receipt"' in log_  # nothing was deleted from the history
+    assert [x.split(": ", 1)[1] for x in log_.splitlines()] == ['Take back "Print the bank name on the receipt"', "Print the bank name on the receipt", "Payment service 1.0.0"]  # nothing was deleted from the history
     assert p.git("rev-parse", "origin/main", cwd=p.BUILD) == out["commit"] and p.told[-1][4] == f"takes back {bad[:7]}"
     again = p.push_release()  # for the next demo
     p.pipeline(again)
@@ -396,12 +398,14 @@ def test_an_alert_with_a_connection_key_opens_an_incident_with_stored_telemetry(
     a, b = bad_release
     monkeypatch.delenv("AEGIS_WEBHOOK_TOKEN", raising=False)
     guard.limiter.reset()
-    head = {"authorization": f"Bearer {a.conn['key']}"}
+    head, told = {"authorization": f"Bearer {a.conn['key']}"}, []
+    monkeypatch.setattr(alerts, "opened", lambda *x: told.append(x))
     r = a.post(HOOK, json=firing((a.start + 5 * SEC).isoformat()), headers=head)
     assert r.status_code == 201, r.text
     a.iid = r.json()["incidentId"]
     again = a.post(HOOK, json=firing((a.start + 5 * SEC).isoformat()), headers=head)
     assert again.status_code == 200 and again.json() | {"created": True} == r.json()
+    assert [(x[0], x[1], x[3]) for x in told] == [(a.org, a.iid, "critical")]  # once, and only the people of this company
     inc = next(i for i in a.get("/api/investigate").json()["incidents"] if i["id"] == a.iid)
     assert inc["scope"] == {"start": (a.start + 5 * SEC).isoformat(), "end": None, "environment": "lab", "source": "synthetic"} and inc["alerts"] == ["api-gateway: Customers cannot order - 41% of the orders failed"]
     assert a.iid not in {i["id"] for i in b.get("/api/investigate").json()["incidents"]}

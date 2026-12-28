@@ -64,7 +64,7 @@ For the next run, wait 25 minutes with normal orders, then `release` again.
 
 AEGIS hides known patterns of secrets in it, like in every record. It never receives the name of the developer: the page shows what changed, not who is to blame.
 
-**The alert.** `POST /api/webhooks/alertmanager` accepts the format of the Prometheus Alertmanager. With the key of a telemetry connection as bearer token, the incident is opened in the company of that key, with the stored telemetry of its environment. The rule of the shop: [`lab/alert.py`](../lab/alert.py). A key that can send telemetry can now also open incidents; it can read nothing.
+**The alert.** `POST /api/webhooks/alertmanager` accepts the format of the Prometheus Alertmanager. With the key of a telemetry connection as bearer token, the incident is opened in the company of that key, with the stored telemetry of its environment. The rule of the shop: [`lab/alert.py`](../lab/alert.py). A key that can send telemetry can now also open incidents; it can read nothing. The incident is critical, so the team of this company also gets a message by email and in Slack, if these are set up ([MONITORING.md](MONITORING.md)).
 
 **The rules.** The points for a cause are the same as before and do not use releases. A release only decides which *action* is recommended:
 

@@ -17,7 +17,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from psycopg_pool import PoolTimeout
 
-from . import auth, auth_routes, config, db, guard, org_routes, platform_status, remediation_routes, repo, run_routes, telemetry_routes, webhook
+from . import alerts, auth, auth_routes, config, db, guard, live_checks, monitoring_routes, org_routes, platform_status, remediation_routes, repo, run_routes, telemetry_routes, webhook
 from . import body as json_body
 from .core import (
     LIMITS, TOO_LARGE, check_target, check_transition, compare_recovery, endless, gate_state, parse_telemetry_text, redact, redact_items, validate_intake,
@@ -42,9 +42,11 @@ async def lifespan(app: FastAPI):
         conn.commit()
     cleaner = asyncio.create_task(telemetry_routes.clean_forever())
     settler = asyncio.create_task(remediation_routes.settle_forever())
+    watcher = asyncio.create_task(live_checks.watch_forever())
     yield
     cleaner.cancel()
     settler.cancel()
+    watcher.cancel()
     db.close_pools()
 
 
@@ -56,6 +58,7 @@ app.include_router(org_routes.router)
 app.include_router(telemetry_routes.router)
 app.include_router(run_routes.router)
 app.include_router(remediation_routes.router)
+app.include_router(monitoring_routes.router)
 
 
 @app.exception_handler(AccessError)
@@ -253,6 +256,7 @@ async def submit_incident(request: Request, ctx: Ctx = Depends(require("incident
             repo.save_incident(conn, inc, "submitted", provenance={"origin": "user-submitted through the intake form"} | ({"severity": severity} if severity else {}), org_id=ctx.org_id, scope=scope)
             repo.add_audit(conn, ctx.org_id, inc["id"], "incident_submitted", f"Alert submitted: {inc['title']} ({f'stored telemetry of {scope["environment"]}, {scope["source"]}' if scope else f'{len(inc["telemetry"])} telemetry items'})", actor=ctx.email)
             conn.commit()
+        alerts.opened(ctx.org_id, inc["id"], inc["title"], severity, inc["alerts"])
         return {
             "incident": {"id": inc["id"], "title": inc["title"], "window": inc["window"], "alerts": inc["alerts"], "source": "submitted", "severity": severity} | ({"scope": repo.scope_json(scope)} if scope else {}),
             "parsedItems": len(inc["telemetry"]),
@@ -302,6 +306,8 @@ async def alertmanager_webhook(request: Request):
                 repo.save_incident(conn, inc, "submitted", provenance={"origin": "Alertmanager webhook"} | ({"severity": built["severity"]} if built["severity"] else {}), org_id=org, scope=scope)
                 repo.add_audit(conn, org, inc["id"], "incident_submitted", f"Alert webhook: {built['received']} firing alert(s) grouped into {len(inc['alerts'])} line(s); {what}", actor="alertmanager")
                 conn.commit()
+        if created:
+            alerts.opened(org, inc["id"], inc["title"], built["severity"], inc["alerts"])
         return JSONResponse({"created": created, "incidentId": inc["id"], "received": built["received"], "alerts": inc["alerts"], "telemetryItems": len(inc["telemetry"]), "skippedLines": built["skipped"]}, status_code=201 if created else 200)
 
     return await _in_thread(work)
