@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { makeApi } from "@/lib/api";
+import { SlackGroup, type SlackState } from "./SlackGroup";
 
 type Check = { id: string; name: string; url: string; state: "up" | "down" | "waiting"; since: string | null; incidentId: string | null; last: { at: string; ok: boolean; ms: number; said: string } | null };
-type Data = { checks: Check[]; canManage: boolean; maxChecks: number; alerts: { email: boolean; slack: boolean; emailReady: boolean; youGetThem: boolean; muted: boolean } };
+type Data = { checks: Check[]; canManage: boolean; maxChecks: number; alerts: SlackState & { email: boolean; emailReady: boolean; youGetThem: boolean; muted: boolean } };
 
 const field = "rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fffdf6] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#e048c4] disabled:opacity-60";
 const small = "!px-4 !py-2 text-xs disabled:opacity-60";
@@ -20,7 +21,6 @@ export function Monitoring({ orgId }: { orgId: string }) {
   const [done, setDone] = useState("");
   const [busy, setBusy] = useState(false);
   const [check, setCheck] = useState({ name: "", url: "" });
-  const [slack, setSlack] = useState("");
   const [removing, setRemoving] = useState<string | null>(null);
 
   const load = useCallback(async (quiet = false) => {
@@ -106,24 +106,7 @@ export function Monitoring({ orgId }: { orgId: string }) {
             </div>
 
             <h3 id="slack-group" className="mt-5 scroll-mt-24 text-sm font-bold">Your company&apos;s Slack group <span className="badge ml-1">{data.alerts.slack ? "Connected" : "Not connected"}</span></h3>
-            <p className="mt-1 text-sm">AEGIS posts there when something breaks, when someone takes it, and when a live check works again. Only your company&apos;s incidents go to this group.</p>
-            {data.canManage ? data.alerts.slack ? (
-              <button type="button" disabled={busy} className={`btn-secondary mt-2 ${small}`} onClick={() => alerts({ slackUrl: null }, "Slack is disconnected.")}>Disconnect Slack</button>
-            ) : (
-              <>
-                <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">
-                  <li>In your company&apos;s Slack, create a channel, for example <b>aegis-alerts</b>, and add your engineers.</li>
-                  <li>Open <a className="underline" href="https://api.slack.com/apps" target="_blank" rel="noreferrer">api.slack.com/apps</a>, choose <b>Create New App</b>, then <b>From scratch</b>. Name it AEGIS and choose your workspace.</li>
-                  <li>Open <b>Incoming Webhooks</b>, switch it on and add a new webhook for that channel.</li>
-                  <li>Copy the webhook address and paste it here.</li>
-                </ol>
-              <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); act(async () => { await api.send("PATCH", "/api/monitoring/alerts", { slackUrl: slack }); setSlack(""); return "Slack is connected. Send a test alert to try it."; }); }}>
-                <label className="max-w-full text-sm font-medium">Webhook address from Slack<br /><input required type="password" autoComplete="off" placeholder="https://hooks.slack.com/services/…" value={slack} onChange={(e) => setSlack(e.target.value)} className={`${field} mt-1 w-96 max-w-full`} /></label>
-                <button type="submit" disabled={busy} className={`btn-primary ${small}`}>Connect Slack</button>
-                <p className={`w-full text-xs ${muted}`}>Keep this address secret: whoever has it can post to your group. A normal invite link to Slack does not work here. AEGIS can post, but cannot read your messages.</p>
-              </form>
-              </>
-            ) : <p className="mt-1 text-sm">An owner or admin can connect it.</p>}
+            <SlackGroup orgId={orgId} slack={data.alerts} canManage={data.canManage} back="/monitoring" act={act} busy={busy} />
 
             {data.canManage && <div className="mt-6"><button type="button" disabled={busy} className={`btn-ink ${small}`} onClick={() => act(async () => {
               const { results } = (await api.send("POST", "/api/monitoring/alerts/test")) as { results: { to: string; ok: boolean; note: string }[] };

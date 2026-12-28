@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 import httpx
 
-from . import db, guard, mail
+from . import db, guard, mail, slack as slack_app
 
 log = logging.getLogger("aegis.alerts")
 logging.getLogger("httpx").setLevel(logging.WARNING)  # its INFO lines hold the whole address, and the Slack address is a secret
@@ -35,20 +35,24 @@ def later(fn, *args) -> None:
 
 
 def link(incident_id: str) -> str | None:
-    s = mail.settings()
-    return f"{s[2]}/workbench?incident={quote(incident_id, safe='')}" if s else None
+    web = mail.web_address()
+    return f"{web}/workbench?incident={quote(incident_id, safe='')}" if web else None
 
 
 def _slack_text(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def message(head: str, lines: list[str], to: str | None) -> dict:
+    body = "\n".join([f"*{_slack_text(head)}*", *(_slack_text(x) for x in lines), *([f"<{to}|Open in AEGIS>"] if to else [])])
+    return {"text": _slack_text(head), "blocks": [{"type": "section", "text": {"type": "mrkdwn", "text": body[:2900]}}]}
+
+
 def slack(url: str, head: str, lines: list[str], to: str | None = None) -> tuple[bool, str]:
     if not SLACK.fullmatch(url):
         return False, "The Slack address is not valid."
-    body = "\n".join([f"*{_slack_text(head)}*", *(_slack_text(x) for x in lines), *([f"<{to}|Open in AEGIS>"] if to else [])])
     try:
-        r = httpx.post(url, json={"text": _slack_text(head), "blocks": [{"type": "section", "text": {"type": "mrkdwn", "text": body[:2900]}}]}, timeout=10)
+        r = httpx.post(url, json=message(head, lines, to), timeout=10)
     except httpx.HTTPError as e:
         log.warning("slack message not sent: %s", type(e).__name__)
         return False, "Slack could not be reached."
@@ -81,6 +85,11 @@ def email(company: str, to: str, head: str, lines: list[str], url: str | None) -
     return mail.post(to, f"[{company}] {head}", _html(company, head, lines, url), "alert")
 
 
+def to_slack(org_id: str, url: str | None, head: str, lines: list[str], to: str | None = None) -> tuple[bool, str] | None:
+    """Through the connected channel, or else the pasted address. None: neither is there."""
+    return slack_app.post(org_id, head, lines, to) or (slack(url, head, lines, to) if url else None)
+
+
 def send(org_id: str, incident_id: str, head: str, lines: list[str], *, emails: bool = True) -> None:
     with db.read() as conn:
         s = conn.execute("SELECT o.name, coalesce(a.email_on, true) AS email_on, a.slack_url FROM organizations o LEFT JOIN alert_settings a ON a.org_id=o.id WHERE o.id=%s", (org_id,)).fetchone()
@@ -90,8 +99,11 @@ def send(org_id: str, incident_id: str, head: str, lines: list[str], *, emails: 
     if not s:
         return
     to = link(incident_id)
-    if s["slack_url"] and not guard.limiter.check(f"alert-slack:{org_id}", 100, DAY):
-        slack(s["slack_url"], f"{s['name']}: {head}", lines, to)
+    if not guard.limiter.check(f"alert-slack:{org_id}", 100, DAY):
+        try:
+            to_slack(org_id, s["slack_url"], f"{s['name']}: {head}", lines, to)
+        except Exception as e:  # noqa: BLE001  the emails must still go out
+            log.warning("slack message not sent: %s", type(e).__name__)
     if emails and s["email_on"]:
         for p in people:
             email(s["name"], p["email"], head, lines, to)
