@@ -65,6 +65,10 @@ The proofs in this table come from one development machine. The main functions w
 
 Steps 0 to 7 are done on a development machine; nothing is deployed. Results, the acceptance checklist and open points: [milestone record](milestones/STAGE_2_2_IMPLEMENTATION.md). The owner accepted the stage on 28 December 2026 at commit `f4e5cca`, with the missed S05 target as a known limitation.
 
-## Stages 2.3, 3 and 4
+## Stage 3: Remediation and Recovery
 
-Not started. See [ROADMAP.md](ROADMAP.md).
+Implemented and tested on a development machine, waiting for the owner's review; nothing is deployed. Results, limits and corrections: [milestone record](milestones/STAGE_3_IMPLEMENTATION.md).
+
+## Stages 2.3 and 4
+
+Not started. Stage 2.3 is deferred by decision of the owner. See [ROADMAP.md](ROADMAP.md).

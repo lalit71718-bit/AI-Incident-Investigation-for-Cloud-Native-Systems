@@ -1,0 +1,86 @@
+# Stage 3 (Remediation and Recovery): implementation and verification
+
+| | |
+|---|---|
+| Status, 28 December 2026 | **Implemented and tested on one development machine. Waiting for the owner's review.** Not pushed, not deployed |
+| Branch | `stage-3-remediation`, on top of `f4e5cca` (Stage 2.2) |
+| Data | Only synthetic, from the isolated test shop. Nothing here shows how it works on real systems |
+
+How it works: [STAGE_3_REMEDIATION.md](../STAGE_3_REMEDIATION.md). Run the demo: [lab/README.md](../../lab/README.md#remediation-demo).
+
+## Live demonstration
+
+Three runs with the real test shop: real containers, real OpenTelemetry data, a real restart by Docker. Each began with 25 minutes of normal orders, then `payment-service` failed 60% of its requests. AEGIS was told only the time and the environment.
+
+| Run | After the restart | Failed requests of `payment-service`, 5 minutes before → after | Result of AEGIS |
+|---|---|---|---|
+| 1, through the API | the fault was gone | 240 of 400 → 0 of 400 | **Recovered** ([report](../results/stage3/recovered.md)) |
+| 2, through the API | the fault came back, as with a broken release | 240 of 400 → 240 of 400 | **Not recovered**, although the restart itself succeeded ([report](../results/stage3/not-recovered.md)) |
+| 3, in the browser | the fault was gone | @RUN3@ | @V3@ |
+
+The numbers of runs 1 and 2 were counted again from the raw records in the database; the difference is at most one request at the edge of a period.
+
+In each API run a developer tried to approve and was refused, and the owner tried to execute without an approval and was refused.
+
+"Partially recovered" and "Insufficient evidence" were tested with exact stored telemetry in PostgreSQL, not with the live shop.
+
+![Recovery check in the Workbench](../screenshots/08-remediation-recovered.png)
+
+## Requirements
+
+| Feature | Status |
+|---|---|
+| Recommendation with evidence, risk and side effects | Implemented and tested |
+| List of allowed actions | Implemented and tested. **One action can be executed**; three are dry run only |
+| Approval, rejection, cancellation, roles | Implemented and tested |
+| Dry run | Implemented and tested |
+| Execution in the isolated test shop | Implemented and tested, live |
+| Audit log and history | Implemented and tested |
+| Recovery check, four results | Implemented and tested; two of the four also live |
+| Final report, Markdown and JSON | Implemented and tested |
+| Section in the Workbench, desktop and phone | Implemented and tested |
+| Migration 012: new database, upgrade from Stage 2.2, removal | Implemented and tested on PostgreSQL 16 |
+
+## Tests
+
+| Test | Result |
+|---|---|
+| All backend tests, each file with its own database | 1080 passed, 0 failed, 0 skipped. 81 of them are new |
+| Browser checks, desktop and phone | 105 of 105. 24 are new |
+| Logic of the pages (Node) | all passed. 6 are new |
+| Stage 2.2 end to end | 44 of 44 |
+| Tests of the benchmark tools | 84 passed |
+| Type check, production build, secret scan | passed |
+
+No file of the Stage 2.2 engine, benchmark, test shop or older migrations was changed. The benchmark was not run again.
+
+Security and company tests: another company sees "not found" for every address, also with a foreign request under its own incident; each role is tested; each step of the approval is tested as missing; four executions at once restart once; the agent refuses every operation, service or text that is not on its list; the database refuses an execution without an approval even without the program.
+
+## Corrected during the work
+
+| Found by | Problem | Correction |
+|---|---|---|
+| Baseline test run | Test files shared one database and disturbed each other: 33 failures and 27 errors on the unchanged Stage 2.2 code, in one process | Every test file has its own database. No application error |
+| Live shop | A service that writes only errors is silent when it is well. This counted as missing telemetry | Silence counts only against the number of lines to be expected from normal times |
+| Reading the first live report | A simulation and a real execution had unclear labels, and "before" had two meanings | Clear labels and "in normal times" |
+| Own review | Two executions at nearly the same time in one environment could both pass the rule "watched to its end" | Checked again under a lock, with a test |
+| Own review | Refused attempts for lack of rights were not in the audit log | They are now, except those of auditors |
+
+## Known limits
+
+- **One action, one place.** Only the restart, only in the test shop, only for one company and environment per server. The other actions would need a safe connection that does not exist.
+- **Same service, same fault in all live runs:** errors in `payment-service`. Slow, CPU, memory and stopped services were tested with stored telemetry or fixed rules only.
+- **A paused database** is still not recognised as "not reachable" (S05, known from Stage 2.2). For databases AEGIS executes nothing.
+- A recovery is judged over 5 minutes. A later relapse is not noticed; the check can be repeated, but it always looks at the same 5 minutes.
+- The result shows that the trouble ended after the action, not that it ended because of it.
+- One person may request and approve. The report says so; a rule for two people is a decision for the owner.
+- An auditor's refused attempts are not in the audit log, as before in AEGIS.
+- An older browser check ("the second person is refused…", Stage 2.2) failed once in 6 runs. It reads the list while it is loading again. Not changed.
+- The live runs used raised telemetry limits (400,000 records), because the shop ran for about two hours.
+
+## Before a release
+
+1. The owner accepts this stage.
+2. `main` and `staging` on GitHub do not contain Stage 2.2 yet. Stage 3 builds on it.
+3. Backup of the database, then migration 012 (it only adds tables).
+4. Leave the four `AEGIS_DEMO_CONTROL_…` settings empty on Render. Then everything works except the execution.

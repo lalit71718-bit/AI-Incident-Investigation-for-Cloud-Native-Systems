@@ -125,7 +125,7 @@ def markdown(r: dict) -> str:
         out += [f"| {_md(s['service'])} | {s['label']} | {_md(s['before'])} | {_md(s['after'])} | {s['state']} |" for s in check["signals"]]
         if check["evidence"]:
             out += ["", "Examples of the stored records behind this:", ""]
-            points(f"record {e['record']} ({e['window']}, {_at(e['at'])}) {e['service']}: {e['text']}{'' if not e['status'] else ', status ' + e['status']}" for e in check["evidence"][:10])
+            points(f"record {e['record']} ({e['window']}, {_at(e['at'])}) {e['service']}: {e['text']}{'' if not e['status'] else ', status ' + e['status']}" for name in ("before", "after") for e in [e for e in check["evidence"] if e["window"] == name][:6])
     else:
         out.append(_md(r["finalStatus"]["reason"]))
     head("8. Remaining risks")
