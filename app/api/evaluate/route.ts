@@ -27,7 +27,7 @@ export async function POST(request: Request) {
 
 async function evaluate(override: string | null) {
   const key = process.env.GEMINI_API_KEY;
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const priceIn = process.env.GEMINI_PRICE_IN_PER_M ? Number(process.env.GEMINI_PRICE_IN_PER_M) : undefined;
   const priceOut = process.env.GEMINI_PRICE_OUT_PER_M ? Number(process.env.GEMINI_PRICE_OUT_PER_M) : undefined;
 

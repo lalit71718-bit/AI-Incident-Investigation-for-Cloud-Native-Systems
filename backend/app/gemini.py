@@ -42,11 +42,15 @@ def _delay(attempt: int, retry_after: str | None) -> float:
     return min(BASE_DELAY_S * 2**attempt, MAX_DELAY_S)
 
 
-def call_gemini(prompt: str, key: str, model: str, *, client: httpx.Client | None = None, sleep=time.sleep) -> GeminiReply:
+def call_gemini(prompt: str, key: str, model: str, *, client: httpx.Client | None = None, sleep=time.sleep, within_s: float | None = None) -> GeminiReply:
+    """`within_s`: a person is waiting, so no request and no pause goes on after this many seconds."""
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     own = client is None
     client = client or httpx.Client(timeout=60)
     retries, waited, statuses, calls = 0, 0.0, [], []
+    began = time.monotonic()
+    left = lambda: float("inf") if within_s is None else within_s - (time.monotonic() - began)  # noqa: E731
+    last = lambda attempt, pause: attempt == MAX_ATTEMPTS - 1 or pause >= left() - 1  # noqa: E731
     try:
         for attempt in range(MAX_ATTEMPTS):
             t0 = time.monotonic()
@@ -56,13 +60,14 @@ def call_gemini(prompt: str, key: str, model: str, *, client: httpx.Client | Non
                     url,
                     headers={"x-goog-api-key": key},
                     json={"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1}},
+                    **({} if within_s is None else {"timeout": max(1.0, min(60.0, left()))}),
                 )
             except httpx.TransportError as e:  # network error: treat like a temporary failure
                 statuses.append(0)
                 calls.append(from_rest(model, 0, ms()))
-                if attempt == MAX_ATTEMPTS - 1:
-                    raise GeminiError(f"Gemini request failed (network: {type(e).__name__})", 0, retries, waited, calls) from e
                 d = _delay(attempt, None)
+                if last(attempt, d):
+                    raise GeminiError(f"Gemini request failed (network: {type(e).__name__})", 0, retries, waited, calls) from e
                 sleep(d)
                 waited += d
                 retries += 1
@@ -86,9 +91,9 @@ def call_gemini(prompt: str, key: str, model: str, *, client: httpx.Client | Non
             statuses.append(res.status_code)
             calls.append(from_rest(model, res.status_code, ms(), None, res.headers))
             if res.status_code == 429 or res.status_code >= 500:
-                if attempt == MAX_ATTEMPTS - 1:
-                    raise GeminiError(f"Gemini request failed (HTTP {res.status_code}) after {retries} retries", res.status_code, retries, waited, calls)
                 d = _delay(attempt, res.headers.get("retry-after"))
+                if last(attempt, d):
+                    raise GeminiError(f"Gemini request failed (HTTP {res.status_code}) after {retries} retries", res.status_code, retries, waited, calls)
                 sleep(d)
                 waited += d
                 retries += 1

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import body, db, repo
+from . import body, db, guard, opinion, repo
 from .intelligence import related, retrieval, snapshots
 from .intelligence.errors import RunError
 from .intelligence.run import Run
@@ -126,9 +126,30 @@ async def one_run(incident_id: str, run_id: str, ctx: Ctx = Depends(require("rea
                 raise _bad("Not found.", 404)
             shot = snapshots.load(conn, ctx.org_id, incident_id, run_id)
             late = retrieval.late(conn, ctx.org_id, shot["content"]["scope"]) if shot and shot["content"] else None
-        return {"run": r, "snapshot": shot, "lateRecords": late}
+            said = opinion.of_run(conn, ctx.org_id, run_id)
+        return {"run": r, "snapshot": shot, "lateRecords": late, "opinions": said, "gemini": opinion.status()}
 
     return await run_in_threadpool(work)
+
+
+@router.post("/incidents/{incident_id}/runs/{run_id}/opinion")
+async def second_opinion(incident_id: str, run_id: str, request: Request, ctx: Ctx = Depends(require("investigate"))):
+    """Asks Gemini about the saved evidence of one run. The answer is saved beside the run and changes nothing of it. A failed request is saved too, and is no error here."""
+    run_id = _uuid(run_id)
+    if wait := guard.check_rate(request, "investigate", *guard.investigate_limits()):
+        return refusal(RunError(429, "too_many", "Too many requests. Please wait a moment.", retryAfter=wait))
+
+    def work():
+        with db.read() as conn:
+            _incident(conn, ctx, incident_id)
+            if not repo.run_of(conn, ctx.org_id, incident_id, run_id):
+                raise _bad("Not found.", 404)
+        return {"opinion": opinion.ask(ctx, incident_id, run_id)}
+
+    try:
+        return await run_in_threadpool(work)
+    except RunError as e:
+        return refusal(e)
 
 
 @router.get("/incidents/{incident_id}/related")

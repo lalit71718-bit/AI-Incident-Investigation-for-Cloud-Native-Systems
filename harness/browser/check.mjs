@@ -1,5 +1,5 @@
 // The Workbench in a real browser, against real servers and a real database. See README.md in this folder.
-// Usage: node harness/browser/check.mjs WEB_URL SEED.json SCREENSHOT_DIR PART...     Parts: flow roles decisions data phone pages remediation storage
+// Usage: node harness/browser/check.mjs WEB_URL SEED.json SCREENSHOT_DIR PART...     Parts: flow roles decisions data phone pages remediation storage opinion (opinion needs api_stand_in.py)
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -154,6 +154,68 @@ const PARTS = {
     ok("pasted text still works as before, without timeline and related incidents", (await p.locator("#timeline, #related").count()) === 0 && (await text(p, "#evidence")).includes("ERROR timeout"));
     for (const [path, word] of [["dashboard", "Acme Shop"], ["telemetry", "Services ("], ["company", "Acme Shop"], ["", "AEGIS"]]) { await p.goto(`${WEB}/${path}`); await p.getByText(word).first().waitFor({ state: "attached" }); ok(`the page /${path} still opens`); }
     ok("no error in the browser", !p.errors.length); if (p.errors.length) console.log(p.errors);
+  },
+
+  /** The second opinion of Gemini, with a stand-in for Google's server. */
+  async opinion() {
+    const p = await as("sre"), box = "#second-opinion", id = seed.ids.twin;
+    const auditor = await as("auditor");
+    await open(auditor, id);
+    await ready(auditor);
+    ok("a role that may only read cannot ask", (await text(auditor, box)).includes("Your role can read opinions") && (await auditor.locator(box).getByRole("button").count()) === 0);
+    await open(p, id);
+    await ready(p);
+    const before = await text(p, "#overview");
+    ok("nothing is asked by itself, and the page says what is sent", (await p.getByTestId("opinion").count()) === 0 && (await text(p, box)).includes("Sends the saved evidence, with secrets removed, to Google"));
+    const ask = async (name) => {
+      const n = await p.getByTestId("opinion").count();
+      await p.locator(box).getByRole("button", { name }).click();
+      await p.waitForFunction((m) => document.querySelectorAll("[data-testid=opinion]").length === m, n + 1);
+      return p.getByTestId("opinion").first();
+    };
+    await p.locator(box).getByRole("button", { name: "Ask Gemini" }).click();
+    ok("the page says that it waits", (await text(p, box)).includes("This can take up to a minute"));
+    const one = p.getByTestId("opinion").first();
+    await one.waitFor();
+    let t = await one.innerText();
+    ok("a good answer: same as the rules, evidence exists, summary, doubts, next check, model and tokens", ["SAME ANSWER AS THE RULES", "payment-service answers with errors", "CITED EVIDENCE EXISTS", "GEMINI SAYS: HIGH CONFIDENCE", "DOUBTS", "What to check next:", "stand-in-for-tests", "tokens in", "asked by sre@example.com"].every((x) => t.includes(x)));
+    ok("an answer that agrees offers no second way to enter the cause", (await one.getByRole("button", { name: "Enter this cause myself" }).count()) === 0);
+    await one.getByRole("button", { name: /^Open evidence S/ }).first().click();
+    ok("its evidence opens the saved item", (await p.locator("dialog[open]").innerText()).includes("payment-service"));
+    await p.keyboard.press("Escape");
+    await shot(p, "40-opinion-same", box);
+    await accessible(p, "Second opinion");
+    ok("it is in the audit log", (await p.locator("main").innerText()).includes("[gemini_opinion] Second opinion of stand-in-for-tests: Gemini and the rules suspect the same cause"));
+    ok("it confirms nothing", (await text(p, "#overview")) === before && (await text(p, "#investigation")).includes("Nobody has confirmed a cause."));
+    t = await (await ask("Ask Gemini again")).innerText();
+    ok("a different answer is marked, with the invented item and the wrong number", ["DIFFERENT FROM THE RULES", "They disagree", "PARTLY SUPPORTED", "Gemini cited S999, which it was never given", "4711 ms is not in the collected data"].every((x) => t.includes(x)));
+    await shot(p, "41-opinion-different", box);
+    await p.getByRole("button", { name: "Enter this cause myself" }).click();
+    ok("a person can take it over, but has to save it", (await p.getByLabel("Correct service").inputValue()) === "order-service" && (await p.getByLabel("Correct cause").inputValue()) === "order-service is slow" && (await text(p, "#overview")) === before);
+    t = await (await ask("Ask Gemini again")).innerText();
+    ok("Gemini's limit: said, bounded, and the rules still stand", ["NO ANSWER", "HTTP 429", "tried 4 time(s)", "The result of the rules above does not depend on it."].every((x) => t.includes(x)) && (await text(p, "#investigation")).includes("80 of 100 evidence points"));
+    await shot(p, "42-opinion-failed", box);
+    t = await (await ask("Ask Gemini again")).innerText();
+    ok("an answer without the agreed form is not shown", t.includes("ANSWER NOT USABLE") && !t.includes("This is no JSON"));
+    await ask("Ask Gemini again");
+    ok("after five questions the page says so", (await text(p, box)).includes("Gemini was asked 5 times") && (await text(p, box)).includes("4 earlier opinions"));
+    await auditor.reload();
+    await open(auditor, id);
+    await ready(auditor);
+    ok("everybody in the company can read it", (await text(auditor, box)).includes("SAME ANSWER AS THE RULES"));
+    const m = await as("sre", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await open(m, id);
+    await ready(m);
+    await m.locator(`${box} summary`).click();
+    await accessible(m, "Second opinion on a phone");
+    await shot(m, "43-opinion-phone", box);
+    await p.route(/\/runs\/[0-9a-f-]{36}$/, async (r) => { const res = await r.fetch(), d = await res.json(); await r.fulfill({ response: res, json: { ...d, opinions: [], gemini: { ...d.gemini, available: false } } }); });
+    await p.reload();
+    await open(p, id);
+    await ready(p);
+    ok("without a key the page says so and the result stays", (await text(p, box)).includes("not set up on this server") && (await p.locator(box).getByRole("button").count()) === 0);
+    await p.unroute(/\/runs\/[0-9a-f-]{36}$/);
+    ok("no error in the browser", !p.errors.length && !m.errors.length && !auditor.errors.length); if (p.errors.length + m.errors.length) console.log(p.errors, m.errors);
   },
 
   /** Recommendation, roles, approval, rejection and dry run. This server has no test shop, so nothing can be executed; live.mjs does that. */
