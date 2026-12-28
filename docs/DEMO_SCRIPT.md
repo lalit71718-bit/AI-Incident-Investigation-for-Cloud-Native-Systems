@@ -22,9 +22,9 @@ bash harness/demo/demo.sh setup
 bash harness/demo/demo.sh start
 ```
 
-Open http://localhost:3000, create an account and a company with an invented name. Then **Telemetry**, tab **Connections**: any name, environment `lab`, kind of data "Synthetic demonstration". Copy the key and keep it in a private place: it is shown only once, and the shop needs it at every start. Lost it? "New key" on the same page makes another one.
+Open http://localhost:3000, create an account and a company with an invented name. Then **Telemetry**, tab **Connections**: any name, environment `lab`, kind of data "Synthetic demonstration". Copy the key; it is shown only once. Lost it? "New key" on the same page makes another one; then also delete the old line in `.env.demo`.
 
-**4. Start the test shop.** It asks for the key:
+**4. Start the test shop.** The first time it asks for the key and saves it in `.env.demo`, a private file that Git ignores:
 
 ```bash
 bash harness/demo/demo.sh shop
@@ -104,7 +104,7 @@ Then report the incident in the Workbench: "Began" is the time of the fault, "En
 
 </details>
 
-**Tried on 28 December 2026** (Stage 2.2, Linux, also from a fresh copy with the script): AEGIS named `payment-service` 75 seconds after the fault began, and the answer was on the page in under one second. After 6 normal minutes it showed the recovery. It counted 110 failed requests, exactly the 110 orders that failed. With only 7 minutes of orders before the fault the confidence was "medium", so do not shorten the 25 minutes. The Collector was replaced by a stand-in and Jaeger was left out, because their images could not be downloaded there. **Not tried on a Mac yet.** The repair of Stage 3 needs the steps in [lab/README.md](../lab/README.md) of that version.
+**Tried on 28 December 2026** (Stage 2.2, Linux, also from a fresh copy with the script): AEGIS named `payment-service` 75 seconds after the fault began, and the answer was on the page in under one second. After 6 normal minutes it showed the recovery. It counted 110 failed requests, exactly the 110 orders that failed. With only 7 minutes of orders before the fault the confidence was "medium", so do not shorten the 25 minutes. The Collector was replaced by a stand-in and Jaeger was left out, because their images could not be downloaded there. The same day, `setup` and `start` also worked on a Mac with Apple silicon. The repair of Stage 3 needs the steps in [lab/README.md](../lab/README.md) of that version.
 
 ![The live incident after the recovery](screenshots/15-live-test-shop.png)
 
