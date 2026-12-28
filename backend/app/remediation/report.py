@@ -57,8 +57,8 @@ def build(conn, org_id: str, org_name: str, incident: dict, request_id: str) -> 
         "risk": rec["risk"] | {"sideEffects": rec["sideEffects"], "rollback": rec["action"]["rollback"]},
         "decisions": {"kind": "decided by people", "diagnosis": {"text": diagnosis["detail"], "by": diagnosis["actor"], "at": diagnosis["at"]} if diagnosis else None, "requestedBy": q["requestedBy"], "requestedAt": q["requestedAt"],
                       "decision": None if not q["decidedAt"] else "rejected" if q["state"] == "rejected" else "approved", "decidedBy": q["decidedBy"], "decidedAt": q["decidedAt"], "reason": q["decisionReason"], "cancelledBy": q["cancelledBy"], "cancelReason": q["cancelReason"]},
-        "dryRun": {"kind": "simulation, nothing was changed", **q["dryRuns"][-1], "count": len(q["dryRuns"])} if q["dryRuns"] else None,
-        "execution": {"kind": "really executed in the isolated test shop" if run["canBeChecked"] else "attempted, nothing was changed", **run} if run else None,
+        "dryRun": {**q["dryRuns"][-1], "kind": "simulation, nothing was changed", "count": len(q["dryRuns"])} if q["dryRuns"] else None,
+        "execution": {**run, "kind": "still running" if run["state"] == "running" else "really executed in the isolated test shop" if run["canBeChecked"] else "attempted, nothing was changed"} if run else None,
         "verification": {"kind": "conclusion from telemetry after the execution", "id": check["id"], "verdict": check["verdict"], "at": check["at"], "checkedBy": check["checkedBy"], "sha256": check["sha256"], **{k: check["content"][k] for k in ("reason", "windows", "signals", "measured", "newTrouble", "silent", "evidence", "rules")}, "checks": len(q["verifications"])} if check and check["checksumOk"] else None,
         "remainingRisks": left, "limitations": limits, "audit": trail,
     }
@@ -120,7 +120,7 @@ def markdown(r: dict) -> str:
         for m in check["measured"]:
             for name in ("usual", "before", "after"):
                 x = m[name]
-                out.append(f"| {_md(m['service'])} | {name} | {x['requests']} | {x['failed']}{'' if x['failedShare'] is None else f' ({_pct(x)})'} | {'–' if x['p95Ms'] is None else f'{_ms(x)} ms'} | {x['errorLines']} |")
+                out.append(f"| {_md(m['service'])} | {'normal times' if name == 'usual' else name} | {x['requests']} | {x['failed']}{'' if x['failedShare'] is None else f' ({_pct(x)})'} | {'–' if x['p95Ms'] is None else f'{_ms(x)} ms'} | {x['errorLines']} |")
         out += ["", "| Service | Signal | Before | After | Result |", "|---|---|---|---|---|"]
         out += [f"| {_md(s['service'])} | {s['label']} | {_md(s['before'])} | {_md(s['after'])} | {s['state']} |" for s in check["signals"]]
         if check["evidence"]:

@@ -110,14 +110,16 @@ def say(what: str) -> None:
     print(f"{datetime.now(timezone.utc):%H:%M:%S}  {what}", flush=True)
 
 
-def run(service: str, back: bool, minutes: float, out: Path) -> str:
+def run(service: str, back: bool, minutes: float, out: Path, since: datetime | None) -> str:
     s = settings()
     boss, dev = Person(s["DEMO_OWNER"], s["DEMO_PASSWORD"]), Person(s["DEMO_DEVELOPER"], s["DEMO_PASSWORD"])
-    stop, start = threading.Event(), datetime.now(timezone.utc)
+    stop, start = threading.Event(), since or datetime.now(timezone.utc)
     if back:
         threading.Thread(target=comes_back, args=(service, stop), daemon=True).start()
-    tell(service, FAULT)
-    say(f"The fault is active. Waiting {minutes:g} minutes")
+    if not since:
+        tell(service, FAULT)
+    minutes = max(0.0, minutes - (datetime.now(timezone.utc) - start).total_seconds() / 60)
+    say(f"The fault is active. Waiting {minutes:.1f} minutes")
     try:
         time.sleep(minutes * 60)
         iid = dev.call("/api/incidents", {"title": "Customers cannot order", "alerts": "api-gateway: many orders fail", "telemetryScope": {"start": (start - timedelta(seconds=5)).isoformat(), "end": None, "environment": "lab", "source": "synthetic"}})["incident"]["id"]
@@ -125,7 +127,7 @@ def run(service: str, back: bool, minutes: float, out: Path) -> str:
         if not done["hypotheses"]:
             sys.exit(f"The investigation named no cause: {done['analysis']['reason']}")
         say(f"Incident {iid}. Investigation {done['investigationId']}: {done['hypotheses'][0]['title']}")
-        dev.call("/api/decisions", {"incidentId": iid, "action": "confirm", "hypothesisIndex": 0, "investigationId": done["investigationId"]})
+        boss.call("/api/decisions", {"incidentId": iid, "action": "confirm", "hypothesisIndex": 0, "investigationId": done["investigationId"]})
         base = f"/api/incidents/{iid}/remediation"
         rec = next(r for r in dev.call(base)["recommendations"] if r["action"]["id"] == "restart-service" and r["hypothesisIndex"] == 0)
         say(f"Recommended: {rec['action']['name']} {rec['target']}, strength {rec['strength']}, risk {rec['risk']['level']}")
@@ -168,6 +170,7 @@ def main() -> None:
     p.add_argument("--clear", action="store_true")
     p.add_argument("--comes-back", action="store_true")
     p.add_argument("--minutes", type=float, default=6)
+    p.add_argument("--since", type=datetime.fromisoformat, help="the fault is active already, since this time (with time zone)")
     p.add_argument("--out", type=Path, default=HERE / "remediation-results")
     a = p.parse_args()
     if a.what == "setup":
@@ -179,7 +182,7 @@ def main() -> None:
         print("The shop is normal again." if a.clear else "The fault is active until the service is restarted, at most 30 minutes.")
     else:
         want = "not recovered" if a.comes_back else "recovered"
-        got = run(a.service, a.comes_back, a.minutes, a.out)
+        got = run(a.service, a.comes_back, a.minutes, a.out, a.since)
         sys.exit(0 if got == want else f"Expected: {want}. Got: {got}")
 
 
