@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { Picker } from "../app/Picker";
 import { PageHead } from "../app/Shell";
 import type { Incident } from "./incident";
-import { PAGES, pageOf } from "./pages";
+import { MENU, pageOf } from "./pages";
 import { useWorkbench } from "./state";
 import { Empty, Go, short } from "./ui";
 
@@ -34,7 +34,7 @@ function IncidentBar() {
 /** The page before and the page after this one, in the order in which an incident is worked on. */
 function Pager({ at }: { at: number }) {
   const { linkTo } = useWorkbench();
-  const [back, next] = [PAGES[at - 1], PAGES[at + 1]];
+  const [back, next] = [MENU[at - 1], MENU[at + 1]];
   const box = "group flex min-w-0 flex-1 basis-60 flex-col rounded-xl border border-ui-line px-5 py-3.5 hover:border-ui-line2 hover:bg-ui-hover";
   return (
     <nav aria-label="Previous and next page" className="mt-8 flex flex-wrap gap-3">
@@ -72,9 +72,9 @@ export function WorkbenchFrame({ children }: { children: ReactNode }) {
         {page.id !== "incident" && <PageTop />}
         {free ? children
           : !incident ? !listed ? <Empty title="Loading the incident…" /> : !error && <Empty title="No incident yet" action={<Go to={linkTo("incident")}>Report an incident</Go>}>AEGIS opens one when an alert arrives. You can also report one yourself.</Empty>
-          : page.telemetryOnly && !incident.scope ? <Empty title={`${page.label}: only with data from the app`} action={<Go to={linkTo("investigation")}>Open “The cause”</Go>}>This incident consists of {incident.source === "submitted" ? "pasted text" : "a sample file"}. Choose an incident of your company with data from the app to see this page.</Empty>
+          : page.telemetryOnly && !incident.scope ? <Empty title={`${page.label}: only with data from the app`} action={<Go to={linkTo("investigation")}>Open the investigation</Go>}>This incident consists of {incident.source === "submitted" ? "pasted text" : "a sample file"}. Choose an incident of your company with data from the app to see this page.</Empty>
           : children}
-        <Pager at={PAGES.indexOf(page)} />
+        {!page.offMenu && <Pager at={MENU.indexOf(page)} />}
       </div>
     </>
   );

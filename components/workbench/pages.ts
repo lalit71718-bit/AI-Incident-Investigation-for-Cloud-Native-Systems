@@ -1,6 +1,6 @@
 // The pages of the workbench, in the order in which a person works on an incident. The sidebar, the "next" link and the quick search all read this list.
 export type PageId = "incident" | "service-map" | "timeline" | "investigation" | "evidence" | "ai-agent" | "approval" | "remediation" | "related" | "audit-log" | "evaluation";
-export type WorkbenchPage = { id: PageId; label: string; text: string; phase: string; telemetryOnly?: boolean };
+export type WorkbenchPage = { id: PageId; label: string; text: string; phase: string; telemetryOnly?: boolean; offMenu?: boolean };
 
 export const PAGES: WorkbenchPage[] = [
   { id: "incident", label: "Incident", phase: "Understand", text: "What was reported, when it began and which data AEGIS received. Nothing here is a judgement about the cause." },
@@ -13,8 +13,10 @@ export const PAGES: WorkbenchPage[] = [
   { id: "remediation", label: "Repair", phase: "Decide and repair", text: "From the suggestion to the check that it works again. Nothing runs without a yes from a person.", telemetryOnly: true },
   { id: "related", label: "Similar incidents", phase: "Learn", text: "Has something like this happened before? AEGIS suggests, a person decides.", telemetryOnly: true },
   { id: "audit-log", label: "Audit log", phase: "Learn", text: "Who did what, and when. The server writes this list, and nobody can change it here." },
-  { id: "evaluation", label: "Accuracy test", phase: "Learn", text: "How often AEGIS finds the right cause, compared with an AI model that gets the raw logs." },
+  { id: "evaluation", label: "Accuracy test", phase: "Learn", text: "How often AEGIS finds the right cause, compared with an AI model that gets the raw logs.", offMenu: true },
 ];
+/** The accuracy test is about AEGIS, not about an incident: the dashboard links to it. */
+export const MENU = PAGES.filter((p) => !p.offMenu);
 export const PHASES = [...new Set(PAGES.map((p) => p.phase))];
 export const hrefOf = (id: PageId) => (id === "incident" ? "/workbench" : `/workbench/${id}`);
 export const pageOf = (path: string): WorkbenchPage => PAGES.find((p) => hrefOf(p.id) === path.replace(/\/$/, "")) ?? PAGES[0];

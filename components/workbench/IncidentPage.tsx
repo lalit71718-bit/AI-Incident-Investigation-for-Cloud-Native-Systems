@@ -18,8 +18,8 @@ const KIND: Record<string, string> = { live: "Live data", synthetic: "Test data"
 /** What a person can do next with this incident, only from its state. */
 function useNext(): { text: string; to: PageId; label: string } {
   const { result, gate, can, old, hyp, incident } = useWorkbench();
-  if (!result) return can("investigate") ? { text: "Nobody has looked for the cause yet. Press \"Find the cause\" at the top of the page.", to: "investigation", label: "Open “The cause”" } : { text: "A person with the right role has to start it.", to: "investigation", label: "Open “The cause”" };
-  if (old) return { text: "You are reading an older result. You can decide only about the newest one.", to: "investigation", label: "Open “The cause”" };
+  if (!result) return can("investigate") ? { text: "Nobody has looked for the cause yet. Press \"Find the cause\" at the top of the page.", to: "investigation", label: "Open the investigation" } : { text: "A person with the right role has to start it.", to: "investigation", label: "Open the investigation" };
+  if (old) return { text: "You are reading an older result. You can decide only about the newest one.", to: "investigation", label: "Open the investigation" };
   if (gate === "no-diagnosis") return can("diagnosis:review") ? { text: hyp ? "AEGIS found a likely cause. Read the proof, then say yes or no." : "No cause was named. If you know it, you can enter it yourself.", to: "investigation", label: "Read the cause" } : { text: "A person with the right role has to check the cause.", to: "investigation", label: "Read the cause" };
   if (gate === "rejected") return { text: "The cause was rejected. Enter the right one, or investigate again.", to: "approval", label: "Enter the cause" };
   if (incident?.scope) return { text: "The cause is confirmed. Choose a repair, or follow the one that somebody asked for.", to: "remediation", label: "Go to the repair" };
@@ -41,7 +41,7 @@ export function IncidentPage() {
   const mine = incidents.filter((i) => i.source === "submitted"), samples = incidents.filter((i) => i.source !== "submitted");
   const shown = all || !mine.length ? [...mine, ...samples] : [...mine, ...samples.filter((i) => i.id === sel)], hidden = incidents.length - shown.length;
   const s = saved?.snapshot?.content ?? null, back = s?.result.analysis.timeline.recovery;
-  const own = incident?.source === "submitted";
+  const own = incident?.source === "submitted", taken = shown.some((i) => i.ack);
   return (
     <div id="incidents">
       <PageTop>{can("incidents:submit") && <button type="button" onClick={() => setForm((o) => !o)} aria-expanded={form} className="btn-secondary text-sm">{form ? "Close the form" : "Report a problem yourself"}</button>}</PageTop>
@@ -57,12 +57,12 @@ export function IncidentPage() {
                 </ul>
                 <dl className="mt-6 grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-3">
                   <Fact name="Company">{own ? org?.name ?? "Local workspace" : "Built-in sample"}</Fact>
-                  <Fact name="Environment">{incident.scope?.environment ?? "Not recorded"}</Fact>
-                  <Fact name="How serious">{incident.severity ? capital(incident.severity) : "Not reported"}</Fact>
+                  {incident.scope && <Fact name="Environment">{incident.scope.environment}</Fact>}
+                  {incident.severity && <Fact name="How serious">{capital(incident.severity)}</Fact>}
                   <Fact name="Status">{status}</Fact>
-                  <Fact name="Began">{incident.scope ? utc(incident.scope.start) : incident.window}</Fact>
+                  {(incident.scope || !own) && <Fact name="Began">{incident.scope ? utc(incident.scope.start) : incident.window}</Fact>}
                   {incident.scope && <Fact name="Ended">{incident.scope.end ? utc(incident.scope.end) : "Still going on"}</Fact>}
-                  <Fact name="Works again?">{!back ? "Not known" : back.status === "recovered" ? `Yes, since ${utc(back.at)}` : back.status === "nothing to recover from" ? "It was never broken" : "The data does not show it"} {back && <Cite ids={back.evidence} label="Proof that it works again" />}</Fact>
+                  {back && <Fact name="Works again?">{back.status === "recovered" ? `Yes, since ${utc(back.at)}` : back.status === "nothing to recover from" ? "It was never broken" : "The data does not show it"} <Cite ids={back.evidence} label="Proof that it works again" /></Fact>}
                 </dl>
                 {incident.scope && incident.scope.source !== "live" && <p role="note" className="mt-5 text-sm text-ui-ink2"><b>{KIND[incident.scope.source]}.</b> It comes from a test app, not from real customers.</p>}
               </Card>
@@ -77,28 +77,24 @@ export function IncidentPage() {
               </div>
             </div>
 
-            <Card title="What data arrived" note="How many records each service sent while the incident was going on. Missing data is said, never filled in." flush>
-              {s ? (
+            {incident.scope && s && <Card title="What data arrived" note="How many records each service sent during the incident." flush>
                 <Table label="Telemetry per service" head={["Service", ...SIGNALS.map(([, l]) => l)]} min="34rem">
                   {availability(s).map((r) => <tr key={r.service}><th scope="row">{r.service}</th>{SIGNALS.map(([k]) => <td key={k}><Received c={r.signals[k]} /></td>)}</tr>)}
                 </Table>
-              ) : <p className="px-5 py-5 text-[15px] text-ui-ink2 md:px-6">{incident.scope ? "You see this after the first search." : result ? `${result.telemetry.length} pasted line(s). The app itself sent no data for this incident.` : "This incident is text that a person typed in. Its lines appear after the first search."}</p>}
-            </Card>
+            </Card>}
 
             {backend && own && <CodeChanges key={incident.id} api={api} id={incident.id} tick={runs?.[0]?.id ?? ""} />}
 
-            {(s || runs) && <div className={`grid items-start gap-4 ${s && runs ? "lg:grid-cols-2" : ""}`}>
+            {(s || !!runs?.length) && <div className={`grid items-start gap-4 ${s && runs?.length ? "lg:grid-cols-2" : ""}`}>
               {s && <Card title="What to know about this data"><ul className="space-y-3 text-[15px] leading-relaxed" aria-label="Limits of the data">{limits(s, saved?.lateRecords ?? null).map((l) => { const at = l.text.indexOf(": "); return <li key={l.text} className="border-t border-ui-line pt-3 first:border-0 first:pt-0">{at > 0 && at < 24 ? <><b>{l.text.slice(0, at)}:</b>{l.text.slice(at + 1)}</> : l.text} <Cite ids={l.items} /></li>; })}</ul></Card>}
-              {runs && (
+              {!!runs?.length && (
                 <Card title={`Earlier results (${runs.length}${runs.length === 100 ? ", the newest" : ""})`} note={runs.length > 1 ? "Select one to read it on all pages." : undefined}>
-                  {!runs.length ? <p className="text-[15px] text-ui-ink2">Nobody has looked for the cause yet.</p> : (
                     <ul className="max-h-80 space-y-2 overflow-y-auto">
                       {runs.map((r, i) => {
                         const text = <><span className="block text-[15px] font-semibold">{utcDay(r.at)}, {utcTime(r.at)} UTC{i === 0 && " (newest)"}</span><span className="block text-sm text-ui-ink2">{r.mode === "telemetry" ? "Fixed rules" : r.mode === "offline-heuristic" ? "Fixed rules, no AI" : capital(r.mode)}, {r.failed ? "model failed" : r.outcome ? OUTCOME[r.outcome] ?? r.outcome : `${r.diagnoses} hypothesis(es)`}</span></>;
                         return <li key={r.id}>{r.snapshotSha256 ? <button type="button" disabled={loading || opening} aria-pressed={saved?.run.id === r.id} onClick={() => loadRuns(sel, r.id)} className={`w-full rounded-lg border px-4 py-2.5 text-left disabled:opacity-60 ${saved?.run.id === r.id ? "border-ui-ink bg-ui-well" : "border-ui-line hover:border-ui-line2 hover:bg-ui-hover"}`}>{text}</button> : <span className="block px-4 py-2.5">{text}</span>}</li>;
                       })}
                     </ul>
-                  )}
                   {incident.scope && <div className="mt-4 border-t border-ui-line pt-4"><EvidenceStorage api={api} tick={`${sel}-${runs?.[0]?.id ?? ""}-${error}`} /></div>}
                 </Card>
               )}
@@ -108,14 +104,14 @@ export function IncidentPage() {
 
         {incidents.length > 0 && (
           <Card title="All incidents" note="Select one to see it on every page." flush>
-            <Table label="All incidents" head={["Incident", "Severity", "Kind", "Began", "In work"]} min="46rem">
+            <Table label="All incidents" head={["Incident", "Severity", "Kind", "Began", ...(taken ? ["In work"] : [])]} min="40rem">
               {shown.map((i: Incident) => (
                 <tr key={i.id} className={i.id === sel ? "bg-ui-well" : "hover:bg-ui-hover"}>
-                  <th scope="row"><button type="button" disabled={loading} aria-pressed={i.id === sel} onClick={() => { select(i.id); window.scrollTo({ top: 0 }); }} className="text-left underline-offset-4 hover:underline">{short(i.title)}</button></th>
-                  <td>{i.severity ? <span className={i.severity === "critical" ? "font-semibold text-ui-bad" : ""}>{capital(i.severity)}</span> : <span className="text-ui-ink2">Not given</span>}</td>
+                  <th scope="row"><button type="button" disabled={loading} aria-pressed={i.id === sel} onClick={() => { select(i.id); window.scrollTo({ top: 0 }); }} className="min-h-6 text-left underline-offset-4 hover:underline">{short(i.title)}</button></th>
+                  <td>{i.severity ? <span className={i.severity === "critical" ? "font-semibold text-ui-bad" : ""}>{capital(i.severity)}</span> : <span className="text-ui-ink2">–</span>}</td>
                   <td>{i.scope ? "From the app" : i.source === "submitted" ? "Typed in" : "Sample"}</td>
-                  <td className="whitespace-nowrap text-ui-ink2">{i.scope ? `${utcDay(i.scope.start)}, ${utcTime(i.scope.start).slice(0, 5)} UTC` : i.createdAt ? `${utcDay(i.createdAt)}, ${utcTime(i.createdAt).slice(0, 5)} UTC` : "Not recorded"}</td>
-                  <td className="max-w-[14rem] break-words text-ui-ink2">{i.ack?.by ?? "–"}</td>
+                  <td className="whitespace-nowrap text-ui-ink2">{i.scope ? `${utcDay(i.scope.start)}, ${utcTime(i.scope.start).slice(0, 5)} UTC` : i.createdAt ? `${utcDay(i.createdAt)}, ${utcTime(i.createdAt).slice(0, 5)} UTC` : "–"}</td>
+                  {taken && <td className="max-w-[14rem] break-words text-ui-ink2">{i.ack?.by ?? "–"}</td>}
                 </tr>
               ))}
             </Table>

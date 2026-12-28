@@ -45,7 +45,7 @@ type Row = Platform["accuracy"]["rows"][number];
 function Ledger({ rows }: { rows: Row[] }) {
   const places = ["First answer", "Second", "Third"];
   return (
-    <table className="w-full text-left text-[15px]">
+    <table className="w-full text-left text-sm">
       <caption className="sr-only">Every scored fault: the true cause, the first three answers of AEGIS, and the result</caption>
       <thead className={`text-[13px] ${soft} max-md:sr-only`}>
         <tr>{["Fault", "True cause", ...places, "Result"].map((h) => <th key={h} scope="col" className={`whitespace-nowrap border-b ${rule} py-2 pr-3 font-semibold last:pr-0`}>{h}</th>)}</tr>
@@ -84,7 +84,7 @@ export function PlatformDashboard({ user, platform, notice, org, orgs }: Company
       <p className={`mb-4 max-w-[75ch] text-[15px] leading-relaxed ${soft}`}>We broke a running system on purpose and wrote down every answer. The misses are listed too.</p>
       {platform && a ? (
         <>
-            <section aria-labelledby="conf" className={`panel grid ${a.scored ? "xl:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]" : ""}`}>
+            <section aria-labelledby="conf" className={`panel grid ${a.scored ? "xl:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]" : ""}`}>
               <div className="min-w-0 p-6 md:p-8">
                 <h2 id="conf" className="font-display text-xl">Can you trust AEGIS?</h2>
                 {a.scored ? (
@@ -108,7 +108,7 @@ export function PlatformDashboard({ user, platform, notice, org, orgs }: Company
                 </details>
               </div>
               {a.rows.length > 0 && (
-                <div className={`min-w-0 border-t ${rule} p-6 md:p-8 xl:border-l xl:border-t-0`}>
+                <div className={`min-w-0 border-t ${rule} p-6 xl:border-l xl:border-t-0`}>
                   <h3 className="font-display mb-3 text-xl">What we broke, and what AEGIS answered</h3>
                   <Ledger rows={a.rows} />
                   {open > 0 && <p className={`mt-3 text-sm ${soft}`}>{open} of {a.planned} planned tests have no valid result yet and are not counted on this page (see docs/SCENARIOS.md).</p>}
@@ -116,7 +116,8 @@ export function PlatformDashboard({ user, platform, notice, org, orgs }: Company
               )}
             </section>
 
-            <div className="mt-12 grid gap-x-14 gap-y-12 xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
+            <details className="panel mt-4 p-6 md:p-8"><summary className="w-fit cursor-pointer font-display text-xl">Details: what works, and how well we checked it</summary>
+            <div className="mt-8 grid gap-x-14 gap-y-12 xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
               <section aria-labelledby="areas" className="min-w-0">
                 <h2 id="areas" className="font-display text-2xl">What works, and how well did we check it?</h2>
                 <p className={`mt-1 max-w-[65ch] text-[15px] leading-relaxed ${soft}`}>Our own judgement, with the reason for each part.</p>
@@ -155,11 +156,10 @@ export function PlatformDashboard({ user, platform, notice, org, orgs }: Company
                 </dl>
               </section>
             </div>
+            </details>
         </>
       ) : <p role="status" className="panel px-5 py-4">The numbers could not be loaded. The free server may be waking up: reload in a minute.</p>}
-      <p className={`mt-10 max-w-[90ch] text-sm leading-relaxed ${soft}`}>
-        AEGIS is a prototype. It does not repair your app by itself and is not ready for real companies yet. The test results come from {platform?.accuracy.source ?? "the repository"}. How finished work is counted: {platform?.completion.rule ?? "see docs/REQUIREMENTS_PROGRESS.md"}
-      </p>
+      <p className={`mt-6 max-w-[90ch] text-sm leading-relaxed ${soft}`}>AEGIS is a prototype and not ready for real companies yet. <Link href="/workbench/evaluation" className="font-semibold underline underline-offset-4">Run the accuracy test yourself</Link></p>
     </div>
   );
   return (

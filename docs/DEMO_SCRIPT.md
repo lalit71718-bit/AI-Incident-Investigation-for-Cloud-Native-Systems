@@ -8,11 +8,11 @@ The menu is on the left; on a phone, it opens with the menu button. Every part o
 
 | Group in the menu | Pages |
 |---|---|
-| (top) | **Dashboard**, with two tabs: *Operations* (what is going on now) and *Platform confidence* (how far AEGIS itself is proven) |
+| (top) | **Dashboard**, with two tabs: *Operations* (what is going on now) and *Platform confidence* (how far AEGIS itself is proven, with a link to the accuracy test) |
 | Understand | **Incident**, **Service map**, **Timeline** |
 | Find the cause | **Investigation**, **Proof**, **AI agent** |
 | Decide and repair | **Your decision**, **Repair** |
-| Learn | **Similar incidents**, **Audit log**, **Accuracy test** |
+| Learn | **Similar incidents**, **Audit log** |
 | Platform | **Telemetry**, **Monitoring**, **Company** |
 
 The button **Find the cause** is only on the pages Incident and Investigation. Timeline, AI agent, Repair and Similar incidents need data from the app: for a sample or pasted text they stay empty and say so. Pick light or dark with the moon or sun at the bottom of the menu, before the show. Pictures 08 and 15 to 18 in this document show the older look with the same content.

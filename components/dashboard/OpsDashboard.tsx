@@ -108,7 +108,11 @@ export function OpsDashboard({ orgId }: { orgId: string | null }) {
   const ready = series?.key === key, points = ready && service ? readings(series.rows, service) : [];
   const sum = points.reduce((a, p) => ({ ok: a.ok + p.ok, failed: a.failed + p.failed }), { ok: 0, failed: 0 }), all = sum.ok + sum.failed;
   const open = cases?.filter((c) => c.tone === "warn" || c.tone === "bad") ?? [], todo = open.filter((c) => c.next);
+  const critical = open.filter((c) => c.severity === "critical").length, serious = cases?.some((c) => c.severity);
   const repaired = cases?.find((c) => c.repairedAt && c.createdAt);
+  // One row for each service: the newest one, when it sends from several environments.
+  const seen = (s: Overview["services"][number]) => Object.values(s.kinds).map((k) => k.lastEventAt ?? k.lastReceivedAt).sort().at(-1) ?? "";
+  const parts = [...(overview?.services ?? [])].sort((a, b) => seen(b).localeCompare(seen(a))).filter((s, i, all) => all.findIndex((x) => x.service === s.service) === i).sort((a, b) => a.service.localeCompare(b.service));
   const silent = newest > 0 && Date.now() - newest > 5 * 60_000;
 
   const marks: Mark[] = [], bands: { from: number; to: number }[] = [];
@@ -121,11 +125,11 @@ export function OpsDashboard({ orgId }: { orgId: string | null }) {
 
   return (
     <div className="space-y-4">
-      <dl className="panel grid grid-cols-2 lg:grid-cols-4">
-        <Figure name="Open incidents" value={cases || errors.cases ? String(open.length) : null} tone={open.length ? "bad" : undefined} text={!cases ? "" : open.length ? `${open.filter((c) => c.severity === "critical").length} critical, of ${cases.length} in all` : `${cases.length} in all, every one is closed`} />
+      <dl className={`panel grid grid-cols-2 ${repaired ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+        <Figure name="Open incidents" value={cases || errors.cases ? String(open.length) : null} tone={open.length ? "bad" : undefined} text={!cases ? "" : open.length ? `${critical ? `${critical} critical, ` : ""}${cases.length} in all` : cases.length ? `${cases.length} in all, every one is closed` : "Everything is quiet"} />
         <Figure name="Waits for a person" value={cases || errors.cases ? String(todo.length) : null} tone={todo.length ? "warn" : undefined} text={todo[0] ? `Next: ${todo[0].next!.toLowerCase()}` : "No decision is open"} />
         <Figure name={`Failed requests, ${service || "entry service"}`} value={ready || errors.series || (overview && !newest) ? all ? `${((sum.failed / all) * 100).toFixed(1)}%` : "No data" : null} tone={all && sum.failed / all > 0.05 ? "bad" : undefined} text={all ? `in the last ${hours === "1" ? "hour" : `${hours} hours`} of data` : "Connect a service to see this"} />
-        <Figure name="From alert to repair" value={cases || errors.cases ? repaired ? lasted(Date.parse(repaired.repairedAt!) - Date.parse(repaired.createdAt!)) : "None yet" : null} text={repaired ? `${short(repaired.title)}, ${when(repaired.createdAt!)}` : "Shown after the first checked recovery"} />
+        {repaired && <Figure name="From alert to repair" value={lasted(Date.parse(repaired.repairedAt!) - Date.parse(repaired.createdAt!))} text={`${short(repaired.title)}, ${when(repaired.createdAt!)}`} />}
       </dl>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
@@ -160,18 +164,16 @@ export function OpsDashboard({ orgId }: { orgId: string | null }) {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <Panel title="Incidents" note="Of your company. Samples are in the workbench." action={<Link href="/workbench" className="btn-secondary shrink-0">All incidents</Link>}>
+        <Panel title="Incidents" action={<Link href="/workbench" className="btn-secondary shrink-0">All incidents</Link>}>
           {errors.cases ? <Failed text={errors.cases} /> : !cases ? <Lines n={3} /> : !cases.length ? <div className="px-5 pb-8"><EmptyState title="No incident so far" description="AEGIS opens one when an alert arrives, or you report one yourself in the workbench." /></div> : (
             <div className="overflow-x-auto border-t border-ui-line" tabIndex={0} role="region" aria-label="Incidents, scrolls sideways">
-              <table className="w-full min-w-[40rem] text-left text-sm">
-                <thead className="bg-ui-well text-[13px] text-ui-ink2"><tr>{["Incident", "Severity", "State", "Opened", ""].map((h, n) => <th key={n} scope="col" className="px-5 py-2 font-medium">{h || <span className="sr-only">Open</span>}</th>)}</tr></thead>
+              <table className="w-full sm:min-w-[28rem] text-left text-sm">
+                <thead className="bg-ui-well text-[13px] text-ui-ink2"><tr>{["Incident", ...(serious ? ["Severity"] : []), "State"].map((h) => <th key={h} scope="col" className={`px-5 py-2 font-medium ${h === "Severity" ? "max-sm:hidden" : ""}`}>{h}</th>)}</tr></thead>
                 <tbody>{cases.map((c) => (
                   <tr key={c.id} className="border-t border-ui-line hover:bg-ui-hover">
-                    <th scope="row" className="max-w-[24rem] px-5 py-3 font-semibold"><Link href={c.href} className="hover:underline">{short(c.title)}</Link><span className="block truncate text-[13px] font-normal text-ui-ink2" title={c.alerts[0]}>{c.alerts[0]}</span></th>
-                    <td className="px-5 py-3">{c.severity ? <span className={c.severity === "critical" ? "font-semibold text-ui-bad" : ""}>{c.severity[0].toUpperCase() + c.severity.slice(1)}</span> : "Not given"}</td>
+                    <th scope="row" className="max-w-[24rem] px-5 py-3 font-semibold"><Link href={c.href} className="hover:underline">{short(c.title)}</Link><span className="block text-[13px] font-normal text-ui-ink2">Opened {when(c.createdAt!)}</span></th>
+                    {serious && <td className="px-5 py-3 max-sm:hidden">{c.severity ? <span className={c.severity === "critical" ? "font-semibold text-ui-bad" : ""}>{c.severity[0].toUpperCase() + c.severity.slice(1)}</span> : "–"}</td>}
                     <td className={`whitespace-nowrap px-5 py-3 font-semibold ${TONE[c.tone]}`}><span aria-hidden="true" className="mr-1.5">{SIGN[c.tone]}</span>{c.state}</td>
-                    <td className="figure whitespace-nowrap px-5 py-3 text-ui-ink2">{when(c.createdAt!)}</td>
-                    <td className="px-3 py-3 text-right"><Link href={c.href} aria-label={`Open: ${short(c.title)}, ${when(c.createdAt!)}`} className="inline-flex rounded-md p-1.5 text-ui-ink2 hover:bg-ui-hover hover:text-ui-ink"><ArrowIcon /></Link></td>
                   </tr>
                 ))}</tbody>
               </table>
@@ -179,28 +181,28 @@ export function OpsDashboard({ orgId }: { orgId: string | null }) {
           )}
         </Panel>
 
-        <Panel title="Services" note={overview?.connections[0] ? `Environment ${[...new Set(overview.connections.map((c) => c.environment))].join(", ")}` : undefined} action={<Link href="/telemetry" className="shrink-0 text-sm font-semibold underline underline-offset-4 hover:decoration-2">Telemetry</Link>}>
+        <Panel title="Services" action={<Link href="/telemetry" className="shrink-0 text-sm font-semibold underline underline-offset-4 hover:decoration-2">Telemetry</Link>}>
           {errors.overview ? <Failed text={errors.overview} /> : !overview ? <Lines n={4} /> : !overview.services.length ? <p className="px-5 pb-6 text-sm text-ui-ink2">No service sent anything yet.</p> : (
-            <ul className="border-t border-ui-line">{overview.services.map((s) => {
+            <ul className="border-t border-ui-line">{parts.slice(0, 6).map((s) => {
               const r = ready ? readings(series.rows, s.service) : [], bad = r.reduce((n, p) => n + p.failed, 0), n = r.reduce((a, p) => a + p.ok + p.failed, 0), share = n ? (bad / n) * 100 : null;
-              const last = Object.values(s.kinds).map((k) => k.lastEventAt ?? k.lastReceivedAt).sort().at(-1);
+              const last = seen(s);
               return (
-                <li key={s.connectionId + s.service} className="flex items-baseline justify-between gap-3 border-b border-ui-line px-5 py-2.5 last:border-0">
+                <li key={s.service} className="flex items-baseline justify-between gap-3 border-b border-ui-line px-5 py-2.5 last:border-0">
                   <span className="min-w-0"><span className="block truncate text-sm font-semibold">{s.service}</span><span className="block text-[13px] text-ui-ink2">{last ? `Last data ${ago(last, Date.now())}` : "No data"}</span></span>
                   <span className={`figure shrink-0 text-sm font-semibold ${share ? "text-ui-bad" : ""}`}>{share === null ? <span className="font-normal text-ui-ink2">No requests</span> : `${share.toFixed(1)}% failed`}</span>
                 </li>
               );
-            })}</ul>
+            })}{parts.length > 6 && <li className="px-5 py-2.5 text-[13px] text-ui-ink2">And {parts.length - 6} more on the page Telemetry.</li>}</ul>
           )}
         </Panel>
       </div>
 
-      <Panel title="Repairs" note="Every dry run and every real action, with the check of the recovery.">
-        {errors.history ? <Failed text={errors.history} /> : !history ? <Lines n={3} /> : !history.length ? <p className="px-5 pb-6 text-sm text-ui-ink2">There was no dry run and no execution yet.</p> : (
+      {(errors.history || !!history?.length) && <Panel title="Repairs" note="Every practice run and every real repair, with the check that it works again.">
+        {errors.history ? <Failed text={errors.history} /> : (history ?? []).length > 0 && (
           <div className="overflow-x-auto border-t border-ui-line" tabIndex={0} role="region" aria-label="Repairs, scrolls sideways">
             <table className="w-full min-w-[44rem] text-left text-sm">
               <thead className="bg-ui-well text-[13px] text-ui-ink2"><tr>{["Time", "Action", "Kind", "Result", "Approved by", "Recovery"].map((h) => <th key={h} scope="col" className="px-5 py-2 font-medium">{h}</th>)}</tr></thead>
-              <tbody>{history.slice(0, 6).map((h) => (
+              <tbody>{history!.slice(0, 6).map((h) => (
                 <tr key={h.id} className="border-t border-ui-line">
                   <td className="figure whitespace-nowrap px-5 py-2.5 text-ui-ink2">{when(h.startedAt)}</td>
                   <th scope="row" className="px-5 py-2.5 font-semibold">{h.action.replace(/-/g, " ")}, {h.target}</th>
@@ -213,7 +215,7 @@ export function OpsDashboard({ orgId }: { orgId: string | null }) {
             </table>
           </div>
         )}
-      </Panel>
+      </Panel>}
     </div>
   );
 }

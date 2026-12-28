@@ -5,11 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { Logo } from "./Logo";
 
 const links = [
-  { href: "/#walkthrough", label: "Walkthrough" },
-  { href: "/#overview", label: "Overview" },
-  { href: "/#architecture", label: "Capabilities" },
-  { href: "/#evaluation", label: "Evaluation" },
-  { href: "/#safety", label: "Safety" },
+  { href: "/#walkthrough", label: "Example" },
+  { href: "/#overview", label: "Why AEGIS" },
+  { href: "/#how", label: "How it works" },
+  { href: "/#tests", label: "Tests and limits" },
 ];
 
 export function Navbar() {

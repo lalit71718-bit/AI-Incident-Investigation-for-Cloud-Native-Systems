@@ -249,7 +249,7 @@ Copy `.env.example` to `.env` (git ignores it) and fill in only what you need. N
 | Variable | Used by | Meaning |
 |---|---|---|
 | `BACKEND_URL` | Website | Address of the backend, without a slash at the end |
-| `NEXT_PUBLIC_REPO_URL`, `NEXT_PUBLIC_FEEDBACK_URL` | Website | Links, visible in the browser |
+| `NEXT_PUBLIC_REPO_URL` | Website | Link to the repository, visible in the browser |
 | `DATABASE_URL` | Backend | PostgreSQL; the default is the local Docker database |
 | `AEGIS_REQUIRE_AUTH` | Backend | `1` requires a login. Always use it on a server |
 | `AEGIS_PUBLIC` | Backend | `1` turns on login and the limits for a public server, and turns off execution |

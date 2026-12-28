@@ -63,7 +63,7 @@ export function Monitoring({ orgId, server }: { orgId: string; server: string })
         <>
           <section aria-labelledby="live" className="panel p-6 lg:col-span-2">
             <h2 id="live" className="font-display text-xl">Is your website open?</h2>
-            <p className={`mt-1 text-sm ${muted}`}>AEGIS opens these addresses every minute. If one does not answer three times in a row, your team gets an alarm. We do not need your code or passwords.</p>
+            <p className={`mt-1 text-sm ${muted}`}>AEGIS opens these addresses every minute. After three failures in a row, your team gets an alarm. After two good answers, it says that the trouble is over.</p>
             {data.checks.length ? (
               <ul className="mt-3 divide-y divide-ui-line">
                 {data.checks.map((c) => (
@@ -93,21 +93,12 @@ export function Monitoring({ orgId, server }: { orgId: string; server: string })
                 <button type="submit" disabled={busy} className={`btn-primary ${small}`}>Check this address</button>
               </form>
             )}
-            <p className={`mt-3 text-xs ${muted}`}>The free AEGIS server can fall asleep, and then it does not check. Look at the time of the last check.</p>
+            <p className={`mt-3 text-xs ${muted}`}>The free server can fall asleep, and then it does not check. The time of the last check shows it.</p>
           </section>
 
           <DetectionPanel watched={data.detection} canManage={data.canManage} send={api.send} act={act} busy={busy} />
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
           <CodeSources sources={data.code} server={server} canManage={data.canManage} send={api.send} act={act} busy={busy} />
-
-          <section aria-labelledby="rules" className="panel p-6">
-            <h2 id="rules" className="font-display text-xl">When it alerts</h2>
-            <ol className="mt-3 border-b border-ui-line text-sm leading-relaxed">
-              {[["Every minute", "AEGIS opens each address once."], ["3 failures in a row", "AEGIS checks its own connection, then opens an incident and tells your team."], ["2 good answers in a row", "The trouble is over, and AEGIS says so."]].map(([when, what]) => (
-                <li key={when} className="grid gap-x-5 border-t border-ui-line py-3 sm:grid-cols-[11.5rem_minmax(0,1fr)]"><b>{when}</b><span>{what}</span></li>
-              ))}
-            </ol>
-            <p className={`mt-3 text-[13px] leading-relaxed ${muted}`}>Three failures, not one, so that a short hiccup wakes nobody. These rules are fixed for every company.</p>
-          </section>
 
           <section aria-labelledby="alerts" className="panel p-6">
             <h2 id="alerts" className="font-display text-xl">Who gets the alarm?</h2>
@@ -130,6 +121,7 @@ export function Monitoring({ orgId, server }: { orgId: string; server: string })
               return results.length ? `Test sent: ${results.map((r) => r.to).join(" and ")}. The email goes only to you.` : "Email is off and Slack is not connected, so nothing was sent.";
             })}>Send a test alert</button></div>}
           </section>
+          </div>
         </>
       )}
     </div>

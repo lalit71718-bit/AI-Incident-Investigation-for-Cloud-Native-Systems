@@ -20,7 +20,7 @@ export function SetupHint({ orgId }: { orgId: string }) {
     <div role="status" className="border-b border-ui-line bg-ui-hover">
       <p className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2 text-[13px] md:px-7">
         <span>{c.level !== "none" && <b>{c.level === "learning" ? "Almost ready. " : "Limited monitoring. "}</b>}{c.text}</span>
-        <Link href="/start" className="font-bold underline">{s.canManage ? "Continue the set-up" : "See the set-up"}</Link>
+        <Link href="/start" className="inline-flex min-h-6 items-center font-bold underline">{s.canManage ? "Continue the set-up" : "See the set-up"}</Link>
       </p>
     </div>
   );
