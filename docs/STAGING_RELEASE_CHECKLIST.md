@@ -114,7 +114,7 @@ The backend goes first: the new pages need its new addresses.
 - [ ] GitHub Actions passes on the pull request. It has never run with Stages 2.1 to 3
 - [ ] Every failed or unstable test is written down. Known: "the second person is refused…" can fail because of its timing
 
-A trial merge on 28 December, thrown away afterwards, passed types, page logic, harness tests and the build. The browser and backend tests were **not** run on it.
+A trial merge on 28 December, thrown away afterwards, passed types, page logic, harness tests and the build. It used `6b5053e`; that branch has moved to `65053ef` since then (demo script only), with the same three conflicts. The browser and backend tests were **not** run on it.
 
 ## 7. Health and smoke tests after the release
 
