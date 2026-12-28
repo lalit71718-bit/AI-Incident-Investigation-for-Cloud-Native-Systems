@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import threading
 import time
 from collections import defaultdict
@@ -21,7 +22,7 @@ from ..telemetry_store import quantile, retention_days
 from . import facts
 from .errors import RunError
 from .evidence import (
-    Began, Call, Chain, Coverage, Ended, EvidenceSet, Gap, Latency, LogLine, LogPattern, Reading, Ref, RequestCoverage, Requests, Shortened, Share, Span, Steps, Trace, TraceCount, TraceFacts, TracePattern,
+    Began, Call, Chain, Coverage, Ended, EvidenceSet, Gap, Latency, LogLine, LogPattern, Reading, Ref, Release, RequestCoverage, Requests, Shortened, Share, Span, Steps, Trace, TraceCount, TraceFacts, TracePattern,
 )
 from .scope import Scope, build
 
@@ -30,6 +31,7 @@ MAX_SERVICES, MAX_SPANS, MAX_LINES, MAX_POINTS, MAX_SERIES, MAX_ROWS = 100, 500,
 OPENED = {"failed": 100, "slow": 50, "normal": 50}
 MAX_OPENED_SPANS = 20_000  # of all opened traces together, so that showing examples can never use up the rows of a run
 MAX_PATTERNS, TEXT, EXAMPLES = 500, 500, 20
+MAX_RELEASES, DIFF = 20, 3000
 SIGNALS = {"log": "logs", "metric": "metrics", "span": "traces"}
 
 METRICS = {  # name -> what it measures. The first name of a measure that a service sends is used.
@@ -185,8 +187,8 @@ def _read(q: _Reader, org_id: str, incident_scope: dict) -> EvidenceSet:
         shortened.append(Shortened("services", len(services), len(size)))
     q.args["services"] = list(services)
 
-    in_spans, in_counters, series, in_gaps, chosen, patterns, lines, counts = q.together(
-        SPAN_REQUESTS, COUNTER_REQUESTS, SERIES, _gaps_question(scope), (CHOSEN, OPENED), PATTERNS, (LINES, {"half": MAX_LINES // 2}), (facts.query(STEPS), {"known": list(size), "unreachable": facts.UNREACHABLE}))
+    in_spans, in_counters, series, in_gaps, chosen, patterns, lines, counts, releases = q.together(
+        SPAN_REQUESTS, COUNTER_REQUESTS, SERIES, _gaps_question(scope), (CHOSEN, OPENED), PATTERNS, (LINES, {"half": MAX_LINES // 2}), (facts.query(STEPS), {"known": list(size), "unreachable": facts.UNREACHABLE}), RELEASES)
     requests = _span_requests(in_spans) + _counter_requests(in_counters)
     take, unknown, cut = _wanted(series)
     shortened += cut
@@ -202,7 +204,7 @@ def _read(q: _Reader, org_id: str, incident_scope: dict) -> EvidenceSet:
         scope=scope, records=sum(r["n"] for r in counted), recent=sum(r["recent"] for r in counted), services=services,
         requests=tuple(sorted(requests, key=lambda r: (r.minute, r.service, r.source, r.window))), readings=readings, unknown_metrics=unknown,
         trace_counts=trace_counts, traces=_open(open_, spans), log_patterns=patterns, log_lines=lines, coverage=_coverage(scope, services, counted, usual, gaps, expired, shortened), gaps=gaps,
-        expired=tuple(expired), request_coverage=_request_coverage(requests), shortened=tuple(shortened), rows=q.rows, latency=latency, facts=_facts(counts[0]))
+        expired=tuple(expired), request_coverage=_request_coverage(requests), shortened=tuple(shortened), rows=q.rows, latency=latency, facts=_facts(counts[0]), releases=_releases(releases))
 
 
 # ---------- what is there and what is not ----------
@@ -500,6 +502,28 @@ def _logs(rows: list[dict], lines: list[dict]):
 
 
 # ---------- the originals behind the statements ----------
+
+# ---------- releases ----------
+
+RELEASES = (f"""SELECT r.id, r.service, r.ts, {WINDOW} AS win, r.attributes AS a FROM telemetry_records r
+                WHERE {RANGE} AND r.kind='log' AND r.attributes->>'event.name'='deployment' ORDER BY r.ts DESC, r.id DESC LIMIT {MAX_RELEASES}""", {})
+_COMMIT = re.compile(r"[0-9a-f]{40}")
+
+
+def _releases(rows: list[dict]) -> tuple[Release, ...]:
+    """The pipeline sends them as log records with the names of the OpenTelemetry conventions (lab/pipeline.py)."""
+    def text(a: dict, name: str, most: int, lines: bool = False) -> str:
+        v = hide(str(a.get(name) or ""))[:most]
+        return v if lines else " ".join(v.split())
+
+    def commit(a: dict, name: str) -> str | None:
+        v = str(a.get(name) or "")
+        return v if _COMMIT.fullmatch(v) else None
+
+    return tuple(Release(r["id"], r["service"], r["win"], r["ts"], text(a, "service.version", 40), text(a, "service.version.previous", 40), commit(a, "vcs.ref.head.revision"), commit(a, "vcs.ref.base.revision"),
+                         text(a, "vcs.change.title", 200), text(a, "vcs.change.files", 500), text(a, "vcs.change.diff", DIFF, lines=True), text(a, "deployment.reason", 80).startswith("takes back"))
+                 for r in reversed(rows) for a in [r["a"] or {}])
+
 
 def originals(conn, scope: Scope, ids: list[int], traces: list[str]) -> tuple[dict[int, dict], dict[str, dict]]:
     """The cited records and traces, with a checksum of what was received. Asked when saving, so only for what is really cited. Records never change;

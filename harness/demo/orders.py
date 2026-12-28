@@ -1,4 +1,4 @@
-"""Sends normal orders to the test shop until you press Ctrl+C: about two a second. Standard library only.
+"""Sends normal orders to the test shop until you press Ctrl+C: about two a second. Of 20 customers, 8 pay with UPI, 9 by card and 3 in cash. Standard library only.
 
     python3 harness/demo/orders.py
 
@@ -11,13 +11,14 @@ import urllib.error
 import urllib.request
 
 URL = os.environ.get("SHOP_URL", "http://localhost:8088").rstrip("/") + "/orders"
+BANKS = ("card:hdfc", "card:sbi", "card:icici", "card:axis")
 web = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 began, n, answers = time.time(), 0, {}
 print(f"Sending orders to {URL}. Stop with Ctrl+C.", flush=True)
 try:
     while True:
         n += 1
-        order = {"item": "unicorn" if n % 40 == 0 else "pen" if n % 3 == 0 else "book", "card": "declined" if n % 50 == 0 else "slow" if n % 60 == 0 else "ok"}
+        order = {"item": "unicorn" if n % 40 == 0 else "pen" if n % 3 == 0 else "book", "card": "declined" if n % 50 == 0 else "upi" if n % 20 < 17 and n % 2 else BANKS[n // 2 % 4] if n % 20 < 17 else "cod"}
         try:
             with web.open(urllib.request.Request(URL, json.dumps(order).encode(), {"content-type": "application/json"}), timeout=10) as r:
                 answer = r.status

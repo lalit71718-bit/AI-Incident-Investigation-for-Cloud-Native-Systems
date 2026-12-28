@@ -315,6 +315,9 @@ def _conditions(ctx: Ctx, incident: dict, r: dict) -> tuple[list[dict], executor
         except executor.Failed as e:
             reason = str(e)
     add("target", "The isolated test shop is connected and knows the target", state is not None, reason)
+    if can and (commit := _commit(item)):
+        runs = (state or {}).get("commit") or ""
+        add("version", "The version that is to be taken back still runs", runs == commit, f"Version {state['version']}, commit {runs[:12]}, is running" if runs == commit else f"Commit {runs[:12]} is running, not {commit[:12]}" if runs else "The agent does not know which version is running")
     if content:
         services, now = _services(item), datetime.now(timezone.utc)
         try:
@@ -327,6 +330,11 @@ def _conditions(ctx: Ctx, incident: dict, r: dict) -> tuple[list[dict], executor
             add("trouble", "The telemetry of the last minutes still shows the trouble", False, e.message)
     add("alone", "No other change runs in this environment, and the last one has been watched to its end", not busy, busy or "No other change is running or being watched")
     return out, shop
+
+
+def _commit(item: dict) -> str | None:
+    """The commit that this recommendation wants to take back; None for every other action."""
+    return (item.get("release") or {}).get("commit") if item["action"]["id"] == "rollback-release" else None
 
 
 def _services(item: dict) -> list[str]:
@@ -356,7 +364,8 @@ def dry_run(ctx: Ctx, incident: dict, request_id: str) -> dict:
     conditions, _ = _conditions(ctx, incident, r)
     item, action = json.loads(r["recommendation"]), ACTIONS.get(r["action_id"])
     passed = all(c["ok"] for c in conditions)
-    would = f"AEGIS would ask the agent of the isolated test shop to {action.operation} {r['target']}, and wait at most {action.timeout_s} seconds." if action and action.operation and item["executable"] else f"AEGIS would do nothing: {item['whyNotExecutable']}"
+    todo = f"take commit {_commit(item)[:12]} back in the Git repository of {r['target']} and send the result through the pipeline (test, build, deploy)" if _commit(item) else f"{action.operation if action else ''} {r['target']}"
+    would = f"AEGIS would ask the agent of the isolated test shop to {todo}, and wait at most {action.timeout_s} seconds." if action and action.operation and item["executable"] else f"AEGIS would do nothing: {item['whyNotExecutable']}"
     result = {"simulation": True, "changed": "nothing", "action": item["action"]["name"], "target": r["target"], "environment": r["environment"], "would": would, "why": item["why"], "conditions": conditions, "expected": item["expected"], "risks": item["sideEffects"],
               "verification": f"{item['action']['verification']}. Checked services: {', '.join(_services(item))}", "rollback": item["action"]["rollback"]}
     with db.connect() as conn:
@@ -396,7 +405,7 @@ def execute(ctx: Ctx, incident: dict, request_id: str, revision, confirm) -> dic
     conditions, shop = _conditions(ctx, incident, r)
     if wrong := [c["detail"] for c in conditions if not c["ok"]]:
         raise _no("conditions", "Not executed, because a condition is not met: " + "; ".join(wrong))
-    action, run_id = ACTIONS[r["action_id"]], str(uuid.uuid4())
+    action, item, run_id = ACTIONS[r["action_id"]], json.loads(r["recommendation"]), str(uuid.uuid4())
     try:
         with db.connect() as conn:
             conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"{ctx.org_id}|remediation|{r['environment']}",))
@@ -413,14 +422,14 @@ def execute(ctx: Ctx, incident: dict, request_id: str, revision, confirm) -> dic
         raise _no("already_running", "Another execution is running in this environment, or this request was already executed.") from None
     answer, error, attempted = {}, None, True
     try:
-        answer, state = shop.run(action.operation, r["target"], run_id, action.timeout_s), "succeeded"
+        answer, state = shop.run(action.operation, r["target"], run_id, action.timeout_s, _commit(item)), "succeeded"
     except executor.Failed as e:
         state, error, attempted = "failed", str(e), e.attempted
     except executor.Unknown as e:
         state, error = "timed-out" if e.timeout else "unknown", str(e)
     except Exception as e:  # whatever happens, the run gets an end
         log.error("an execution ended with an unexpected error: %s", type(e).__name__)
-        state, error = "unknown", "An unexpected error. The restart may have happened."
+        state, error = "unknown", "An unexpected error. The change may have happened."
     with db.connect() as conn:
         _lock(conn, ctx, incident["id"])
         _finish(conn, run_id, state, error, {"answer": answer, "attempted": attempted}, ctx.email)
@@ -432,7 +441,9 @@ def _finish(conn, run_id: str, state: str, error: str | None, more: dict, actor:
     if not r:  # somebody recorded its end already
         return
     conn.execute("UPDATE remediation_requests SET state=%s, revision=revision+1 WHERE id=%s AND org_id=%s", ("completed" if state == "succeeded" else "failed", r["request_id"], r["org_id"]))
-    text = {"succeeded": "the service was started again. This is not a recovery: the telemetry decides that", "failed": f"failed: {error}", "timed-out": f"no answer in time: {error}", "unknown": f"result not known: {error}"}[state]
+    a = more.get("answer") or {}
+    done = f"commit {a['takenBack'][:12]} was taken back with the new commit {a['commit'][:12]}, and version {a.get('version') or 'without a number'} went live" if a.get("takenBack") and a.get("commit") else "the service was started again"
+    text = {"succeeded": f"{done}. This is not a recovery: the telemetry decides that", "failed": f"failed: {error}", "timed-out": f"no answer in time: {error}", "unknown": f"result not known: {error}"}[state]
     repo.add_audit(conn, str(r["org_id"]), r["incident_id"], "remediation_finished", f"Execution {run_id} ended: {text}", actor=actor)
 
 
@@ -449,7 +460,7 @@ def settle(org_id: str | None = None) -> bool:
         if r["late"]:
             with db.connect() as conn:  # one by one, so that a problem with one does not keep the others blocked
                 if x := conn.execute("SELECT id, deadline_at FROM remediation_runs WHERE id=%s AND state='running' FOR UPDATE SKIP LOCKED", (r["id"],)).fetchone():
-                    _finish(conn, str(x["id"]), "unknown", f"AEGIS stopped before the end was recorded. The restart may have happened. Its deadline, {x['deadline_at']:%H:%M:%S} UTC, counts as the end.", {"attempted": True, "endIsDeadline": True}, "AEGIS", x["deadline_at"])
+                    _finish(conn, str(x["id"]), "unknown", f"AEGIS stopped before the end was recorded. The change may have happened. Its deadline, {x['deadline_at']:%H:%M:%S} UTC, counts as the end.", {"attempted": True, "endIsDeadline": True}, "AEGIS", x["deadline_at"])
     return any(not r["late"] for r in running)
 
 

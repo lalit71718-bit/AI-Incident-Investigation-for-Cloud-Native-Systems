@@ -30,7 +30,8 @@ from .model_identity import sum_tokens
 
 log = logging.getLogger("aegis.opinion")
 
-PROMPT = "opinion-2"        # changes with every change of the prompt or of the lines
+PROMPT = "opinion-3"        # changes with every change of the prompt or of the lines
+MAX_CHANGE = 1200           # characters of the changed lines of one release
 MAX_CHARS = 24_000          # evidence in one request, about 8,000 tokens
 THINKING = "MEDIUM"         # this model hardly thinks unless it is told to; see _settings()
 WITHIN_S = 75               # a person is waiting, and the website ends a request after about two minutes
@@ -101,19 +102,25 @@ def lines(content: dict) -> tuple[list[dict], int]:
     for i in content["traces"]:
         if "stored" in i:
             add(2, i, [], i["window"], f"all requests together: {_n(i['stored'])} traces, {_n(i['failed'])} failed{_share(i['failed'], i['stored'])}, {_n(i['incomplete'])} with a missing step")
+    for i in content.get("releases") or ():  # investigations of earlier versions have none
+        changed = " / ".join(x for x in i["diff"].splitlines() if x[:1] in "+-" and x[:3] not in ("+++", "---"))
+        add(0, i, [i["service"]], None, f"release: version {i['version'] or 'not known'} went live at {off(i['at'])}, before it was {i['previousVersion'] or 'not known'}" + (f": \"{i['title']}\"" if i["title"] else "")
+            + (f"; changed program lines (- old, + new): {' '.join(changed.split())[:MAX_CHANGE]}" if changed else ""))
     kept, size = [], 0
     for r in sorted(rows, key=lambda r: r[0]):  # stable: within one rank the order of the snapshot
         size += len(r[2]["id"]) + len(r[2]["text"]) + 2
         if size > MAX_CHARS:
             break
         kept.append(r)
-    return [r[2] for r in sorted(kept, key=lambda r: ("SDLQMBGN".index(r[1][0]), r[1]))], len(rows)
+    return [r[2] for r in sorted(kept, key=lambda r: ("VSDLQMBGN".index(r[1][0]), r[1]))], len(rows)
 
 
 def prompt(content: dict, items: list[dict]) -> str:
     w = content["scope"]["windows"]["incident"]
     seconds = round((datetime.fromisoformat(w["end"]) - datetime.fromisoformat(w["start"])).total_seconds())
     body = "\n".join(f"{i['id']}: {i['text']}" for i in items)
+    release = """
+- A line with "release" says that the program of a service was changed. A change shortly before a failure is a hint, not a proof. Compare the changed lines with the error text: if one of them explains it, say which one and why, in plain words. Then also say in "nextCheck" what the developers should repair and test.""" if any(i["id"][0] == "V" for i in items) else ""
     return f"""You give a second opinion about an incident in a system of services that call each other. People decide, you only help them.
 Another method has already looked at the same measurements. You are not told what it found: judge for yourself.
 The reported incident lasted {seconds} seconds. "+30 s" means 30 seconds after its start. "a -> b" means that a calls b.
@@ -128,7 +135,7 @@ How to judge:
 - A service that fails or is slow only because a service it calls fails or is slow is a victim, not a cause. Look for the last service in the chain that has the fault.
 - A service that sends nothing and that its callers cannot reach may have stopped. Missing data is not a sign of health.
 - "failure" is one of: "errors" (it answers with errors), "slow", "not reachable" (stopped or gives no answer), "cpu" (it needs so much CPU that it is slow), "memory" (it runs out of memory).
-- Name more than one cause only for separate problems that do not explain each other.
+- Name more than one cause only for separate problems that do not explain each other.{release}
 - Answer "no fault" when nothing is abnormal. Answer "insufficient" when something is abnormal but it is too little to name a cause, for example only a few requests, or one unusual value while all requests are normal. Do not guess.
 - Use only ids and service names from the lines. Every number that you write must stand in a line that you cite, for the same time.
 - Write short and simple English for a person who does not know this system.
@@ -191,7 +198,7 @@ def read(text: str, content: dict, items: list[dict]) -> dict:
         said = _say(c.get("service"), 100)
         service = names.get(said.lower()) or short.get(said.lower())
         ids, invented = _ids(c.get("evidence"), known)
-        own = [i for i in ids if service in known[i]["services"]]
+        own = [i for i in ids if service in known[i]["services"] and i[0] != "V"]  # a release alone is no sign of a failure
         failure = c.get("failure") if c.get("failure") in FAILURES else "other"
         why = _say(c.get("explanation"), 700)
         figures = _numbers(why, ids, known, items)

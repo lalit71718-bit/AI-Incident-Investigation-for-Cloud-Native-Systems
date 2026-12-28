@@ -1,6 +1,6 @@
 # Demo script
 
-First [set up the demo computer](#set-up-the-demo-computer), then the [mentor demo in 10 minutes](#mentor-demo-in-10-minutes), then every feature by itself: how to check it, what to say, and what not to claim. A feature is added here only after it works in the platform.
+First [set up the demo computer](#set-up-the-demo-computer), then [the story for the final](#the-story-for-the-final-one-bad-release), the older [mentor demo in 10 minutes](#mentor-demo-in-10-minutes), and then every feature by itself: how to check it, what to say, and what not to claim. A feature is added here only after it works in the platform.
 
 ## Set up the demo computer
 
@@ -16,7 +16,7 @@ cd aegis
 bash harness/demo/demo.sh setup
 ```
 
-If the file is missing, this branch is not merged yet: `git checkout feature/b-demo-docs`.
+For the release story before it is merged: `git checkout feature/sdlc-loop`.
 
 **3. Start AEGIS and the test shop**
 
@@ -40,13 +40,15 @@ bash harness/demo/demo.sh restart
 
 Open http://localhost:3000 in **two browsers**, or in a normal and a private window, and sign in as one person in each.
 
-**4. Send normal orders** in a second terminal window, and leave it running. After 25 minutes it says that it is ready:
+**4. Send normal orders** in a second terminal window, and leave it running. The alert rule of the shop runs in the same window. After 25 minutes it says that it is ready:
 
 ```bash
 bash harness/demo/demo.sh orders
 ```
 
-**5. Start the fault.** 60% of the payments fail until the service is restarted, at most 30 minutes:
+**5. For the final: [the release story](#the-story-for-the-final-one-bad-release).** The rest of this section is the older repair with a restart.
+
+**The older fault.** 60% of the payments fail until the service is restarted, at most 30 minutes:
 
 ```bash
 bash harness/demo/demo.sh fault          # now
@@ -121,6 +123,43 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 ![The run on the Mac: the suspected cause, and the recovery in the timeline](screenshots/16-mac-run.png)
 
 ![The live incident after the recovery](screenshots/15-live-test-shop.png)
+
+## The story for the final: one bad release
+
+One failure, one question, one decision, one checked recovery. What each part does: [RELEASE_STORY.md](RELEASE_STORY.md).
+
+| When | Do |
+|---|---|
+| The day before | `git pull`, `setup`, `start`, `shop`. Do the whole story once. Take a screenshot of every step, as plan B |
+| 60 minutes before | `start`, `shop`, `orders` in its own window |
+| 35 minutes before | `release`, then the steps below until **Recovered**. Leave this finished incident open in a tab |
+| 5 minutes before your turn | Sign in as owner and as developer in two browsers. Close everything else |
+| At the start of your turn | `release` again. At least 25 minutes must have passed since the first recovery |
+
+| Step | Time | Show | Say |
+|---|---|---|---|
+| 1 | 0:00 | Terminal: `demo.sh release` | "This is our online shop. A developer changes one thing: the receipt shows the bank name. The pipeline tests it, builds it and puts it live. Everything is green." |
+| 2 | 0:40 | The window with the orders: UPI fails, and the alert | "But UPI has no bank name, so every UPI payment crashes. Nobody tested that. The alert rule sees that more than 5% of the orders fail and tells AEGIS." |
+| 3 | 1:10 | Workbench: the incident that the alert opened. **Run Investigation** | "The alert only knows that customers cannot order. Our question is: which service started it, and what changed there?" |
+| 4 | 1:30 | Suspected cause, then **What changed**, open the changed lines | "Three services have errors. AEGIS follows the calls and finds the one where it starts: payment. And here is the release that went live seconds before, with the line that breaks." |
+| 5 | 2:15 | Owner: **Ask Gemini** | "Gemini judges the same evidence. We do not tell it our answer. Our code checks every item that it cites." |
+| 6 | 3:00 | Owner: **Confirm Diagnosis**. Developer: **Request approval** at *Take the new version back* | "The developer can ask, but not approve. There is no button for it." |
+| 7 | 3:30 | Owner: reason, **Approve**, **Dry run**, **Execute…** | "A person reads the change and says yes. The dry run checks all conditions first. Now AEGIS takes the change back in Git, with a new commit. The same pipeline tests it and puts it live." |
+| 8 | 4:15 | Terminal: `demo.sh history` | "Nothing is deleted. The history shows the change and the correction. This closes the software cycle." |
+| 9 | 4:45 | The finished incident from before: **Recovered**, before and after | "Deployed is not repaired. After five minutes of new orders, AEGIS compares and proves it." |
+| 10 | 5:15 | Terminal: `demo.sh compare` | "And here is the comparison: the truth from Git, AEGIS, Gemini, and two simple guesses that only count errors." |
+
+**If something goes wrong**
+
+| Problem | Do |
+|---|---|
+| No incident after a minute | Report it by hand: *Submit your own alert*, "Stored in AEGIS", began one minute ago, environment `lab` |
+| "Insufficient evidence" | Wait 30 seconds and run the investigation again: it needs some failed orders. Say: "AEGIS does not guess" |
+| Gemini does not answer | Say: "That is why it is only the second opinion", and go on |
+| The dry run says that a condition is missing | Read it aloud. This is the safety working. Then show the finished run |
+| Anything else | Show the finished run, then the screenshots |
+
+**Do not claim:** that AEGIS repairs the program (it goes back to the version that worked), that the release is proven to be the reason before it is taken back, or that this ran at a real company.
 
 ## Mentor demo in 10 minutes
 

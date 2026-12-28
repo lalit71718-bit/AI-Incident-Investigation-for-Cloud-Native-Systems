@@ -21,11 +21,14 @@ export type Timeline = { events: TimelineEvent[]; leftOut: number; undated: { se
 export type Analysis = { answer: string; reason: string; observed: Observed[]; problems: Problem[]; missing: Missing[]; services: { service: string; status: string; requests: number; evidence: string[] }[]; dependencies: Dependency[]; moreProblems: number; impact: Impact[]; timeline: Timeline; evidence: string[] };
 export type Item = { id: string } & Record<string, unknown>;
 export type Coverage = Item & { service: string; signal: string; window: string; status: string; records: number; last: string | null; arrivalTimeUsed: number; usuallySent: boolean };
+/** What the pipeline of the company said about a new version. AEGIS did not measure it. */
+export type Release = Item & { service: string; window: string; at: string; version: string; previousVersion: string; commit: string | null; previousCommit: string | null; title: string; files: string; diff: string; takesBack: boolean };
 export type Snapshot = {
   scope: { environment: string; source: Scope["source"]; readAt: string; windows: Record<"earlier" | "lead" | "incident", { start: string; end: string }>; openEnd: boolean; preliminary: boolean; records: number };
   engine: string; scoringSha256: string; settingsSha256: string; formulas: Record<string, string>; leftOut: Record<string, number>;
   services: string[]; coverage: Coverage[]; gaps: Item[]; traces: (Item & { window: string; stored: number; failed: number; incomplete: number })[]; noLongerStored: string[]; shortened: { what: string; used: number; available: number }[];
   requestCoverage: { text: string; share: number | null }; unknownMetrics: string[];
+  releases?: Release[]; // absent in investigations of earlier versions
   result: { outcome: "diagnosis" | "no-fault" | "insufficient"; outcomeReason: string; steps: { name: string; detail: string }[]; hypotheses: { service: string; title: string }[]; analysis: Analysis };
 };
 export type SavedRun = {
@@ -56,7 +59,7 @@ export const FAILURE: Record<string, string> = { errors: "answers with errors", 
 // ---------- evidence items ----------
 
 export const TABLES: [table: string, letter: string, label: string][] = [
-  ["evidence", "R", "Original records"], ["evidence", "T", "Traces"], ["logPatterns", "L", "Error lines"], ["requests", "Q", "Requests"], ["steps", "S", "Requests per service, from traces"], ["readings", "M", "Metrics"],
+  ["evidence", "R", "Original records"], ["evidence", "T", "Traces"], ["logPatterns", "L", "Error lines"], ["requests", "Q", "Requests"], ["steps", "S", "Requests per service, from traces"], ["readings", "M", "Metrics"], ["releases", "V", "Releases"],
   ["tracePatterns", "P", "Failed and slow requests"], ["traceChains", "W", "Paths of a failure"], ["calls", "D", "Calls"], ["coverage", "B", "Received telemetry"], ["gaps", "G", "Gaps"], ["traces", "N", "Trace counts"], ["points", "C", "Points"], ["about", "I", "Incident"],
 ];
 export const kindOf = (id: string) => TABLES.find(([, letter]) => letter === id[0])?.[2] ?? "Evidence";
@@ -88,6 +91,7 @@ export function describe(i: Item): string {
     case "G": return `${i.metric}: ${n(i.missingReadings)} readings missing`;
     case "N": return "requestsStored" in i ? `requests of all services together: ${n(i.requestsStored)} in the stored traces, ${n(i.requestsCounted)} counted` : `${n(i.stored)} traces, ${n(i.failed)} failed, ${n(i.incomplete)} incomplete`;
     case "C": return `${i.service}: ${n(i.points)} points, ${pct(i.originFailed)} of the failed requests start here`;
+    case "V": return `Version ${i.version || "not known"} of ${i.service} went live${i.previousVersion ? `, before it was ${i.previousVersion}` : ""}${i.title ? `: ${i.title}` : ""}`;
     case "I": return `Incident ${i.incidentId}, ${n(i.records)} records read`;
     default: return "";
   }

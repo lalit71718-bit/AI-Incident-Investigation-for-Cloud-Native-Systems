@@ -37,7 +37,7 @@ Written for the CODERED'26 PS 02 brief (requirements D2 and C). Everything here 
 7. **Only one action can run, and only in the test shop.** After a person has confirmed the cause and approved the repair, AEGIS can restart one service of the isolated test shop on the same computer (Stage 3, not on the live site). The other three actions are a dry run only. Nothing is ever executed on a company's systems. AEGIS is a prototype, not an autonomous system and not production-ready.
 8. **A recovery is not a proof.** The check compares up to 5 minutes before and 5 minutes after the action. It shows that the trouble ended, not that the restart ended it. Live repairs were tested only with failing requests in `payment-service`.
 9. **One person can request and approve the same repair.**
-10. **No automatic detection.** A person reports an incident, or an Alertmanager webhook sends it. The webhook is off by default and was not tested with a running Alertmanager.
+10. **No automatic detection.** A person reports an incident, or an alert sends it. The alert rule of the test shop (`lab/alert.py`) uses the message format of the Prometheus Alertmanager; a running Alertmanager was not tested.
 11. **Login is prototype-grade:** no password reset, email verification or multi-factor authentication. Sign-up is open.
 12. **No practitioner validation yet.** No SRE has reviewed the output. See `docs/PRACTITIONER_FEEDBACK.md` for the questions prepared; the answers must come from real practitioners.
 13. **Free hosting.** The live API sleeps when idle (first request about a minute) and the database is a free tier. Not meant for sustained use.

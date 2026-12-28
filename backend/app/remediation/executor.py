@@ -1,10 +1,12 @@
 """The only way out of AEGIS: a small agent beside the isolated test shop (lab/control.py). AEGIS runs no command itself and holds no cluster credentials.
 
 It exists only when the operator of the server names all of it: address, token, company and environment. The address must be on the same computer. On a public
-server (AEGIS_PUBLIC=1) it never exists, whatever else is set. Nothing here comes from a request except the id of the run and a checked service name."""
+server (AEGIS_PUBLIC=1) it never exists, whatever else is set. Nothing here comes from a request except the id of the run, a checked service name and, for
+taking a release back, the commit that the recommendation names."""
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -13,7 +15,8 @@ import httpx
 from .. import guard
 
 HOSTS = {"127.0.0.1", "localhost", "::1", "host.docker.internal"}
-OPERATIONS = {"restart"}
+OPERATIONS = {"restart", "rollback"}
+COMMIT = re.compile(r"[0-9a-f]{40}")
 STATUS_S = 5
 
 
@@ -48,33 +51,40 @@ class Shop:
                 r = c.get("/status")
             if r.status_code != 200:
                 raise Failed(f"The agent of the test shop answered {r.status_code}.")
-            return {str(s["service"]): {"state": str(s["state"])[:40], "startedAt": str(s.get("startedAt") or "")[:40]} for s in r.json()["services"]}
+            return {str(s["service"]): {"state": str(s["state"])[:40], "startedAt": str(s.get("startedAt") or "")[:40], "version": str(s.get("version") or "")[:40], "commit": str(s.get("commit") or "")[:40]} for s in r.json()["services"]}
         except (httpx.HTTPError, ValueError, KeyError, TypeError):
             raise Failed("The agent of the test shop did not answer.") from None
 
-    def run(self, operation: str, service: str, run_id: str, seconds: float) -> dict:
+    def run(self, operation: str, service: str, run_id: str, seconds: float, commit: str | None = None) -> dict:
         if operation not in OPERATIONS:
             raise Failed("This operation is not on the list.")
+        order = {"operation": operation, "service": service, "run": run_id}
+        if operation == "rollback":
+            if not COMMIT.fullmatch(commit or ""):
+                raise Failed("The recommendation names no commit.")
+            order["commit"] = commit
         try:
             with self._client(seconds) as c:
-                r = c.post("/run", json={"operation": operation, "service": service, "run": run_id})
+                r = c.post("/run", json=order)
         except httpx.ConnectError:
             raise Failed("The agent of the test shop could not be reached. Nothing was executed.") from None
         except httpx.TimeoutException:
-            raise Unknown(f"The agent gave no answer within {seconds:.0f} seconds. The restart may have happened.", timeout=True) from None
+            raise Unknown(f"The agent gave no answer within {seconds:.0f} seconds. The change may have happened.", timeout=True) from None
         except httpx.HTTPError:
-            raise Unknown("The connection to the agent broke off. The restart may have happened.") from None
+            raise Unknown("The connection to the agent broke off. The change may have happened.") from None
         try:
             d = r.json()
-            out = {k: str(d[k])[:200] for k in ("operation", "service", "startedBefore", "startedAfter", "state") if d.get(k)}
+            out = {k: str(d[k])[:200] for k in ("operation", "service", "startedBefore", "startedAfter", "state", "version", "commit", "takenBack", "branch") if d.get(k)}
             message, attempted = str(d.get("error") or "")[:300], d.get("attempted") is True
         except (ValueError, AttributeError):
-            raise Unknown("The agent gave an answer that AEGIS does not understand. The restart may have happened.") from None
+            raise Unknown("The agent gave an answer that AEGIS does not understand. The change may have happened.") from None
         if r.status_code != 200:
             raise Failed(message or f"The agent answered {r.status_code}.", attempted)
         # An answer "ok" is not taken on trust: the service must be the wanted one, run again, and have a new start time.
         if out.get("service") != service or out.get("state") != "running" or not out.get("startedAfter") or out.get("startedAfter") == out.get("startedBefore"):
             raise Failed("The agent answered, but the service was not started again.", True)
+        if operation == "rollback" and (out.get("takenBack") != commit or not COMMIT.fullmatch(out.get("commit", "")) or out["commit"] == commit):
+            raise Failed("The agent answered, but it did not say that this change was taken back.", True)
         return out
 
 

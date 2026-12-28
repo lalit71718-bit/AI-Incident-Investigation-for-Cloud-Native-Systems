@@ -8,7 +8,7 @@ AEGIS helps a team through a cloud incident, from a reported problem to a checke
 
 > **Honest status: a prototype, not ready for production.**
 > - It does **not** detect incidents by itself. A person reports one, or an alert webhook sends it.
-> - Only **one** action can really be executed: restarting a service in our isolated test shop. All others are a dry run.
+> - Only **two** actions can really be executed, and only in our isolated test shop: taking a new version back through Git and the pipeline, and restarting a service. All others are a dry run.
 > - Stages 2.2 and 3 were tested with **synthetic data on development machines**. No customer and no on-call engineer has validated AEGIS.
 > - The [live site](https://aegis-incident-investigation.vercel.app) follows `main` and has these stages since 28 December 2026. It has no test shop, so nothing can be executed there. For the full demo, [run AEGIS locally](#local-installation).
 
@@ -29,7 +29,8 @@ AEGIS answers with three rules: **show the evidence for every claim, say so when
 | Investigation of stored telemetry with fixed rules | 2.2 | Suspected cause, service impact, timeline, recovery, related incidents. **No AI model** |
 | **Second opinion of Gemini** on the saved evidence | after 3 | Gemini is not told what the rules found. Code checks every cited item and compares both. It decides nothing. [How it works](docs/GEMINI_SECOND_OPINION.md) |
 | Saved evidence with a checksum | 2.2 | The database refuses to change or delete it |
-| Recommendation, approval, dry run, execution, recovery check, report | 3 | Execution only for a restart, only in the test shop |
+| Recommendation, approval, dry run, execution, recovery check, report | 3 | Execution only for a restart and for taking a release back, only in the test shop |
+| **From the bad release back to a healthy shop** | after 3 | The pipeline tells AEGIS what changed, an alert opens the incident, and after a yes the change goes back through Git and the pipeline. [The story](docs/RELEASE_STORY.md) |
 | Audit log that can only grow | 1 to 3 | With export as CSV or JSON |
 | Investigation of **pasted text** with Gemini, or offline rules without a key | 1 | A separate, older path; [low accuracy](#limitations) |
 
@@ -64,7 +65,7 @@ flowchart TB
   B --> D[(PostgreSQL)]
   O -.->|measured values, no conclusions| M[[Gemini, optional]]
   G -.->|redacted text only| M
-  R -.->|restart one service| A[Agent of the test shop<br/>same computer only]
+  R -.->|restart, or take a release back| A[Agent of the test shop<br/>same computer only]
 ```
 
 | Layer | Technology |
@@ -115,7 +116,7 @@ Records are kept for 7 days, with exact limits per company. All rules and limits
 1. A person **confirms** the suspected cause. AEGIS then **recommends** an action from the saved evidence.
 2. Someone **requests** the action; an authorized person **approves** or rejects it.
 3. A **dry run** simulates it.
-4. In the test shop only, the approved restart is **executed**.
+4. In the test shop only, the approved action is **executed**.
 5. AEGIS compares new telemetry with the time before (**recovery check**) and writes a **report**.
 
 - **Approval:** an owner, admin, manager or SRE decides, with a reason. An approval ends after 60 minutes.
@@ -127,7 +128,7 @@ Records are kept for 7 days, with exact limits per company. All rules and limits
 | Action | Executed? |
 |---|---|
 | Restart one service | **Yes, only in the isolated test shop** on the same computer |
-| Go back to the previous version | No, dry run only |
+| Take the new version back, through Git and the pipeline | **Yes, only in the isolated test shop**, and only when the pipeline told AEGIS which commit went live shortly before ([how](docs/RELEASE_STORY.md)) |
 | Give the service more capacity | No, dry run only |
 | Bring the database back | No, dry run only |
 
@@ -255,7 +256,7 @@ Copy `.env.example` to `.env` (git ignores it) and fill in only what you need. N
 | `AEGIS_PUBLIC` | Backend | `1` turns on login and the limits for a public server, and turns off execution |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Backend | Second opinion and pasted text. Without a key there is no second opinion, and offline rules answer pasted text |
 | `AEGIS_AGENT` | Backend | `adk` uses the Google ADK agent for pasted text |
-| `AEGIS_WEBHOOK_TOKEN` | Backend | Turns on the Alertmanager webhook |
+| `AEGIS_WEBHOOK_TOKEN` | Backend | Not needed for alerts of a company: those use its telemetry connection key. Turns on the older webhook of the Original workspace |
 | `AEGIS_TELEMETRY_*`, `AEGIS_SNAPSHOT_*` | Backend | Limits for telemetry and saved evidence |
 | `AEGIS_DEMO_CONTROL_*` | Backend | The four settings of the repair demo. Never on a server |
 

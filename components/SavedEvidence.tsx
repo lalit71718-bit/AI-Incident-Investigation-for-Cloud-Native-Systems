@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { makeApi } from "@/lib/api";
 import { evidenceSize } from "@/lib/telemetryView";
 import { describe, itemsOf, kindOf, originals, TABLES, utc, utcTime, type Item, type SavedRun } from "@/lib/workbenchView";
+import { Diff } from "./Diff";
 import { Received, TraceView } from "./Telemetry";
 
 type Api = ReturnType<typeof makeApi>;
@@ -45,7 +46,7 @@ export function Cite({ ids, run, label = "Evidence" }: { ids: string[]; run?: { 
   );
 }
 
-const HIDDEN = new Set(["id", "ref", "sha256", "examples", "recordId"]);
+const HIDDEN = new Set(["id", "ref", "sha256", "examples", "recordId", "diff"]);
 const word = (k: string) => k === "p95Ms" ? "95% faster than, ms" : k.replace(/([A-Z0-9]+)/g, " $1").toLowerCase();
 const show = (v: unknown): string => (v === null || v === undefined ? "not known" : typeof v === "string" ? (/^\d{4}-\d\d-\d\dT/.test(v) ? utc(v) : v) : Array.isArray(v) ? v.map(show).join(", ") || "none" : typeof v === "object" ? Object.entries(v).map(([k, x]) => `${word(k)}: ${show(x)}`).join("; ") || "none" : String(v));
 
@@ -87,6 +88,7 @@ function ItemDialog({ api, target, saved, onClose }: { api: Api; target: Target;
             {content && item && (
               <>
                 <p className="mt-2 break-words font-semibold">{describe(item)}</p>
+                {typeof item.diff === "string" && item.diff && <Diff text={item.diff} />}
                 <p className={`mt-1 text-xs ${muted}`}>{content.formulas[item.id[0]]}</p>
                 <dl className="mt-4 grid gap-x-4 gap-y-1.5 sm:grid-cols-[11rem_minmax(0,1fr)]">
                   {Object.entries(item).filter(([k]) => !HIDDEN.has(k)).map(([k, v]) => <div key={k} className="contents"><dt className={`first-letter:uppercase ${muted}`}>{word(k)}</dt><dd className="font-mono-ui mb-1 break-words text-xs sm:mb-0">{show(v)}</dd></div>)}

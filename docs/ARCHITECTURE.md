@@ -18,7 +18,7 @@ flowchart LR
   M -.->|cited items checked by code| H
   H --> P[Recommendation<br/>1 of 4 allowed actions]
   P --> Q{Person approves<br/>or rejects}
-  Q --> D[Dry run, then restart<br/>test shop only]
+  Q --> D[Dry run, then restart,<br/>or a release taken back<br/>test shop only]
   D --> V[Recovery check<br/>with new telemetry]
   V --> O[Report]
 ```
@@ -71,7 +71,7 @@ flowchart TB
   F --> A
   F --> DB
   K -->|OTLP + connection key| N
-  M -->|restart one service| G2
+  M -->|restart, or take a release back| G2
   N -->|saved evidence| SO --> G
   V --> G
   A --> G
@@ -101,7 +101,7 @@ erDiagram
   incidents ||--o{ decisions : receives
   investigations ||--o{ decisions : "decided on"
   investigations ||--o{ remediation_requests : "recommends for"
-  remediation_requests ||--o{ remediation_runs : "dry run or restart"
+  remediation_requests ||--o{ remediation_runs : "dry run or execution"
   remediation_runs ||--o{ remediation_verifications : "recovery check"
   incidents ||--o{ audit_log : records
   users ||--o{ sessions : opens

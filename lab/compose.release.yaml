@@ -1,0 +1,6 @@
+# The payment service from its own Git repository, as the pipeline built it (lab/pipeline.py). Together with the other files. See README.md.
+services:
+  payment-service:
+    build: !reset null
+    image: ${PAYMENT_IMAGE:?start the shop with harness/demo/demo.sh shop}
+    command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080", "--no-access-log"]

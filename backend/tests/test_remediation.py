@@ -179,7 +179,7 @@ def test_every_failure_has_a_rule_and_every_rule_a_listed_action():
     for a in ACTIONS.values():
         p = a.public()
         assert all(p[k] for k in ("id", "name", "description", "targetType", "preconditions", "requiredPermissions", "expectedImpact", "risk", "risks", "timeoutSeconds", "verification", "rollback")) and p["dryRun"]
-        assert p["executable"] == (a.id == "restart-service") and bool(p["whyNotExecutable"]) != p["executable"]
+        assert p["executable"] == (a.id in ("restart-service", "rollback-release")) and bool(p["whyNotExecutable"]) != p["executable"]
 
 
 def snapshot_of(service="payment-service", failure="errors", confidence="high"):
@@ -410,7 +410,7 @@ def test_a_timeout_is_not_a_success(shop, monkeypatch):
     q = ready(a)
     a.containers.hold = 2
     real = executor.Shop.run
-    monkeypatch.setattr(executor.Shop, "run", lambda self, o, s, r, seconds: real(self, o, s, r, 0.3))
+    monkeypatch.setattr(executor.Shop, "run", lambda self, o, s, r, seconds, commit=None: real(self, o, s, r, 0.3, commit))
     x = execute(a, a, q).json()
     assert (x["state"], x["execution"]["state"]) == ("failed", "timed-out") and "may have happened" in x["execution"]["error"]
 

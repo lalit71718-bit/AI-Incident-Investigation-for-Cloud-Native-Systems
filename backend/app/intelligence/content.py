@@ -17,7 +17,7 @@ SHORTEN = ("logPatterns", "requests", "gaps", "unknownMetrics", "openedTraces", 
 SETTINGS = {  # everything that decides what is read; saved with its checksum in every snapshot
     "querySeconds": retrieval.QUERY_S, "readSeconds": retrieval.READ_S, "maxServices": retrieval.MAX_SERVICES, "openedTraces": retrieval.OPENED, "maxSpansPerTrace": retrieval.MAX_SPANS, "maxOpenedSpans": retrieval.MAX_OPENED_SPANS,
     "maxLogLines": retrieval.MAX_LINES, "maxLogPatterns": retrieval.MAX_PATTERNS, "maxMetricPoints": retrieval.MAX_POINTS, "maxSeries": retrieval.MAX_SERIES, "maxRows": retrieval.MAX_ROWS, "savedPatterns": PATTERNS, "metrics": retrieval.METRICS,
-    "scoring": settings.SCORING, "timeline": settings.TIMELINE, "maxOriginals": MAX_ORIGINALS,
+    "scoring": settings.SCORING, "timeline": settings.TIMELINE, "maxOriginals": MAX_ORIGINALS, "maxReleases": retrieval.MAX_RELEASES,
 }
 SETTINGS_SHA = hashlib.sha256(json.dumps(SETTINGS, sort_keys=True).encode()).hexdigest()
 
@@ -58,7 +58,10 @@ def build(e: EvidenceSet, incident: dict, investigation_id: str, result: dict, b
     t = {k: v for k, v in summary(e).items() if k not in ("coverage", "traces", "gaps")} | book.tables
     out = {
         "engine": ENGINE, "investigationId": investigation_id, "incidentId": incident["id"], "companyId": e.scope.org_id, "settings": SETTINGS, "settingsSha256": SETTINGS_SHA, "scoringSha256": settings.SCORING_SHA, "scope": scope(e), **t,
-        "formulas": {letter: f"{name}: {text}" for name, (letter, text) in FORMULAS.items()} | {"R": "evidence: one stored record. sha256: checksum of what was received", "T": "evidence: one stored trace"},
+        "formulas": {letter: f"{name}: {text}" for name, (letter, text) in FORMULAS.items()} | {"R": "evidence: one stored record. sha256: checksum of what was received", "T": "evidence: one stored trace",
+                                                                                                     "V": "releases: the pipeline said that a new version of a service is live. AEGIS did not measure this, and the points do not use it"},
+        "releases": [{"id": f"V{n}", "recordId": r.record, "service": r.service, "window": r.window, "at": _t(r.at), "version": r.version, "previousVersion": r.previous, "commit": r.commit, "previousCommit": r.previous_commit, "title": r.title,
+                      "files": r.files, "diff": r.diff, "takesBack": r.takes_back} for n, r in enumerate(e.releases, 1)],
         "evidence": originals, "leftOut": {}, "result": result,
     }
     if book.not_taken > 0:

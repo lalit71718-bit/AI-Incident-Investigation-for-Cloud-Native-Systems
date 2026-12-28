@@ -1,15 +1,17 @@
 // What the remediation API answers, and the pure rules of its page. The server decides everything again; these only choose what to show.
+import type { Release } from "./workbenchView";
 export type Action = { id: string; name: string; description: string; targetType: string; preconditions: string[]; requiredPermissions: string[]; expectedImpact: string; risk: string; risks: string[]; timeoutSeconds: number; dryRun: boolean; executable: boolean; whyNotExecutable: string | null; verification: string; rollback: string };
 export type Said = { service: string; text: string; evidence: string[]; label?: string; signal?: string };
 export type Recommendation = {
   hypothesisIndex: number; action: Action; target: string; environment: string; source: string; cause: { title: string; service: string; failure: string; confidence: string; confidenceReasons: string[] }; why: string;
   strength: "weak" | "moderate" | "strong"; strengthReason: string; observed: Said[]; affected: Said[]; evidence: string[]; expected: string; risk: { level: string; factors: string[] }; sideEffects: string[]; limits: string[];
   executable: boolean; whyNotExecutable: string | null; sha256: string;
+  release?: Release & { firstFailure: string; secondsBefore: number }; // only for taking a version back
 };
 export type Condition = { id: string; text: string; ok: boolean; detail: string };
 export type Run = {
   id: string; kind: "dry-run" | "execution"; simulation: boolean; state: string; operator: string; startedAt: string; endedAt: string | null; error: string | null;
-  result: { would?: string; conditions?: Condition[]; expected?: string; risks?: string[]; verification?: string; rollback?: string; answer?: { startedBefore?: string; startedAfter?: string } };
+  result: { would?: string; conditions?: Condition[]; expected?: string; risks?: string[]; verification?: string; rollback?: string; answer?: { startedBefore?: string; startedAfter?: string; version?: string; commit?: string; takenBack?: string; branch?: string } };
   watch?: { start: string; end: string; checkFrom: string }; canBeChecked?: boolean;
 };
 export type Figures = { requests: number; failed: number; failedShare: number | null; p95Ms: number | null; errorLines: number };
