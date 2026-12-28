@@ -86,6 +86,7 @@ const PARTS = {
     await p.getByLabel("Environment and kind of data").selectOption({ label: await p.locator("#incidents form option", { hasText: "staging" }).innerText() });
     await p.getByLabel("Began").fill(await local(seed.start));
     await p.getByLabel("Ended").fill(await local(seed.end));
+    ok("the form shows the entered local time also in UTC", (await text(p, "#incidents form")).includes(`= ${seed.start.slice(0, 10)} ${seed.start.slice(11, 19)} UTC`));
     await shot(p, "01-new-incident", "#incidents");
     await p.getByRole("button", { name: "Save alert" }).click();
     await p.getByText("Saved. You can run the investigation now.").waitFor();
@@ -319,6 +320,7 @@ const PARTS = {
         for (const [n, s] of [["23-phone-timeline", "#timeline"], ["24-phone-related", "#related"], ["25-phone-cause", "#investigation"]]) { await p.locator(s).scrollIntoViewIfNeeded(); await p.evaluate((x) => document.querySelector(x).scrollIntoView(), s); await shot(p, n); }
         await p.locator('#investigation button[aria-label^="Open evidence"]').first().tap();
         await p.locator("dialog[open] dl").waitFor();
+        ok("phone: the service map starts at the suspected cause", await p.evaluate(() => { const box = document.querySelector('#service-map [aria-label^="Service map"]').getBoundingClientRect(), c = document.querySelector('#service-map svg [aria-label*="uspected cause"]').getBoundingClientRect(); return c.left >= box.left - 1 && c.right <= box.right + 1; }));
         ok("phone: evidence opens and fits", await p.evaluate(() => document.querySelector("dialog[open]").getBoundingClientRect().right <= screen.width));
         await shot(p, "26-phone-evidence");
       }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Tone } from "@/lib/workbenchView";
 
 type Node = { service: string; status: "trouble" | "ok" | "no-data"; reasons: string[]; evidence: string[]; changed: boolean; role?: string; tone?: Tone }; // role and tone: the impact found in stored telemetry
@@ -49,6 +49,12 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
   const drawn = useMemo(() => (map?.nodes ?? []).filter((n) => linked.has(n.service)), [map, linked]);
   const { pos, lanes, head, width, height } = useMemo(() => layout(drawn, map?.edges ?? []), [drawn, map]);
   const loose = (map?.nodes ?? []).filter((n) => !linked.has(n.service));
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { // on a phone the map is wider than the screen: start at the cause, not at the first caller
+    const main = drawn.find((n) => n.tone === "cause") ?? drawn.find((n) => map?.deepest.includes(n.service));
+    const p = main && pos.get(main.service), el = box.current;
+    if (el && p && el.scrollWidth > el.clientWidth) el.scrollLeft = p.x + W / 2 - el.clientWidth / 2;
+  }, [drawn, map, pos]);
   const node = map?.nodes.find((n) => n.service === picked);
 
   return (
@@ -71,7 +77,7 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
               <>No single end point of the trouble stands out.</>
             )}
           </p>
-          <div className="mt-4 overflow-x-auto rounded-2xl border border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] p-2" tabIndex={0} role="group" aria-label="Service map, scrolls sideways">
+          <div ref={box} className="mt-4 overflow-x-auto rounded-2xl border border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] p-2" tabIndex={0} role="group" aria-label="Service map, scrolls sideways">
             <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="mx-auto block">
               <defs>
                 {[["ok", "#77736a"], ["bad", "#b3207f"]].map(([id, fill]) => (
@@ -119,7 +125,7 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
               })}
             </svg>
           </div>
-          <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Arrows point from the caller to the service it calls. Thick pink arrows had failed calls. Select a service for details.</p>
+          <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Arrows point from the caller to the service it calls. Thick pink arrows had failed calls. Select a service for details.<span className="sm:hidden"> Move the map sideways to see every service.</span></p>
           {node && details && <div className="mt-3 rounded-2xl border border-[rgba(5,5,5,0.09)] p-4 text-sm" role="status">{details(node.service)}</div>}
           {node && !details && (
             <div className="mt-3 rounded-2xl border border-[rgba(5,5,5,0.09)] p-4 text-sm" role="status">
