@@ -76,7 +76,7 @@ export function PipelineSection() {
           <div className="mt-6 rounded-2xl border border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] p-5" aria-live="polite">
             <p className="text-[15px] leading-relaxed text-black/75">{s.detail}</p>
             <p className="font-mono-ui mt-3 rounded-lg bg-[#0a0a0c] px-3 py-2 text-[12px] text-[#ece8dc]"><span className="text-[#e048c4]">→</span> {s.out}</p>
-            <p className="mt-2 text-[11px] text-black/45">Illustrative preview of the flow, not live data.</p>
+            <p className="mt-2 text-[11px] text-black/65">Illustrative preview of the flow, not live data.</p>
           </div>
 
           <div className="mt-8 flex flex-wrap gap-4">

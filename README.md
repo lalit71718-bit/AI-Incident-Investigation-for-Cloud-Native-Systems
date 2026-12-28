@@ -10,7 +10,7 @@ AEGIS helps a team through a cloud incident, from a reported problem to a checke
 > - It does **not** detect incidents by itself. A person reports one, or an alert webhook sends it.
 > - Only **one** action can really be executed: restarting a service in our isolated test shop. All others are a dry run.
 > - Stages 2.2 and 3 were tested with **synthetic data on development machines**. No customer and no on-call engineer has validated AEGIS.
-> - The [live site](https://aegis-incident-investigation.vercel.app) runs an **older version** (Stage 1). It has no companies, telemetry intake, rule-based investigation or repair. To see those, [run AEGIS locally](#local-installation).
+> - The [live site](https://aegis-incident-investigation.vercel.app) follows `main` and has these stages since 28 December 2026. It has no test shop, so nothing can be executed there. For the full demo, [run AEGIS locally](#local-installation).
 
 **Contents:** [Problem](#the-problem) · [Features](#what-works-today) · [Architecture](#architecture) · [Investigation](#how-an-investigation-works) · [Repair](#how-a-repair-works) · [Security](#companies-and-security) · [Installation](#local-installation) · [Configuration](#environment-variables) · [Tests](#tests) · [Roadmap](#roadmap) · [Limitations](#limitations) · [Contributing](#contributors-and-contributing) · [All documents](docs/README.md)
 
@@ -24,13 +24,25 @@ AEGIS answers with three rules: **show the evidence for every claim, say so when
 
 | Feature | Stage | Notes |
 |---|---|---|
-| Accounts, companies, six roles, invitations by private link | 1 | Every company has its own separate workspace |
+| Accounts, companies, six roles, invitations by private link | 1 | Every company has its own separate workspace. Emails with the link are [optional](docs/DEPLOYMENT.md#invitation-emails-optional) |
 | Continuous intake of logs, metrics and traces (OpenTelemetry) | 2.1 | One connection key per sender; the Telemetry page shows health, logs, metrics and traces |
 | Investigation of stored telemetry with fixed rules | 2.2 | Suspected cause, service impact, timeline, recovery, related incidents. **No AI model** |
 | Saved evidence with a checksum | 2.2 | The database refuses to change or delete it |
 | Recommendation, approval, dry run, execution, recovery check, report | 3 | Execution only for a restart, only in the test shop |
 | Audit log that can only grow | 1 to 3 | With export as CSV or JSON |
 | Investigation of **pasted text** with Gemini, or offline rules without a key | 1 | A separate, older path; [low accuracy](#limitations) |
+
+### In pictures
+
+The test shop, 28 December 2026, local run, synthetic data. More in the [demo script](docs/DEMO_SCRIPT.md).
+
+| The incident at a glance | Observed facts and suspected cause |
+|---|---|
+| ![Workbench overview](docs/screenshots/08-workbench-overview.png) | ![Suspected cause](docs/screenshots/09-suspected-cause.png) |
+| **Who was only affected** | **What happened when** |
+| ![Service map with impact](docs/screenshots/10-service-map-impact.png) | ![Timeline](docs/screenshots/11-timeline.png) |
+| **Evidence with checksum** | **On a phone** |
+| ![Saved evidence](docs/screenshots/12-saved-evidence.png) | ![Three phone screens](docs/screenshots/13-phone.png) |
 
 ## Architecture
 
@@ -61,6 +73,8 @@ flowchart TB
 | AI, only for pasted text | Google Gemini, optional Google ADK agent |
 | Test environment | Docker Compose: a four-service test shop, Collector, Jaeger |
 | Hosting | Vercel (website), Render (backend), Neon (database) |
+
+More diagrams (the way of an incident, the parts, the data model, the evaluation): [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## How telemetry is collected
 
@@ -152,7 +166,7 @@ There was no outside security audit. Known gaps are under [Limitations](#limitat
 | `backend/migrations/` | Database migrations 001 to 012; `rollback/` has the scripts to remove 010 to 012 by hand |
 | `backend/tests/` | Backend tests, with a real PostgreSQL |
 | `lab/` | The test shop, known faults, the repair demo and the benchmark |
-| `harness/` | End-to-end, browser and page checks, secret scan, and fault injection for the OpenTelemetry Demo |
+| `harness/` | The demo script, end-to-end, browser and page checks, secret scan, and fault injection for the OpenTelemetry Demo |
 | `data/` | Synthetic samples and recorded incidents of our own demo system |
 | `docs/` | [All documents](docs/README.md), with a note on which are current and which are history |
 | `render.yaml`, `docker-compose.yml` | Backend on Render; local PostgreSQL |
@@ -160,6 +174,16 @@ There was no outside security audit. Known gaps are under [Limitations](#limitat
 ## Local installation
 
 You need Git, Node.js 20 or newer, Python 3.12 and Docker. `npm run build` downloads fonts from Google, so it needs the internet. All commands run in the main folder of the repository.
+
+**The short way on macOS and Linux.** One script installs AEGIS and starts it with a test company, two logins and the test shop, ready for the repair demo. Details: [set up the demo computer](docs/DEMO_SCRIPT.md#set-up-the-demo-computer).
+
+```bash
+bash harness/demo/demo.sh setup
+bash harness/demo/demo.sh start
+bash harness/demo/demo.sh shop
+```
+
+The steps below do the same by hand, without the demo.
 
 **1. Install**
 
@@ -264,7 +288,7 @@ On Linux without Docker Desktop, start the backend with `--host 0.0.0.0`, or the
 | `npm run workbench:test` | Logic of the pages |
 | `npm run harness:test` | Fault harness |
 | `npm run secret:scan` | Secrets in files; with `-- --history` in all commits |
-| [harness/browser](harness/browser/README.md) | Pages in a real browser |
+| [harness/browser](harness/browser/README.md) | Pages in a real browser, Chromium and WebKit (the engine of the iPhone) |
 | `harness/end-to-end.py` | From arriving telemetry to a person's decision; usage in the file |
 
 Results of the accepted version, 28 December 2026: 1138 backend tests on PostgreSQL 16.16 and on 18.7, 106 browser checks, 44 end-to-end checks and 84 benchmark-tool tests, all passed. One browser check (two people deciding at once) failed in some earlier runs because of its timing and can fail again. Details: [Stage 3 record](docs/milestones/STAGE_3_IMPLEMENTATION.md#last-corrections-after-the-acceptance-audit).
@@ -275,11 +299,11 @@ GitHub Actions runs the secret scan, types, page logic, harness, build and backe
 
 | Stage | Name | Status on 28 December 2026 |
 |---|---|---|
-| 1 | Core Platform | Built. An older version is live; the version with companies is on staging |
-| 2.1 | Better Data Collection | Passed on staging, 110 of 110 checks. Not live |
-| 2.2 | Investigation Intelligence | Accepted, with the known limitation S05. Not deployed |
+| 1 | Core Platform | Built. In `main`, which the live site follows, since 28 December 2026 |
+| 2.1 | Better Data Collection | Passed on staging, 110 of 110 checks. In `main` |
+| 2.2 | Investigation Intelligence | Accepted, with the known limitation S05. In `main` |
 | 2.3 | AI Investigation | **Deferred.** Not implemented |
-| 3 | Remediation and Recovery | **Accepted.** Not deployed |
+| 3 | Remediation and Recovery | **Accepted.** In `main`; execution works only with the local test shop |
 | 4 | Production Readiness | **Not started** |
 
 The order is fixed: [ROADMAP.md](docs/ROADMAP.md). Evidence for each stage: [milestone records](docs/README.md#milestone-records).

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { makeApi } from "@/lib/api";
+import { copyText } from "@/lib/copy";
 import type { Org } from "@/lib/session";
 
 type Role = { id: string; label: string; canGive: boolean };
@@ -80,7 +81,7 @@ export function CompanySettings({ org }: { org: Org }) {
             <p className="mt-1 text-sm text-[rgba(5,5,5,0.68)]">Your role: <b>{data.org.roleLabel}</b>. {ROLE_HELP[data.org.role]}</p>
             {can("org:update") && (
               <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); act(async () => { await api.send("PATCH", "/api/orgs/current", { name }); window.location.reload(); }, "Name saved."); }}>
-                <label className="text-sm font-medium">Name<br /><input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className={`${field} mt-1 w-72 max-w-full`} /></label>
+                <label className="max-w-full text-sm font-medium">Name<br /><input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className={`${field} mt-1 w-72 max-w-full`} /></label>
                 <button type="submit" disabled={busy || name.trim() === data.org.name} className={`btn-secondary ${small}`}>Save name</button>
               </form>
             )}
@@ -129,7 +130,7 @@ export function CompanySettings({ org }: { org: Org }) {
                   note = r.emailNote ?? "Send the link below.";
                 }, () => `Invitation created. ${note}`);
               }}>
-                <label className="text-sm font-medium">Email<br /><input type="email" required value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} className={`${field} mt-1 w-72 max-w-full`} /></label>
+                <label className="max-w-full text-sm font-medium">Email<br /><input type="email" required value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} className={`${field} mt-1 w-72 max-w-full`} /></label>
                 <label className="text-sm font-medium">Role<br />
                   <select value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })} className={`${field} mt-1`}>
                     {data.roles.filter((r) => r.canGive).map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
@@ -143,7 +144,7 @@ export function CompanySettings({ org }: { org: Org }) {
                   <p>{sent.emailed && "If the email does not arrive, look in the spam folder or send the link yourself. "}<b>Link for {sent.email}</b> (valid for {sent.validDays} days, shown only now):</p>
                   <input readOnly aria-label="Invitation link" value={sent.link} onFocus={(e) => e.target.select()} className={`${field} font-mono-ui mt-2 w-full !text-xs`} />
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" className={`btn-ink ${small}`} onClick={() => navigator.clipboard.writeText(sent.link).then(() => setDone("Link copied."), () => setError("Could not copy. Select the link and copy it."))}>Copy link</button>
+                    <button type="button" className={`btn-ink ${small}`} onClick={() => copyText(sent.link).then(() => setDone("Link copied."), () => setError("Could not copy. Select the link and copy it."))}>Copy link</button>
                     <a href={mail!} className={`btn-secondary ${small}`}>Open in my email app</a>
                   </div>
                 </div>

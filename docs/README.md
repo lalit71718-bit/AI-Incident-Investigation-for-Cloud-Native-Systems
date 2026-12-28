@@ -7,6 +7,7 @@ Start with the [main README](../README.md). **Current** documents describe the a
 | Document | Content |
 |---|---|
 | [ROADMAP.md](ROADMAP.md) | The six stages and their status |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Diagrams: the way of an incident, the parts, the data, the evaluation |
 | [TELEMETRY.md](TELEMETRY.md) | How logs, metrics and traces arrive; limits; way back for migrations 008 and 009 |
 | [TELEMETRY_INVESTIGATIONS.md](TELEMETRY_INVESTIGATIONS.md) | Rule-based investigation: answers, impact, timeline, evidence, related incidents |
 | [STAGE_3_REMEDIATION.md](STAGE_3_REMEDIATION.md) | Recommendation, approval, dry run, execution, recovery check, report |
@@ -15,9 +16,9 @@ Start with the [main README](../README.md). **Current** documents describe the a
 | [STAGING_RELEASE_CHECKLIST.md](STAGING_RELEASE_CHECKLIST.md) | Everything before, during and after the next staging release; branches and merge order |
 | [backend/README.md](../backend/README.md), [lab/README.md](../lab/README.md), [harness/README.md](../harness/README.md), [harness/browser](../harness/browser/README.md), [lab/benchmark](../lab/benchmark/README.md) | Each part of the repository |
 | [REPOSITORY_AUDIT.md](REPOSITORY_AUDIT.md) | What was wrong in the documents on 28 December 2026, what was corrected, what is open, and the state of the branches |
-| [DEMO_SCRIPT.md](DEMO_SCRIPT.md), [JUDGE_GUIDE.md](JUDGE_GUIDE.md) | What to show and say. The judge guide is for the live site, which is an older version |
+| [DEMO_SCRIPT.md](DEMO_SCRIPT.md), [JUDGE_GUIDE.md](JUDGE_GUIDE.md) | What to show and say. The judge guide is for the live site, which has no test shop |
 | [PRACTITIONER_FEEDBACK.md](PRACTITIONER_FEEDBACK.md), [LEAST_PRIVILEGE.md](LEAST_PRIVILEGE.md), [INTEGRATION_EFFORT.md](INTEGRATION_EFFORT.md) | Questions, a read-only role and an effort estimate. Plans, nothing measured |
-| [CONTRIBUTION.md](CONTRIBUTION.md), [PROVENANCE_AND_LIMITATIONS.md](PROVENANCE_AND_LIMITATIONS.md) | What is ours, and where data comes from. Corrections wait on the branch `feature/b-demo-docs` |
+| [CONTRIBUTION.md](CONTRIBUTION.md), [PROVENANCE_AND_LIMITATIONS.md](PROVENANCE_AND_LIMITATIONS.md) | What is ours, and where data comes from |
 
 ## Milestone records
 

@@ -4,12 +4,15 @@
 
 Live site: https://aegis-incident-investigation.vercel.app. Source: this repository. The free API sleeps when idle, so open the site a few minutes early.
 
-AEGIS is a decision-support prototype. It does not run actions and is not production-ready. Where something is unproven, the platform says so. This guide points at exactly that.
+This guide is for the **live site** and its older way: pasted text with Gemini, shown with the built-in samples. The live site follows `main`. It has no test shop, so the investigation of stored telemetry and the repair are shown locally: see the [mentor demo](DEMO_SCRIPT.md#mentor-demo-in-10-minutes).
+
+AEGIS is a decision-support prototype. The live site does not run actions and is not production-ready. Where something is unproven, the platform says so. This guide points at exactly that.
 
 ## Before you start
 
 1. Open the site and click **Open platform**.
 2. **Create account** with any email and a password of 10+ characters. Use a password you use nowhere else. (Or use the shared reviewer login, if the team gave you one.)
+3. Create a company with an invented name. Every company has its own workspace.
 
 ## The walk-through
 
