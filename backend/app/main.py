@@ -12,8 +12,11 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
+import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
+from psycopg.types.json import Jsonb
+from psycopg_pool import PoolTimeout
 
 from . import alerts, auth, auth_routes, config, db, detection, guard, live_checks, monitoring_routes, org_routes, platform_status, remediation_routes, repo, run_routes, telemetry_routes, webhook
 from . import body as json_body
@@ -268,33 +271,63 @@ async def submit_incident(request: Request, ctx: Ctx = Depends(require("incident
     return await _in_thread(work)
 
 
+def _join_alert(conn, org: str, same: dict, inc: dict, built: dict) -> JSONResponse:
+    """The automatic detection was faster: the alert becomes a part of its incident. People are told again only when the alert is the first loud one."""
+    mark = f"[{inc['id']}]"  # a resend must not be written twice
+    if not conn.execute("SELECT 1 FROM audit_log WHERE org_id=%s AND incident_id=%s AND action='alert_joined' AND strpos(detail, %s) > 0", (org, same["id"], mark)).fetchone():
+        repo.add_audit(conn, org, same["id"], "alert_joined", f"An alert about the same environment arrived: {'; '.join(inc['alerts'][:5])} {mark}", actor="alertmanager")
+        louder = built["severity"] in alerts.LOUD and same["severity"] not in alerts.LOUD
+        if louder:
+            conn.execute("UPDATE incidents SET provenance = provenance || %s WHERE id=%s AND org_id=%s", (Jsonb({"severity": built["severity"]}), same["id"], org))
+        conn.commit()
+        if louder:
+            alerts.opened(org, same["id"], same["title"], built["severity"], inc["alerts"])
+    return JSONResponse({"created": False, "incidentId": same["id"], "reason": "the automatic detection had opened an incident for this environment", "received": built["received"], "alerts": inc["alerts"], "skippedLines": built["skipped"]})
+
+
 @app.post(WEBHOOK_PATH)
 async def alertmanager_webhook(request: Request):
     """Turns one Alertmanager notification (a group of alerts) into one incident. Nothing is investigated or changed automatically.
-    There is one server-wide token, so everything goes to the original workspace until companies get their own (next stage)."""
-    if not webhook.token():
-        return err(404, "The alert webhook is not enabled (set AEGIS_WEBHOOK_TOKEN).")
+    A telemetry connection key opens it in the company of that key, with the stored telemetry of its environment. The older server-wide token opens
+    it in the original workspace, without stored telemetry."""
+    scheme, _, key = request.headers.get("authorization", "").partition(" ")
+    try:
+        source = await telemetry_routes.keys.find(key.strip()) if scheme.lower() == "bearer" and telemetry_routes.KEY.fullmatch(key.strip()) else None
+    except (psycopg.OperationalError, PoolTimeout):
+        return err(503, "Storage is not available. Send again later.")
+    if source and source["revoked_at"]:
+        source = None
+    if not source and not webhook.token():
+        return err(404, "The alert webhook needs the key of a telemetry connection.")
     if wait := guard.check_rate(request, "webhook", *guard.submit_limits(), always=True):
         return too_many(wait)
-    if not webhook.authorised(request.headers.get("authorization", "")):
+    if not source and not webhook.authorised(request.headers.get("authorization", "")):
         return err(401, "bad webhook token")
+    org = source["org_id"] if source else ORIGINAL_ORG
     body = await json_body.parse(request)
-    built = webhook.build_incident(body, ORIGINAL_ORG)
+    built = webhook.build_incident(body, org)
     if not built["ok"]:
         return err(400, built["error"])
     inc = built["incident"]
     if not inc:
         return {"created": False, "incidentId": None, "reason": "no firing alerts in this notification"}
+    scope = webhook.scope(built["first"], source, datetime.now(timezone.utc)) if source else None
+    if scope:
+        inc |= {"telemetry": [], "window": f"{scope['startedAt']:%Y-%m-%d %H:%M} to now UTC"}
+    what = f"stored telemetry of {scope['environment']}, {scope['source']}, through the connection {source['name']}" if scope else f"{len(inc['telemetry'])} telemetry items"
+
     def work():
         with db.connect() as conn:
             conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (inc["id"],))  # two resends must not both insert
-            created = not repo.get_incident(conn, ORIGINAL_ORG, inc["id"])
+            created = not repo.get_incident(conn, org, inc["id"])
+            if created and scope and scope["source"] != "historical" and (same := detection.reported_by_alert(conn, org, scope, inc["id"])):
+                return _join_alert(conn, org, same, inc, built)
             if created:
-                repo.save_incident(conn, inc, "submitted", provenance={"origin": "Alertmanager webhook"} | ({"severity": built["severity"]} if built["severity"] else {}), org_id=ORIGINAL_ORG)
-                repo.add_audit(conn, ORIGINAL_ORG, inc["id"], "incident_submitted", f"Alert webhook: {built['received']} firing alert(s) grouped into {len(inc['alerts'])} line(s); {len(inc['telemetry'])} telemetry items", actor="alertmanager webhook")
+                repo.save_incident(conn, inc, "submitted", provenance={"origin": webhook.ORIGIN} | ({"severity": built["severity"]} if built["severity"] else {}), org_id=org, scope=scope)
+                repo.add_audit(conn, org, inc["id"], "incident_submitted", f"Alert webhook: {built['received']} firing alert(s) grouped into {len(inc['alerts'])} line(s); {what}", actor="alertmanager")
                 conn.commit()
         if created:
-            alerts.opened(ORIGINAL_ORG, inc["id"], inc["title"], built["severity"], inc["alerts"])
+            alerts.opened(org, inc["id"], inc["title"], built["severity"], inc["alerts"])
         return JSONResponse({"created": created, "incidentId": inc["id"], "received": built["received"], "alerts": inc["alerts"], "telemetryItems": len(inc["telemetry"]), "skippedLines": built["skipped"]}, status_code=201 if created else 200)
 
     return await _in_thread(work)

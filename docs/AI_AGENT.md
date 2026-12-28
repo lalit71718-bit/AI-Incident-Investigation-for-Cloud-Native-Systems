@@ -14,7 +14,10 @@ It is a **second opinion**. The [fixed rules](TELEMETRY_INVESTIGATIONS.md) decid
 1. The agent gets an overview: the services, the time windows, the number of requests and the abnormal signs that were measured.
 2. It asks for more with read-only tools: service calls, details of one service, error lines, paths of bad requests, code changes. At most 6 rounds and 14 tool calls.
 3. It reports. If it names no cause although there are abnormal signs, it is asked once more, without a hint which service it could be.
-4. Plain code checks the report. A service that does not exist is removed. An evidence id counts only when a tool really returned it. Without evidence about the named service the confidence becomes "low" and the page says that it is a guess.
+4. Plain code checks the report. A service that does not exist is removed. An evidence id counts only when a tool really returned it. Without evidence about the named service the confidence becomes "low" and the page says that it is a guess; a code change alone is no evidence of trouble.
+5. Code also looks for the times, percentages and counts of the text in what the tools returned. Numbers that are not there are listed under "Check these numbers". Shares may be worked out from two counts; other calculations and words like "about" are not checked.
+
+When the pipeline of a company reports its new versions ([RELEASE_STORY.md](RELEASE_STORY.md)), the agent also sees the changed lines (at most 1,200 characters each) and compares them with the error lines. From GitHub it gets only the names of the files.
 
 It starts by itself after the automatic detection has opened an incident, and the result goes to Slack as a second message. The alarm never waits for it. For other incidents a person presses **Ask the AI agent** in the Workbench.
 

@@ -5,7 +5,7 @@ import type { makeApi } from "@/lib/api";
 import { utc } from "@/lib/workbenchView";
 
 type Report = {
-  summary: string; affected: string[]; missing: string[]; removed: number; namesChange: boolean; agreement: string; tools?: string[];
+  summary: string; affected: string[]; missing: string[]; removed: number; namesChange: boolean; numbers?: string[]; agreement: string; tools?: string[];
   causes: { service: string; kind: string; confidence: string; why: string; supported: boolean; evidence: { id: string; text: string }[] }[];
   steps: { what: string; why: string; needsApproval: boolean }[];
 };
@@ -71,7 +71,8 @@ export function AiAgent({ api, id, newest, canAsk }: { api: ReturnType<typeof ma
                 ))}
               </ul>
               <p className="mt-2 text-sm font-semibold">{AGREES[r.agreement]}</p>
-              {r.namesChange && <p className="mt-2 rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm"><b>The code change is a hint, not a proof.</b> The agent saw only the names of its files.</p>}
+              {r.namesChange && <p className="mt-2 rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm"><b>The code change is a hint, not a proof.</b> A person has to check it.</p>}
+              {!!r.numbers?.length && <p className="mt-2 break-words rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm"><b>! Check these numbers.</b> AEGIS did not find them in the evidence: {r.numbers.join(", ")}.</p>}
             </div>
             <div className="min-w-0">
               <h3 className="text-sm font-bold">What to do next</h3>

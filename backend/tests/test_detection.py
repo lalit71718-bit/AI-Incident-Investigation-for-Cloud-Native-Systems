@@ -218,3 +218,90 @@ def test_a_database_error_keeps_the_saved_state(shop, monkeypatch):
     monkeypatch.setattr(detection.repo, "save_incident", good)
     shop.look(3)
     assert len(incidents(shop)) == 1 and len(shop.sent) == 1
+
+
+# ---------- one trouble is one incident: alerts of the company's own tool ----------
+
+@pytest.fixture()
+def tool(app, shop, monkeypatch):  # noqa: F811
+    """`alert` sends what an alerting tool sends, with the key of the connection."""
+    key = shop.boss.post("/api/telemetry/connections", json={"name": "alerts", "environment": "staging", "source": shop.source}).json()["key"]
+    monkeypatch.delenv("AEGIS_WEBHOOK_TOKEN", raising=False)
+
+    def alert(minute, severity="critical", name="Customers cannot order"):
+        at = shop.at + timedelta(minutes=minute)
+        labels = {"alertname": name, "service": NAMES["web"], "severity": severity}
+        r = shop.boss.post("/api/webhooks/alertmanager", json={"groupKey": name, "commonLabels": labels, "alerts": [{"status": "firing", "labels": labels, "startsAt": at.isoformat()}]}, headers={"authorization": f"Bearer {key}"}).json()
+        with psycopg.connect(shop.url) as c:  # the clock of the test, not of today
+            c.execute("UPDATE incidents SET created_at=%s, started_at=%s WHERE id=%s AND id LIKE 'am-%%'", (at, at, r["incidentId"]))
+        return r
+
+    shop.alert = alert
+    return shop
+
+
+def actions(s, iid):
+    with psycopg.connect(s.url) as c:
+        return [r[0] for r in c.execute("SELECT action FROM audit_log WHERE incident_id=%s", (iid,)).fetchall()]
+
+
+def test_the_detection_goes_on_with_the_incident_of_an_alert(tool):
+    tool.traffic(-40, 0)
+    tool.traffic(0, 6, bad=2)
+    tool.look(0)
+    first = tool.alert(1)
+    assert first["created"]
+    tool.look(2)
+    s = tool.look(3)
+    only, = incidents(tool)
+    assert s.incident == only["id"] == first["incidentId"] and "detection_joined" in actions(tool, only["id"])
+    assert len(tool.boss.get(f"/api/incidents/{only['id']}/runs").json()["runs"]) == 1  # investigated by itself
+    head, lines, _ = tool.sent[-1]
+    assert head.startswith('More about "Customers cannot order') and NAMES["below"] in head and any(x.startswith("Suspected cause") for x in lines) and not any("Nobody" in x for x in lines)
+    tool.traffic(6, 20)
+    for m in range(4, 20):
+        tool.look(m)
+    assert len(incidents(tool)) == 1 and incidents(tool)[0]["scope"]["end"]  # and it ends it
+
+
+def test_an_alert_joins_the_incident_of_the_detection(tool):
+    tool.traffic(-40, 0)
+    tool.traffic(0, 6, bad=2)
+    for m in (0, 1, 2):
+        tool.look(m)
+    only, = incidents(tool)
+    n = len(tool.sent)
+    for _ in range(2):  # tools send again
+        r = tool.alert(2)
+        assert not r["created"] and r["incidentId"] == only["id"]
+    assert len(incidents(tool)) == 1 and actions(tool, only["id"]).count("alert_joined") == 1 and len(tool.sent) == n  # people know already
+
+
+def test_an_old_alert_or_one_of_another_environment_is_another_trouble(tool):
+    tool.traffic(-40, 0)
+    tool.traffic(0, 6, bad=2)
+    tool.alert(-30)
+    for m in (0, 1, 2):
+        tool.look(m)
+    assert sorted(i["id"][:3] for i in incidents(tool)) == ["am-", "aut"]
+
+
+def test_a_decision_of_a_person_is_not_made_invalid(tool):
+    """An approval belongs to one investigation. The detection must not start a newer one behind the person's back."""
+    tool.traffic(-40, 0)
+    tool.traffic(0, 6, bad=2)
+    for m in (0, 1, 2):
+        tool.look(m)
+    only, = incidents(tool)
+    runs = lambda: tool.boss.get(f"/api/incidents/{only['id']}/runs").json()["runs"]  # noqa: E731
+    r = tool.boss.post("/api/decisions", json={"incidentId": only["id"], "action": "confirm", "hypothesisIndex": 0, "investigationId": runs()[0]["id"]})
+    assert r.status_code == 200, r.text
+    tool.traffic(6, 20)
+    for m in range(3, 20):
+        tool.look(m)
+    assert len(runs()) == 1 and incidents(tool)[0]["scope"]["end"] and tool.sent[-1][0] == "Working again"
+
+
+@pytest.mark.parametrize("shop", ["historical"], indirect=True)
+def test_an_alert_for_historical_data_is_a_normal_incident(tool):
+    assert tool.alert(1)["created"] and len(incidents(tool)) == 1  # the detection never watches such data

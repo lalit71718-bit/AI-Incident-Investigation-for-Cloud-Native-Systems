@@ -2,6 +2,8 @@
 
 > **WITHDRAWN (13 December 2026): do not quote the real-fault accuracy figures below.** The test setup had broken the `product-catalog` service in most runs, so they measure that setup, not AEGIS. **Current result (13 December): AEGIS top-3 3 of 10, top-1 1 of 10; see [eval-live-round2.md](results/eval-live-round2.md).**
 
+This page is about **pasted text**. The investigation of stored telemetry has its own [benchmark](../lab/benchmark/README.md), with the 30 live runs, and two simple guesses on the same faults. The AI agent: [AI_AGENT.md](AI_AGENT.md#measured).
+
 Everything here is reproducible with the commands shown. Numbers appear only where a run produced them; otherwise the report says "not run".
 
 ## What is compared

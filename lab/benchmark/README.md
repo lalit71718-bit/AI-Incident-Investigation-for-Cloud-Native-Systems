@@ -13,6 +13,7 @@ Checks whether AEGIS finds the right cause for faults whose cause is known. Ever
 | `unseen-checksums.json` | SHA-256 checksums of the sealed variants. The variants themselves are not in the repository |
 | `score.py` | The eight checks of one answer, each on its own |
 | `proof.py` | Counts everything in a saved snapshot again, from the raw records and without any code of AEGIS |
+| `baselines.py`, `test_baselines.py` | The rules and two simple guesses on the same faults |
 | `live.py`, `unseen.py`, `aegis.py` | Run the 30 live runs, and the unseen variants once |
 | `test_benchmark.py`, `test_score.py` | Tests: `python -m pytest lab/benchmark` |
 
@@ -111,6 +112,40 @@ python lab/benchmark/seal.py --pack my-variants/*.json --author independent --ou
 | `noise` | Shares of client errors, slow requests and harmless warnings |
 | `gaps` | `logs`, `metrics` or `traces` of a service that never arrived |
 | `enough_data` | `false` only if there are too few requests to name a cause |
+
+## The rules beside two simple guesses
+
+`baselines.py` sends the same synthetic faults to all three methods and compares their answers with the known truth. The AI agent is measured by `detect.py --agent` ([results](../../docs/AI_AGENT.md#measured)).
+
+| Method | What it does |
+|---|---|
+| Fixed rules of AEGIS | The normal investigation |
+| Most error lines | Blames the service with the most error lines in its log |
+| Worst numbers | Blames the service with the most failed requests or the largest slowdown |
+
+AEGIS must run on your own computer, never staging or production, with more room for telemetry:
+
+```bash
+AEGIS_REQUIRE_AUTH=1 AEGIS_TELEMETRY_MAX_RECORDS=1000000 AEGIS_TELEMETRY_MAX_MB=2000 AEGIS_TELEMETRY_TOTAL_MB=4000 AEGIS_SNAPSHOT_MAX_MB=8 AEGIS_SNAPSHOT_TOTAL_MB=100 DATABASE_URL=$TEST_DB python -m uvicorn app.main:app --app-dir backend --port 8010
+```
+
+```bash
+python lab/benchmark/baselines.py --api http://localhost:8010 --out rules-1.jsonl --fresh 100
+```
+
+`--seed` repeats the random faults of an earlier run. No key is needed.
+
+### Results (28 December 2026)
+
+The 11 known scenarios and 100 new random ones, seed `10414523267593`, all counted, none left out. Raw results: `results/baselines-2026-12-28.jsonl`.
+
+| Method | Right service, of 84 faults | Also the right kind of failure | Named a wrong service | Cause named although there is none, of 27 |
+|---|---|---|---|---|
+| Fixed rules of AEGIS | **84** | **84** | 0 | 0 |
+| Most error lines | 6 | names none | 35 | 3 |
+| Worst numbers | 22 | names none | 54 | 0 |
+
+**How to read this.** The generator was written by Claude, who also wrote the rules, so the set is **not independent**, and generated data is cleaner than a real system. In the live test shop the same rules were right in 20 of 23 runs. The table shows that guessing from error lines or from the worst numbers mostly blames a victim. It does not show how good AEGIS is on real systems. Two separate problems at once count as right only when both are named; the baselines can name only one.
 
 ## Results of the 30 official live runs (27 December 2026)
 

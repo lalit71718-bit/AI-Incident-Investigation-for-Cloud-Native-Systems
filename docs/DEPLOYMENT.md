@@ -26,7 +26,7 @@ Set by `render.yaml` (`AEGIS_PUBLIC=1`), tested in `backend/tests/test_public.py
 |---|---|---|
 | Per-visitor rate limit on investigations | 6 per minute | one visitor cannot loop the model |
 | Global rate limit on investigations | 30 per minute | holds even if a visitor forges the forwarding header |
-| Daily Gemini cap (counted in the database) | 100 runs per UTC day | protects the free quota; after it, runs are offline and labelled "daily Gemini limit reached" |
+| Daily Gemini cap (counted in the database) | 100 per UTC day | protects the free quota. Runs with pasted text and every request of the [AI agent](AI_AGENT.md) count; after it, runs are offline and labelled "daily Gemini limit reached", and the agent writes no report |
 | Evaluation run disabled | on | it makes many model calls; run it locally |
 | Request body limit | 256 KB | no huge pastes |
 | Login required for every API call except health and sign-in | on (`AEGIS_REQUIRE_AUTH=1`) | strangers cannot use the model or write to the database without an account |
@@ -59,7 +59,7 @@ Staging has this migration; production does not have it yet. All migrations: [ch
 - **Back up first.** The first start after this update labels every stored record with a company. Make a Neon branch of the database before deploying.
 - Everything stored before goes into one private **Original workspace**. Its owner is the oldest account, leaving out the shared demo account if there is another. Everyone else creates a company, or is invited, at the next sign-in.
 - The older API version cannot store alerts or investigations in an upgraded database. To go back, restore the backup as well.
-- The alert webhook still has one server-wide token, so its incidents go to the Original workspace. Tokens per company do not exist yet.
+- An alert with the key of a telemetry connection opens an incident in the company of that key. The older server-wide token still opens it in the Original workspace.
 - With login switched off (local development) everyone works in the Original workspace. Never switch login off on a public server.
 - The daily Gemini limit is still shared by all companies.
 
@@ -71,7 +71,7 @@ Staging has this migration; production does not have it yet. All migrations: [ch
 
 ## Alert webhook (optional)
 
-Leave `AEGIS_WEBHOOK_TOKEN` unset and the endpoint answers 404. To enable it, add the variable under the Render service's **Environment** tab and give the same value to the alerting tool.
+A company needs no setting: its alerting tool sends the key of a telemetry connection as bearer token ([how](RELEASE_STORY.md#how-each-part-works)). For the older way into the Original workspace, leave `AEGIS_WEBHOOK_TOKEN` unset and that way is closed. To enable it, add the variable under the Render service's **Environment** tab and give the same value to the alerting tool.
 
 ## Invitation emails (optional)
 

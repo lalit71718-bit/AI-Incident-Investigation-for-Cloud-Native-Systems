@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { makeApi } from "@/lib/api";
 import { clock, figures, LOOK, options, RUN_WORD, STEPS, stepsDone, waitFor, type Check, type HistoryRun, type Recommendation, type RemediationView, type Request, type Run } from "@/lib/remediation";
 import { utc, utcTime } from "@/lib/workbenchView";
+import { Diff } from "./Diff";
 import { Cite } from "./SavedEvidence";
 
 const muted = "text-[rgba(5,5,5,0.68)]";
@@ -31,6 +32,16 @@ function Details({ r, run }: { r: Recommendation; run: { incidentId: string; run
   );
 }
 
+/** The one change that would be taken back. A person approves exactly this commit. */
+function Change({ r }: { r: NonNullable<Recommendation["release"]> }) {
+  return (
+    <details className="mt-2" data-testid="change"><summary className="cursor-pointer break-words text-xs font-semibold">The change that would be taken back: {r.title || "without a title"}{r.commit && <span className="font-mono-ui font-normal"> commit {r.commit.slice(0, 7)}</span>}</summary>
+      <p className={`mt-2 text-xs ${muted}`}>Version {r.version || "not known"} live since {utc(r.at)}, first failure {utc(r.firstFailure)}{r.previousVersion && `, version before it ${r.previousVersion}`}. Files: {r.files || "not known"}.</p>
+      {r.diff && <Diff text={r.diff} />}
+    </details>
+  );
+}
+
 function Suggestion({ r, view, incidentId, canAsk, busy, onAct }: { r: Recommendation; view: RemediationView; incidentId: string; canAsk: boolean; busy: boolean; onAct: Act }) {
   const open = view.requests.some((q) => ["pending", "approved", "executing"].includes(q.state) && !q.approvalExpired && q.investigationId === view.investigationId && q.target === r.target && q.recommendation.action.id === r.action.id);
   const mine = view.confirmedIndex === r.hypothesisIndex;
@@ -40,6 +51,7 @@ function Suggestion({ r, view, incidentId, canAsk, busy, onAct }: { r: Recommend
       <div className="mt-2 flex flex-wrap gap-2"><span className="badge !tracking-wide">RISK {r.risk.level.toUpperCase()}</span><span className="badge !tracking-wide">EVIDENCE {r.strength.toUpperCase()}</span><span className={`badge !tracking-wide ${r.executable && view.executor.connected ? "badge-ink" : "!border !border-dashed !border-[#050505] !bg-transparent"}`}>{!r.executable ? "DRY RUN ONLY" : view.executor.connected ? "CAN BE EXECUTED IN THE TEST SHOP" : "DRY RUN ONLY: NO TEST SHOP"}</span></div>
       <p className="mt-2 text-sm">{r.why}</p>
       <p className={`mt-1 text-xs ${muted}`}>Evidence {r.strengthReason}.</p>
+      {r.release && <Change r={r.release} />}
       {r.whyNotExecutable && <p className={`mt-1 text-xs ${muted}`}>{r.whyNotExecutable}</p>}
       <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold">Evidence, risk and side effects</summary><Details r={r} run={{ incidentId, runId: view.investigationId! }} /></details>
       {canAsk && mine && !view.blockedBy && (open ? <p className="mt-3 text-xs font-semibold">Requested. See below.</p>
@@ -66,7 +78,7 @@ function Execution({ run }: { run: Run }) {
   return (
     <div className="mt-3 rounded-2xl border-2 border-[#050505] p-3" data-testid="execution">
       <p className="text-xs font-bold tracking-widest">EXECUTION IN THE TEST SHOP: REAL</p>
-      <p className="mt-1 text-sm" role="status"><b>{RUN_WORD[run.state]}.</b> {run.error}{a?.startedAfter && ` The service was started again at ${utc(a.startedAfter)}.`} {run.state === "succeeded" && "This is not a recovery: only the telemetry can show that."}</p>
+      <p className="mt-1 text-sm" role="status"><b>{RUN_WORD[run.state]}.</b> {run.error}{a?.takenBack ? ` Commit ${a.takenBack.slice(0, 7)} was taken back in Git with the new commit ${a.commit?.slice(0, 7)} (branch ${a.branch}). Its tests passed, it is on main, and version ${a.version} is live since ${utc(a.startedAfter ?? null)}.` : a?.startedAfter && ` The service was started again at ${utc(a.startedAfter)}.`} {run.state === "succeeded" && "This is not a recovery: only the telemetry can show that."}</p>
       <p className={`mt-2 text-xs ${muted}`}>{run.operator}, {utc(run.startedAt)}{run.endedAt && ` to ${utcTime(run.endedAt)}`}</p>
     </div>
   );
@@ -93,7 +105,7 @@ function Recovery({ check, older }: { check: Check; older: number }) {
 function Card({ q, base, orgId, can, me, busy, now, onAct }: { q: Request; base: string; orgId?: string; can: (p: string) => boolean; me: string | null; busy: boolean; now: number; onAct: Act }) {
   const [reason, setReason] = useState("");
   const [typed, setTyped] = useState<string | null>(null); // null: the confirmation is closed
-  const o = options(q, can, me), done = stepsDone(q), wait = waitFor(q.execution?.watch?.checkFrom, now), dry = q.dryRuns.at(-1);
+  const o = options(q, can, me), done = stepsDone(q), wait = waitFor(q.execution?.watch?.checkFrom, now), dry = q.dryRuns.at(-1), back = q.recommendation.release;
   const decide = (decision: string, said: string) => onAct(`/${q.id}/decision`, { decision, reason, revision: q.revision }, said).then((ok) => { if (ok) setReason(""); });
   const link = (format: string) => `${base}/${q.id}/report?format=${format}${orgId ? `&org=${orgId}` : ""}`;
   return (
@@ -106,7 +118,7 @@ function Card({ q, base, orgId, can, me, busy, now, onAct }: { q: Request; base:
         {q.decidedAt && <li><b>{q.state === "rejected" ? "Rejected" : "Approved"}</b> by {q.decidedBy}, {utc(q.decidedAt)}: {q.decisionReason}{q.selfApproved && <span className="font-semibold"> (the same person who requested it)</span>}{q.state === "approved" && !q.approvalExpired && <span className={muted}> Valid until {utcTime(q.approvalExpiresAt!)} UTC.</span>}</li>}
         {q.cancelReason && <li><b>Cancelled</b> by {q.cancelledBy}: {q.cancelReason}</li>}
       </ul>
-      <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold">Why this was recommended</summary><p className="mt-2 text-sm">{q.recommendation.why}</p><Details r={q.recommendation} run={{ incidentId: decodeURIComponent(base.split("/")[3]), runId: q.investigationId }} /></details>
+      <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold">Why this was recommended</summary><p className="mt-2 text-sm">{q.recommendation.why}</p>{back && <Change r={back} />}<Details r={q.recommendation} run={{ incidentId: decodeURIComponent(base.split("/")[3]), runId: q.investigationId }} /></details>
       {dry && !q.execution && <DryRun run={dry} />}
       {q.execution && <Execution run={q.execution} />}
       {q.verifications.length > 0 && <Recovery check={q.verifications.at(-1)!} older={q.verifications.length - 1} />}
@@ -126,8 +138,8 @@ function Card({ q, base, orgId, can, me, busy, now, onAct }: { q: Request; base:
       </div>
       {o.execute && typed !== null && (
         <form className="mt-3 rounded-2xl border-2 border-[#050505] bg-[rgba(224,72,196,0.14)] p-3" onSubmit={(e) => { e.preventDefault(); onAct(`/${q.id}/execute`, { revision: q.revision, confirm: typed }, "The execution has ended. Its result is below. Whether the service recovered is checked with telemetry next.").then(() => setTyped(null)); }}>
-          <p className="text-sm font-bold">This is real: {q.target} in the test shop will be restarted.</p>
-          <p className="mt-1 text-sm">{q.recommendation.sideEffects[0]}. It cannot be undone.</p>
+          <p className="text-sm font-bold">This is real: {back ? `the change "${back.title || back.commit?.slice(0, 7)}" of ${q.target} will be taken back in Git, tested, built and deployed` : `${q.target} in the test shop will be restarted`}.</p>
+          <p className="mt-1 text-sm">{q.recommendation.sideEffects[0]}. {back ? `This can take up to ${q.recommendation.action.timeoutSeconds} seconds.` : "It cannot be undone."}</p>
           <label className="mt-2 block text-xs font-semibold">Type <b>{q.target}</b> to confirm<input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} className={field} /></label>
           <div className="mt-3 flex flex-wrap gap-2"><button type="submit" disabled={busy || typed !== q.target} className={`btn-ink ${small}`}>{busy ? "Working…" : "Execute now"}</button><button type="button" disabled={busy} onClick={() => setTyped(null)} className={`btn-secondary ${small}`}>Do not execute</button></div>
         </form>

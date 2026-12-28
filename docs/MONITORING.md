@@ -27,8 +27,9 @@ As soon as a company sends [telemetry](TELEMETRY.md), AEGIS looks at every envir
 
 - A sign must be there in two looks in a row. "Before" is the half hour before the last 15 minutes. Trouble that was always there does not count.
 - One environment has one open incident. Services that join are added to it. A separate second cause is told again.
+- The alerting tool of a company can report too ([how](RELEASE_STORY.md#how-each-part-works)). The alert and the detection then share one incident.
 - AEGIS investigates at once with fixed rules, without an AI model, and names a **suspected** cause or says that it is not clear. For synthetic data the [AI agent](AI_AGENT.md) then writes a second message to Slack. A person must confirm it, and nothing is repaired automatically.
-- When the last five minutes look normal in two looks, the incident ends and the whole course is investigated once more. If the same trouble comes back within 30 minutes, the same incident goes on.
+- When the last five minutes look normal in two looks, the incident ends and the whole course is investigated once more, unless a person has already decided about the cause. If the same trouble comes back within 30 minutes, the same incident goes on.
 - After 5 hours of trouble, or an hour without any data, AEGIS stops comparing.
 - Data marked "historical" is never watched. An owner or admin can switch the detection off per environment.
 - The rules of the investigation and its scoring were not changed. The limits above are in [`detection.py`](../backend/app/detection.py).

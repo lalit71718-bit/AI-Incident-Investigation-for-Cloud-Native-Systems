@@ -14,6 +14,16 @@ UNDO = db.MIGRATIONS / "rollback" / "012_remove.sql"
 OLD = {"incidents": "id, title, org_id, started_at", "investigations": "id, org_id, incident_id, steps, hypotheses", "investigation_snapshots": "investigation_id, content, sha256", "audit_log": "id, org_id, incident_id, action, detail", "telemetry_records": "id, org_id, ts, service", "incident_links": "id, org_id, relation", "decisions": "id, org_id"}
 
 
+@pytest.fixture(autouse=True)
+def only_these(monkeypatch, tmp_path_factory):
+    """Migrations up to 012. The later ones have their own tests."""
+    d = tmp_path_factory.mktemp("until_012")
+    for f in db.MIGRATIONS.glob("*.sql"):
+        if f.name <= REMEDIATION:
+            (d / f.name).write_bytes(f.read_bytes())
+    monkeypatch.setattr(db, "MIGRATIONS", d)
+
+
 @pytest.fixture()
 def stage22(url, monkeypatch, tmp_path):  # noqa: F811
     for f in db.MIGRATIONS.glob("*.sql"):

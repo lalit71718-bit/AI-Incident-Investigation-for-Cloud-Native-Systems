@@ -11,7 +11,7 @@ flowchart LR
   D -- approve --> E[Dry run<br/>simulation]
   E --> F{Conditions<br/>checked again}
   F -- not met --> X
-  F -- met --> G[Restart in the<br/>isolated test shop]
+  F -- met --> G[Restart, or release taken back,<br/>in the isolated test shop]
   G --> H[5 minutes of<br/>new telemetry]
   H --> I[Recovery check]
   I --> J[Final report]
@@ -24,7 +24,7 @@ No AI model takes part. The same saved evidence always gives the same recommenda
 | Action | Risk | Executed? | Recommended for |
 |---|---|---|---|
 | `restart-service` Restart one service | medium | **Yes, only in the isolated test shop** | errors, slow, CPU, memory, not reachable |
-| `rollback-release` Go back to the previous version | high | No, dry run only | errors |
+| `rollback-release` Take the new version back | medium | **Yes, only in the isolated test shop**, and only when the pipeline named the commit ([how](RELEASE_STORY.md)) | everything, when a new version went live shortly before; otherwise errors, dry run only |
 | `scale-service` Give the service more capacity | medium | No, dry run only | slow, CPU, memory |
 | `restore-database` Bring the database back | high | No, dry run only | every database problem |
 
@@ -39,6 +39,7 @@ It is never stronger than the confidence in the cause, and never stronger than t
 | Failure | Restart | Other action |
 |---|---|---|
 | Memory full, not reachable | up to strong | more capacity: weak |
+| A new version went live shortly before | weak | take it back: up to strong |
 | Errors, CPU | up to moderate | previous version or more capacity: weak |
 | Slow | weak | more capacity: weak |
 | Database | – | bring it back: up to moderate |
@@ -70,7 +71,7 @@ States: Pending approval → Approved → Execution in progress → Completed or
 6. Nothing else runs in this environment, and the last execution has been watched to its end.
 7. The person typed the name of the target.
 
-AEGIS then writes the start to the database, asks the agent, and writes the end. A request can be executed once. No answer within 60 seconds is "No answer in time", a stopped server is "Result not known"; both count as failed, never as success.
+AEGIS then writes the start to the database, asks the agent, and writes the end. A request can be executed once. No answer within the time limit (60 seconds, 110 for taking a release back) is "No answer in time", a stopped server is "Result not known"; both count as failed, never as success.
 
 If the server stops in the middle of an execution, nobody has to open a page. AEGIS looks for such executions when it starts, every 15 seconds while a test shop is connected, and before every step of a remediation. 30 seconds after the deadline the result is "not known". The deadline counts as the end, so the 5 minutes of the recovery check and the block for the next change begin there and not at the moment when somebody noticed. A server without a test shop looks at its start and then every 6 hours, so that it does not keep a sleeping database awake. No execution is ever repeated.
 

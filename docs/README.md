@@ -13,6 +13,7 @@ Start with the [main README](../README.md). **Current** documents describe the a
 | [AI_AGENT.md](AI_AGENT.md) | The AI agent: how it works, what it cannot do, results |
 | [MONITORING.md](MONITORING.md) | Live checks, automatic detection, code changes, alerts |
 | [STAGE_3_REMEDIATION.md](STAGE_3_REMEDIATION.md) | Recommendation, approval, dry run, execution, recovery check, report |
+| [RELEASE_STORY.md](RELEASE_STORY.md) | The story for the demo: a bad release, an alert, the cause, the way back through Git and the pipeline |
 | [API.md](API.md) | All addresses of the backend and who may use them |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Where AEGIS runs and how the services are set up |
 | [STAGING_RELEASE_CHECKLIST.md](STAGING_RELEASE_CHECKLIST.md) | Everything before, during and after the next staging release; branches and merge order |

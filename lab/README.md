@@ -83,6 +83,18 @@ After a fault that stops a container, "Nothing was refused" in `lab/check.py` fa
 
 The benchmark scenarios are in [benchmark/README.md](benchmark/README.md).
 
+## The release story
+
+A bad release, an alert, the cause, and the way back through Git and the pipeline: [docs/RELEASE_STORY.md](../docs/RELEASE_STORY.md). `harness/demo/demo.sh` runs all of it.
+
+| File | What |
+|---|---|
+| `release/` | Version 1.0.0 of the payment service, and what version 1.1.0 changes |
+| `pipeline.py` | The Git repository, test, build, deploy, the message to AEGIS, and taking a commit back |
+| `compose.release.yaml` | The payment service from the image that the pipeline built |
+| `alert.py` | The alert rule: more than 5% of the orders fail for 30 seconds |
+| `compare.py` | The newest incident beside the truth and two simple guesses |
+
 ## Remediation demo
 
 From a fault to a checked recovery, with a real restart in the test shop. How it works: [docs/STAGE_3_REMEDIATION.md](../docs/STAGE_3_REMEDIATION.md).

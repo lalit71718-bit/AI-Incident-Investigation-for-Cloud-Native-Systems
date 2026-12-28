@@ -34,7 +34,7 @@ class Action:
 
     def public(self) -> dict:
         return {"id": self.id, "name": self.name, "description": self.description, "targetType": self.target, "preconditions": list(self.preconditions), "requiredPermissions": list(self.permissions), "expectedImpact": self.expected, "risk": self.risk,
-                "risks": list(self.risks), "timeoutSeconds": self.timeout_s, "dryRun": True, "executable": self.operation is not None, "whyNotExecutable": self.why_not_executable, "verification": self.verification, "verificationSeconds": self.window_s, "rollback": self.rollback}
+                "risks": list(self.risks), "timeoutSeconds": self.timeout_s, "dryRun": True, "executable": self.operation is not None, "whyNotExecutable": "" if self.operation else self.why_not_executable, "verification": self.verification, "verificationSeconds": self.window_s, "rollback": self.rollback}
 
 
 _COMMON = ("A person confirmed the cause, and it comes from the newest investigation", "The telemetry of the last minutes still shows the trouble")
@@ -50,12 +50,14 @@ ACTIONS: dict[str, Action] = {a.id: a for a in (
         rollback="Not needed: version, settings and stored data stay the same. If the service does not start again, a person has to look at it.",
         verification="Failed requests, response time, reachability and error lines of the service and of the services it affected, 5 minutes before and 5 minutes after"),
     Action(
-        id="rollback-release", name="Go back to the previous version", target="service", risk="high", why_not_executable=_NOT_HERE,
-        description="Puts the version of the service that ran before the trouble back in place.",
-        preconditions=(*_COMMON, "A new version was released shortly before the trouble. AEGIS does not receive releases, so a person has to check this"),
-        expected="If the new version is the reason, the failures stop.",
-        risks=("Changes of the new version are lost for users", "The older version may not fit data that the new one has already changed"),
-        rollback="Release the newer version again.", verification="The same signals as for a restart, and the version that runs"),
+        id="rollback-release", name="Take the new version back", target="service", operation="rollback", risk="medium", timeout_s=110,  # the website waits about two minutes for an answer
+        why_not_executable="AEGIS received no message that a new version of this service went live shortly before the trouble, so there is nothing that it could take back.",
+        description="Undoes one change in Git with a new commit, and sends it through the normal pipeline: test, build, deploy. Nothing is deleted from the history.",
+        preconditions=(*_COMMON, "The pipeline told AEGIS that a new version of the service went live shortly before the trouble", "This version still runs, and Git has no newer change", "No other change runs in this environment, and the last one has been watched to its end"),
+        expected="The program is the same as before the new version. If the new version is the reason, the failures stop.",
+        risks=("The service does not answer for some seconds while the version is changed, so requests in this time fail", "What the new version brought is gone for the users until it is repaired", "The older program may not fit data that the new one has already changed"),
+        rollback="Take back the commit that AEGIS made. Then the new version goes through the pipeline again.",
+        verification="Failed requests, response time, reachability and error lines of the service and of the services it affected, 5 minutes before and 5 minutes after"),
     Action(
         id="scale-service", name="Give the service more capacity", target="service", risk="medium", why_not_executable=_NOT_HERE,
         description="Starts more copies of the service, or raises its limit for CPU or memory.",

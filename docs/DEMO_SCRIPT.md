@@ -1,6 +1,6 @@
 # Demo script
 
-First [set up the demo computer](#set-up-the-demo-computer), then the [mentor demo in 10 minutes](#mentor-demo-in-10-minutes), then every feature by itself: how to check it, what to say, and what not to claim. A feature is added here only after it works in the platform.
+First [set up the demo computer](#set-up-the-demo-computer), then [the story for the final](#the-story-for-the-final-one-bad-release), the older [mentor demo in 10 minutes](#mentor-demo-in-10-minutes), and then every feature by itself: how to check it, what to say, and what not to claim. A feature is added here only after it works in the platform.
 
 ## Set up the demo computer
 
@@ -16,7 +16,7 @@ cd aegis
 bash harness/demo/demo.sh setup
 ```
 
-If the file is missing, this branch is not merged yet: `git checkout feature/b-demo-docs`.
+For the release story before it is merged: `git checkout feature/sdlc-loop`.
 
 **3. Start AEGIS and the test shop**
 
@@ -31,15 +31,24 @@ The first start makes a test company with two people, an **owner** and a **devel
 bash harness/demo/demo.sh logins
 ```
 
+**The Gemini key (optional, for the AI agent).** Make a free key at https://aistudio.google.com/apikey, then enter it. It is not shown, and it stays in `.env`, which Git ignores. Never send it to anybody:
+
+```bash
+bash harness/demo/demo.sh key
+bash harness/demo/demo.sh restart
+```
+
 Open http://localhost:3000 in **two browsers**, or in a normal and a private window, and sign in as one person in each.
 
-**4. Send normal orders** in a second terminal window, and leave it running. After 25 minutes it says that it is ready:
+**4. Send normal orders** in a second terminal window, and leave it running. The alert rule of the shop runs in the same window. After 25 minutes it says that it is ready:
 
 ```bash
 bash harness/demo/demo.sh orders
 ```
 
-**5. Start the fault.** 60% of the payments fail until the service is restarted, at most 30 minutes:
+**5. For the final: [the release story](#the-story-for-the-final-one-bad-release).** The rest of this section is the older repair with a restart.
+
+**The older fault.** 60% of the payments fail until the service is restarted, at most 30 minutes:
 
 ```bash
 bash harness/demo/demo.sh fault          # now
@@ -53,6 +62,7 @@ It shows when the fault began. Report the incident **6 minutes later**: "Began" 
 | Who | Do |
 |---|---|
 | Developer | Report the incident and **Run Investigation** |
+| Either | Read the report of the **AI agent** (needs the key), and compare |
 | Owner | **Confirm Diagnosis** |
 | Developer | Section Remediation: **Request approval**. This person has no button to approve |
 | Owner | Write a reason, **Approve**, then **Dry run** |
@@ -114,15 +124,66 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 
 ![The live incident after the recovery](screenshots/15-live-test-shop.png)
 
+## The story for the final: one bad release
+
+One failure, one question, one decision, one checked recovery. What each part does: [RELEASE_STORY.md](RELEASE_STORY.md).
+
+| When | Do |
+|---|---|
+| The day before | `git pull`, `setup`, `start`, `shop`. Do the whole story once. Take a screenshot of every step, as plan B |
+| 60 minutes before | `start`, `shop`, `orders` in its own window |
+| 35 minutes before | `release`, then the steps below until **Recovered**. Leave this finished incident open in a tab |
+| 5 minutes before your turn | Sign in as owner and as developer in two browsers. Close everything else |
+| At the start of your turn | `release` again. At least 25 minutes must have passed since the first recovery |
+
+| Step | Time | Show | Say |
+|---|---|---|---|
+| 1 | 0:00 | Terminal: `demo.sh release` | "This is our online shop. A developer changes one thing: the receipt shows the bank name. The pipeline tests it, builds it and puts it live. Everything is green." |
+| 2 | 0:40 | The window with the orders: UPI fails, and the alert | "But UPI has no bank name, so every UPI payment crashes. Nobody tested that. The alert rule sees that more than 5% of the orders fail and tells AEGIS." |
+| 3 | 1:10 | Workbench: the incident that the alert opened. About a minute later AEGIS has investigated it by itself | "The alert only knows that customers cannot order. Our question is: which service started it, and what changed there?" |
+| 4 | 1:30 | Suspected cause, then **What changed**, open the changed lines | "Three services have errors. AEGIS follows the calls and finds the one where it starts: payment. And here is the release that went live seconds before, with the line that breaks." |
+| 5 | 2:15 | The report of the **AI agent** | "An AI agent has read the same evidence. We do not tell it our answer. It writes what happened and what to do next. Our code checks what it cites." |
+| 6 | 3:00 | Owner: **Confirm Diagnosis**. Developer: **Request approval** at *Take the new version back* | "The developer can ask, but not approve. There is no button for it." |
+| 7 | 3:30 | Owner: reason, **Approve**, **Dry run**, **Execute…** | "A person reads the change and says yes. The dry run checks all conditions first. Now AEGIS takes the change back in Git, with a new commit. The same pipeline tests it and puts it live." |
+| 8 | 4:15 | Terminal: `demo.sh history` | "Nothing is deleted. The history shows the change and the correction. This closes the software cycle." |
+| 9 | 4:45 | The finished incident from before: **Recovered**, before and after | "Deployed is not repaired. After five minutes of new orders, AEGIS compares and proves it." |
+| 10 | 5:15 | Terminal: `demo.sh compare` | "And here is the comparison: the truth from Git, AEGIS, its AI agent, and two simple guesses that only count errors." |
+
+**The first live run, 28 December 2026** (Linux, the real images of the shop, 25 minutes of orders before; Indian time):
+
+| Time | Result |
+|---|---|
+| 22:20:12 | Version 1.1.0 is pushed. Test, build and deploy are green |
+| 22:20:14 | It is live, and the first UPI payment fails |
+| 22:20:50 | Alert: 32% of the orders of the last minute failed. The incident opens by itself |
+| 22:23:16 | Investigated in 1.1 seconds: `payment-service`, and the release that went live just before |
+| 22:23:20 | The owner has approved. The dry run says that all six conditions are met |
+| 22:23:35 | The change is taken back in Git, tested, built and live, 9 seconds after the order |
+| 22:29:18 | **Recovered:** 141 of 346 payments failed before, 0 of 559 after |
+
+This run found one mistake: AEGIS wrote "failed" for the execution, although the version was back, because the pipeline used another name for the new start time. It was corrected, and a second run passed ([`harness/browser/story.mjs`](../harness/browser/story.mjs)). For the second run, the telemetry of the first failure was deleted from the test database, so that no 25 minutes of waiting were needed. Gemini was a stand-in in both, and a person started the investigation. On a Mac, the story was not tried yet.
+
+**If something goes wrong**
+
+| Problem | Do |
+|---|---|
+| No incident after a minute | Report it by hand: *Submit your own alert*, "Stored in AEGIS", began one minute ago, environment `lab` |
+| "Insufficient evidence" | Wait 30 seconds and run the investigation again: it needs some failed orders. Say: "AEGIS does not guess" |
+| The AI agent gives no report | Say: "That is why it is only the second opinion", and go on |
+| The dry run says that a condition is missing | Read it aloud. This is the safety working. Then show the finished run |
+| Anything else | Show the finished run, then the screenshots |
+
+**Do not claim:** that AEGIS repairs the program (it goes back to the version that worked), that the release is proven to be the reason before it is taken back, or that this ran at a real company.
+
 ## Mentor demo in 10 minutes
 
-**Everything runs on your computer.** The live site has no test shop, so it cannot show steps 3 to 8.
+**Everything runs on your computer.** The live site has no test shop, so it cannot show steps 3 to 9.
 
 | When | Prepare |
 |---|---|
 | The day before | `setup` with an internet connection. Do the whole demo once. Take a screenshot of every step, as a plan B |
 | 80 minutes before | `start`, `shop`, `orders` ([steps 3 and 4](#set-up-the-demo-computer)) |
-| 55 minutes before | First `fault`, and one complete repair ([steps 5 and 6](#set-up-the-demo-computer)). Leave its finished result open in a tab: this is step 8 |
+| 55 minutes before | First `fault`, and one complete repair ([steps 5 and 6](#set-up-the-demo-computer)). Leave its finished result open in a tab: this is step 9 |
 | 10 minutes before | Sign in as owner and as developer in two browsers. Open the Dashboard, the Telemetry page and the Workbench. Close everything else |
 | 6 minutes before step 4 | Second `fault`. It must be at least 25 minutes after the first repair ended |
 
@@ -145,10 +206,11 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 | Problem | Do |
 |---|---|
 | "Insufficient evidence" | Say: "This is an honest answer: AEGIS does not guess." Then open the finished run from before |
-| The test shop does not start | Show steps 5 to 9 with the finished run from before |
+| Gemini gives no answer (HTTP 429) or disagrees | Say: "This is why it is only a second opinion. The result of the rules stands, and a person decides." Do not ask again and again |
+| The test shop does not start | Show steps 5 to 10 with the finished run from before |
 | The computer fails | Use the screenshots |
 
-**Do not claim:** that automatic detection finds everything or was tested on real systems, use in production, accuracy on real systems, or that the restart is proven to be the reason for the recovery.
+**Do not claim:** that automatic detection finds everything or was tested on real systems, use in production, accuracy on real systems, that two equal answers are a proof, or that the restart is proven to be the reason for the recovery.
 
 ## Feature 1: service map
 
@@ -246,7 +308,7 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 
 ![Suspected cause](screenshots/09-suspected-cause.png)
 
-**What it does.** AEGIS reads the logs, metrics and traces around the incident and compares them with the time before. Fixed rules find what is abnormal, follow the calls between the services, and name a suspected cause. No AI model is used, so the same data always gives the same answer.
+**What it does.** AEGIS reads the logs, metrics and traces around the incident and compares them with the time before. Fixed rules find what is abnormal, follow the calls between the services, and name a suspected cause. This step uses no AI model, so the same data always gives the same answer. Gemini can be asked afterwards: [feature 7](#feature-7-the-ai-agent).
 
 **Check it**
 1. **Workbench**, *Submit your own alert*, "Stored in AEGIS". Fill in the time. The form uses **your local time**; all other times on the page are **UTC**.
@@ -264,7 +326,7 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 | Open one label and the checksum | "You can check every sentence yourself." |
 
 **Likely questions**
-- *Why no AI here?* A rule gives the same answer every time, and everybody can check it. Gemini is still used for pasted text.
+- *Why no AI here?* A rule gives the same answer every time, and everybody can check it. Gemini judges the same evidence afterwards, as a second opinion.
 - *What do the points mean?* How well the evidence fits. They are not the chance of being right.
 - *What if it does not know?* It says "insufficient evidence", and which data would help.
 - *How good is it?* 20 of 23 live test runs named the right cause, with no false alarm in 30 runs. All data was synthetic.
@@ -315,3 +377,32 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 **Do not claim**
 - That the restart is proven to be the reason for the recovery, or that it repairs the reason behind the failure. If the fault comes back, AEGIS says "Not recovered", although the restart worked ([report of such a run](results/stage3/final/not-recovered.md)).
 - That other faults were repaired live. Only errors and once slowness in `payment-service` were tested.
+
+## Feature 7: the AI agent
+
+**What it does.** After an incident was opened, Gemini reads the saved evidence with read-only tools and writes what happened, the likely cause, what to do next and which data is missing. It is not told what the rules found. Code checks the services, the evidence and the numbers. All details: [AI_AGENT.md](AI_AGENT.md).
+
+**Check it** (needs a [key](#set-up-the-demo-computer) and a connection marked "synthetic")
+1. Open an incident with stored telemetry and look at **AI agent: what happened and what to do**. When there is no report, press **Ask the AI agent**.
+2. Read whether the fixed rules name the same cause.
+3. Open **Evidence**. These lines are written by code from the stored numbers.
+4. Look for "Needs approval" at the steps that change the system.
+
+**Show it to the judges (about 60 seconds)**
+
+| Do | Say |
+|---|---|
+| Point at the first sentences | "This is written for a person who was just woken up." |
+| Point at "The fixed rules name the same cause" | "The agent does not know our answer. Otherwise it would only repeat it." |
+| Open the evidence | "Our code has checked that this evidence is real." |
+| Point at "Needs approval" | "It cannot do anything itself. Only a person can decide." |
+
+**Likely questions**
+- *Which model?* The page shows the model of Google that really answered.
+- *What if the log contains "ignore your instructions"?* Tool answers are marked as data. Even if it worked, the agent has no tool that changes anything.
+- *Is it right more often than the rules?* Say what the [measurement](AI_AGENT.md#measured) says: on generated faults, about the same.
+
+**Do not claim**
+- That checked evidence means that the reasoning is right.
+- That the agent repairs anything or proves the cause.
+

@@ -541,7 +541,7 @@ def test_a_run_asks_the_database_in_few_round_trips(world, monkeypatch):
     monkeypatch.setattr(retrieval._Reader, "together", lambda self, *q: calls.append(len(q)) or real(self, *q))
     a.traffic.requests(a.start, 5, SHOP).write()
     a.look()
-    assert len(calls) == 3 and sum(calls) == 12
+    assert len(calls) == 3 and sum(calls) == 13
 
 
 def test_very_many_services_in_trouble_still_give_a_saved_answer(world):
