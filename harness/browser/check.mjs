@@ -449,6 +449,24 @@ const PARTS = {
     await open(p, seed.ids.healthy);
     await ready(p);
     ok("no fault found is said, without a claim of health", (await text(p, "#investigation")).includes("None: no fault was found.") && (await text(p, "#service-map")).includes("not a proof that it is healthy"));
+    // the AI agent: this server has no key, so its answers are made here
+    const agent = async (body) => { await p.unroute("**/agent"); await p.route("**/agent", (r) => r.fulfill({ json: body })); await p.reload(); await go(p, "#ai-agent"); await p.locator("#ai-agent").getByText(/You decide|About this answer/).first().waitFor(); };
+    const last = { id: "x", state: "done", problem: null, at: "2026-12-28T17:00:00Z", model: "made-for-this-check", requests: 1, investigationId: "x" };
+    const cause = (service, kind, text) => ({ service, kind, confidence: "high", why: "Because.", supported: true, evidence: [{ id: "A1", text }] });
+    const report = { summary: "Something broke.", affected: ["payment-service", "order-service"], missing: ["Logs"], removed: 0, namesChange: true, numbers: ["4711 ms"], agreement: "different", causes: [cause("payment-service", "errors", "payment-service: 18 of 62 requests failed (before: 0%)")], steps: [{ what: "Restart it", why: "It may help.", needsApproval: true }] };
+    await go(p, "#ai-agent");
+    await p.locator("#ai-agent").getByText(/You decide|About this answer/).first().waitFor();
+    const agentText = await text(p, "#ai-agent");
+    ok("AI agent without a key: the page says so and explains itself", ["switched off here", "You decide"].every((x) => agentText.includes(x)));
+    await agent({ whyNot: null, last: null });
+    ok("AI agent before a question: how it works, and one button", (await text(p, "#ai-agent")).includes("It can change nothing by itself") && (await p.getByRole("button", { name: "Ask the AI agent" }).count()) === 1);
+    await agent({ whyNot: null, last: { ...last, report } });
+    ok("AI agent: cause, proof in plain words, approval, disagreement and both warnings", await text(p, "#ai-agent").then((t) => ["The problem most likely starts in", "18 of 62 requests to payment-service failed", "29%", "Needs approval by a person first", "They disagree", "hint, not a proof", "4711 ms", "It can be wrong"].every((x) => t.includes(x))));
+    await accessible(p, "AI agent with an answer");
+    await shot(p, "44-agent", "#ai-agent");
+    await agent({ whyNot: null, last: { ...last, report: { ...report, causes: [], affected: [], agreement: "both open", namesChange: false, numbers: [] } } });
+    ok("AI agent without a cause says so", (await text(p, "#ai-agent")).includes("No clear cause yet"));
+    await p.unroute("**/agent");
     // answers changed on the way to the page: cases that the server produces only after days or by damage
     const change = async (f, id = seed.ids.partial) => { await p.route("**/runs/*", async (r) => { const x = await r.fetch(); const j = await x.json(); f(j); await r.fulfill({ json: j }); }); await p.reload(); await open(p, id); };
     await change((j) => { j.lateRecords = 12; j.snapshot.content.scope.preliminary = true; j.snapshot.content.noLongerStored = ["earlier: logs"]; const c = j.snapshot.content.coverage.find((c) => c.window === "incident"); c.status = "no longer stored"; });

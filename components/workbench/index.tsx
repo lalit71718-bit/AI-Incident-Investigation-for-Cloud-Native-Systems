@@ -18,6 +18,7 @@ import { Empty } from "./ui";
 function AgentPage() {
   const { backend, incident, api, runs, can } = useWorkbench();
   if (!backend || incident!.source !== "submitted") return <Empty title="The AI agent works with incidents of your company">Choose one with stored telemetry.</Empty>;
+  if (!runs) return <div id="ai-agent"><Empty title="Loading…" /></div>; // not yet known whether somebody investigated
   return <AiAgent key={incident!.id} api={api} id={incident!.id} newest={runs?.[0]?.id ?? ""} canAsk={can("investigate")} />;
 }
 

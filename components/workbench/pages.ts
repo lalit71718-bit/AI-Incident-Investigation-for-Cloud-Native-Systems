@@ -8,7 +8,7 @@ export const PAGES: WorkbenchPage[] = [
   { id: "timeline", label: "Timeline", phase: "Understand", text: "What happened when, from the first sign to the recovery.", telemetryOnly: true },
   { id: "investigation", label: "Investigation", phase: "Find the cause", text: "What was measured, which cause AEGIS suspects, and what speaks for and against it." },
   { id: "evidence", label: "Evidence", phase: "Find the cause", text: "The saved records behind every sentence of the investigation." },
-  { id: "ai-agent", label: "AI agent", phase: "Find the cause", text: "A second opinion of an AI model. It reads the same evidence, and it can change nothing.", telemetryOnly: true },
+  { id: "ai-agent", label: "AI agent", phase: "Find the cause", text: "An AI reads the records of this incident and tells you what broke, how sure it is, and what to do next.", telemetryOnly: true },
   { id: "approval", label: "Approval", phase: "Decide and repair", text: "AEGIS only suspects. A person says whether the cause is right." },
   { id: "remediation", label: "Remediation", phase: "Decide and repair", text: "From the recommendation to the checked recovery. Nothing runs without an approval.", telemetryOnly: true },
   { id: "related", label: "Related incidents", phase: "Learn", text: "Has something like this happened before? AEGIS suggests, a person decides.", telemetryOnly: true },
