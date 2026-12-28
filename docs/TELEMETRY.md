@@ -119,6 +119,6 @@ COMMIT;
 - Telemetry of one company is separated by the server's queries and by foreign keys. PostgreSQL row-level security is not used.
 - If the database is directly changed by hand to revoke a key, the next request with it is refused, because the key is checked again before anything is stored.
 - Exponential histograms are refused with a reason.
-- Investigations do not use this telemetry yet. That belongs to Stage 2.2.
+- Investigations use this telemetry since Stage 2.2: [TELEMETRY_INVESTIGATIONS.md](TELEMETRY_INVESTIGATIONS.md).
 - AEGIS does not send telemetry about itself.
 - Verified with the test shop in [`lab/`](../lab/README.md), locally and on staging, and with overload tests in a 512 MB container on one machine. The limits and the deletion of expired records were not tested on staging. Not verified with a real company's systems. Full record: [Stage 2.1 milestone](milestones/STAGE_2_1_FINAL_VERIFICATION.md).

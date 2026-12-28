@@ -1,6 +1,6 @@
 # Investigating stored telemetry
 
-Part of Stage 2.2 (built and verified locally, not deployed; [results](milestones/STAGE_2_2_IMPLEMENTATION.md)). The design is in [STAGE_2_2_DESIGN.md](STAGE_2_2_DESIGN.md).
+Part of Stage 2.2 (accepted, built and verified locally, not deployed; [results](milestones/STAGE_2_2_IMPLEMENTATION.md)). The design is in [STAGE_2_2_DESIGN.md](STAGE_2_2_DESIGN.md).
 
 **What works now:** AEGIS reads the telemetry of one incident, finds abnormal signals, shows who calls whom, looks for the root cause with fixed rules, builds the timeline with the end of the trouble, and saves everything as evidence that cannot be changed. The same data always gives the same answer. It never calls Gemini. Incidents with pasted text are investigated as before.
 It also suggests related incidents; a person decides about them.

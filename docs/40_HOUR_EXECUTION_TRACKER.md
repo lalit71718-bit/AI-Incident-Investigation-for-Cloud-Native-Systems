@@ -11,7 +11,7 @@ Status words: **Done** = built and checked, with the check named. **Open** = not
 | Login, companies, roles, invitations | Done | `backend/tests/test_tenancy.py`, `test_auth.py` | |
 | Investigation, evidence check, approval, audit log | Done | backend tests | |
 | Staging: website, API and database | Done | Addresses checked without signing in, 27 December | |
-| Signed-in checks on staging (create a company, run an investigation) | Open | Needs a person with a staging account | |
+| Signed-in checks on staging (create a company, run an investigation) | Done | With Stage 2.1: 22 sign-in, 20 company and 9 Stage 1 checks, [milestone record](milestones/STAGE_2_1_FINAL_VERIFICATION.md#d-final-test-results) | |
 
 ## Stage 2.1: Better Data Collection
 
