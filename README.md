@@ -348,6 +348,8 @@ backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 $env:AEGIS_REQUIRE_AUTH="1"; npm run backend:dev
 ```
 
+To see it with live data, start the test shop: [steps for the demo computer](docs/DEMO_SCRIPT.md#set-up-the-demo-computer).
+
 Copy `.env.example` to `.env` and set `GEMINI_API_KEY` (git-ignored) to use Gemini; set `AEGIS_AGENT=adk` for the ADK agent.
 
 | Command | Purpose |
@@ -355,6 +357,7 @@ Copy `.env.example` to `.env` and set `GEMINI_API_KEY` (git-ignored) to use Gemi
 | `npm run typecheck`, `npm run build` | type check and production build |
 | `npm run workbench:test` | intake, approval gate, recovery, audit (Next.js side) |
 | `npm run backend:test` | backend tests against a real throwaway PostgreSQL (needs the `db` container); 1080 at the Stage 3 milestone. macOS and Linux: `backend/.venv/bin/python -m pytest -c backend/pytest.ini backend/tests -q -W ignore` |
+| `python3 harness/demo/orders.py` | sends normal orders to the test shop, for the demo |
 | [`harness/browser`](harness/browser/README.md) | checks of the pages in a real browser, computer and phone sizes |
 | `npm run harness:test` | fault-harness self-tests (no Docker needed) |
 | `npm run secret:scan` | fails if a file (with `-- --history`, any commit) holds something shaped like a secret |
@@ -372,7 +375,7 @@ Copy `.env.example` to `.env` and set `GEMINI_API_KEY` (git-ignored) to use Gemi
 |---|---|
 | `app/`, `components/`, `lib/` | Next.js app: landing page, `/login`, `/dashboard` (platform confidence), `/workbench`, `/telemetry`, `/company`, built-in fallback handlers |
 | `backend/` | FastAPI service, Gemini and ADK integration, citation verifier, migrations, evaluation, tests; `app/intelligence/` holds the fixed rules, `app/remediation/` the repair (Stage 3) |
-| `harness/` | fault-injection and telemetry-collection scripts for the OpenTelemetry Demo, 12-fault catalogue |
+| `harness/` | fault-injection and telemetry-collection scripts for the OpenTelemetry Demo, 12-fault catalogue, browser checks, orders for the demo |
 | `lab/` | four-service test shop that sends telemetry to AEGIS, known faults, the benchmark, and the repair demo (Stage 3) |
 | `docs/` | [roadmap](docs/ROADMAP.md), [telemetry](docs/TELEMETRY.md), [investigation rules](docs/TELEMETRY_INVESTIGATIONS.md), [evaluation method](docs/EVALUATION.md), [scenarios](docs/SCENARIOS.md), [deployment](docs/DEPLOYMENT.md), [requirements status](docs/REQUIREMENTS_PROGRESS.md), [practitioner feedback plan](docs/PRACTITIONER_FEEDBACK.md), saved result files |
 | `render.yaml`, `docker-compose.yml` | Render blueprint for the API; local PostgreSQL |
