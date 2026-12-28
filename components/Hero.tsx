@@ -109,7 +109,7 @@ export function Hero() {
       </div>
 
       <h1 className="font-display relative z-10 mt-10 max-w-5xl text-[clamp(2.6rem,8.2vw,7.5rem)] uppercase leading-[0.92] text-[#050505]">
-        Incidents built to <span className="text-[#e048c4]">resolve.</span>
+        Incidents built to <span className="text-[#db3fbe]">resolve.</span>
       </h1>
 
       <p className="relative z-10 mt-6 max-w-2xl text-balance text-[clamp(0.95rem,1.4vw,1.15rem)] leading-relaxed text-[rgba(5,5,5,0.68)]">
