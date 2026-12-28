@@ -5,7 +5,11 @@
     python lab/remediation_demo.py fault            a fault that stays until the service is restarted, for a demo by hand in the browser
     python lab/remediation_demo.py fault --clear    ends it
     python lab/remediation_demo.py run              fault, investigation, approval, dry run, restart, recovery check and report; about 15 minutes
-    python lab/remediation_demo.py run --comes-back the same, but the fault returns after the restart, like a broken release does
+    python lab/remediation_demo.py run --scenario S the same with another end:
+        recovered      the restart ends the fault (without --scenario)
+        partly         the fault returns after the restart, but with a third of the failures
+        not-recovered  the fault returns as it was, like a broken release does; also --comes-back
+        insufficient   the telemetry stops right after the restart, so nobody can know
 
 AEGIS is told only when and where something was wrong. The names of the fault and of the service stay in this script."""
 import argparse
@@ -27,6 +31,12 @@ HERE = Path(__file__).resolve().parent
 KEEP, FILES = HERE / ".env.remediation", [x for f in ("compose.yaml", "compose.faults.yaml", "compose.remediation.yaml") for x in ("-f", str(HERE / f))]
 AEGIS, SHOP = os.environ.get("AEGIS_URL", "http://localhost:8000"), "http://localhost:8088"
 FAULT = {"kind": "errors", "share": 0.6, "seconds": 1800}
+SCENARIOS = {  # name: (the result that AEGIS must give, the fault that returns after the restart)
+    "recovered": ("recovered", None),
+    "partly": ("partially recovered", FAULT | {"share": 0.2}),
+    "not-recovered": ("not recovered", FAULT),
+    "insufficient": ("insufficient evidence", None),
+}
 
 
 def settings() -> dict:
@@ -89,20 +99,24 @@ def orders(per_second: float = 2.0) -> None:
             time.sleep(1 / per_second)
 
 
-def tell(service: str, what: dict) -> None:
+def compose(*args: str) -> None:
     env = {"AEGIS_CONNECTION_KEY": "not-needed-here", **os.environ}
-    r = subprocess.run(["docker", "compose", *FILES, "exec", "-T", service, "python", "faults.py", json.dumps(what)], env=env, capture_output=True, text=True, timeout=60)
+    r = subprocess.run(["docker", "compose", *FILES, *args], env=env, capture_output=True, text=True, timeout=60)
     if r.returncode:
         sys.exit((r.stderr or r.stdout).strip()[-400:])
 
 
-def comes_back(service: str, stop: threading.Event) -> None:
+def tell(service: str, what: dict) -> None:
+    compose("exec", "-T", service, "python", "faults.py", json.dumps(what))
+
+
+def comes_back(service: str, fault: dict, stop: threading.Event) -> None:
     """The cause is not in the memory of the service, so a restart does not end it."""
     first = control.container(service)["startedAt"]
     while not stop.wait(1):
         c = control.container(service)
         if c and c["startedAt"] != first and c["health"] == "healthy":
-            tell(service, FAULT)
+            tell(service, fault)
             first = c["startedAt"]
 
 
@@ -110,12 +124,12 @@ def say(what: str) -> None:
     print(f"{datetime.now(timezone.utc):%H:%M:%S}  {what}", flush=True)
 
 
-def run(service: str, back: bool, minutes: float, out: Path, since: datetime | None) -> str:
-    s = settings()
+def run(service: str, scenario: str, minutes: float, out: Path, since: datetime | None) -> str:
+    s, back, silent = settings(), SCENARIOS[scenario][1], scenario == "insufficient"
     boss, dev = Person(s["DEMO_OWNER"], s["DEMO_PASSWORD"]), Person(s["DEMO_DEVELOPER"], s["DEMO_PASSWORD"])
     stop, start = threading.Event(), since or datetime.now(timezone.utc)
     if back:
-        threading.Thread(target=comes_back, args=(service, stop), daemon=True).start()
+        threading.Thread(target=comes_back, args=(service, back, stop), daemon=True).start()
     if not since:
         tell(service, FAULT)
     minutes = max(0.0, minutes - (datetime.now(timezone.utc) - start).total_seconds() / 60)
@@ -145,12 +159,17 @@ def run(service: str, back: bool, minutes: float, out: Path, since: datetime | N
         q = boss.call(f"{one}/execute", {"revision": q["revision"], "confirm": rec["target"]})
         x = q["execution"]
         say(f"Execution: {x['state']} {x['error'] or ''} {json.dumps(x['result'].get('answer'))}")
+        if silent:
+            compose("stop", "--timeout", "2", "collector")
+            say("The collector is stopped: no telemetry reaches AEGIS any more")
         early = dev.call(f"{one}/recovery", {}, ok=False)
         say(f"Recovery check at once: {early.status_code} {early.json()['error']}")
         time.sleep(int(early.headers.get("retry-after", 330)) + 2)
         q = dev.call(f"{one}/recovery", {})
     finally:
         stop.set()
+        if silent:
+            compose("start", "collector")
     v = q["verifications"][-1]
     say(f"Recovery check: {v['verdict'].upper()}. {v['content']['reason']}")
     out.mkdir(parents=True, exist_ok=True)
@@ -168,7 +187,8 @@ def main() -> None:
     p.add_argument("what", choices=("setup", "orders", "fault", "run"))
     p.add_argument("--service", choices=control.SERVICES, default="payment-service")
     p.add_argument("--clear", action="store_true")
-    p.add_argument("--comes-back", action="store_true")
+    p.add_argument("--scenario", choices=SCENARIOS, default="recovered")
+    p.add_argument("--comes-back", dest="scenario", action="store_const", const="not-recovered")
     p.add_argument("--minutes", type=float, default=6)
     p.add_argument("--since", type=datetime.fromisoformat, help="the fault is active already, since this time (with time zone)")
     p.add_argument("--out", type=Path, default=HERE / "remediation-results")
@@ -181,8 +201,8 @@ def main() -> None:
         tell(a.service, {"stop": True} if a.clear else FAULT)
         print("The shop is normal again." if a.clear else "The fault is active until the service is restarted, at most 30 minutes.")
     else:
-        want = "not recovered" if a.comes_back else "recovered"
-        got = run(a.service, a.comes_back, a.minutes, a.out, a.since)
+        want = SCENARIOS[a.scenario][0]
+        got = run(a.service, a.scenario, a.minutes, a.out, a.since)
         sys.exit(0 if got == want else f"Expected: {want}. Got: {got}")
 
 
