@@ -174,13 +174,14 @@ export function Remediation({ api, incidentId, orgId, me, role, can, tick, onCha
     return () => { current = false; };
   }, [api, base, tick]);
 
-  const running = !!view?.requests.some((q) => q.state === "executing");
+  // Several people work on one request, so the page looks again by itself: often while something runs, now and then while a decision is open.
+  const every = view?.requests.some((q) => q.state === "executing") ? 4000 : view?.requests.some((q) => q.state === "pending" || q.state === "approved") ? 10000 : 0;
   const waiting = !!view?.requests.some((q) => waitFor(q.execution?.watch?.checkFrom, now) > 0);
   useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => load().catch(() => {}), 4000);
+    if (!every || busy) return;
+    const t = setInterval(() => load().catch(() => {}), every);
     return () => clearInterval(t);
-  }, [running, load]);
+  }, [every, busy, load]);
   useEffect(() => {
     if (!waiting) return;
     const t = setInterval(() => setNow(Date.now()), 1000);

@@ -197,6 +197,8 @@ const PARTS = {
     await req(s).getByLabel("Reason (needed)").fill("The evidence is clear");
     await button(s, "Approve").click();
     await badge(s, "APPROVED").waitFor();
+    await badge(d, "APPROVED").waitFor({ timeout: 15000 });
+    ok("the other person's page shows the approval by itself", true);
     ok("the approval shows the person, the reason and its end", await text(s, "[data-testid=request]").then((t) => ["sre@example.com", "The evidence is clear", "Valid until"].every((x) => t.includes(x))));
     ok("no execution before a dry run has passed", (await button(s, "Execute…").count()) === 0 && (await text(s, box)).includes("a dry run has to pass after the approval"));
     await button(s, "Dry run").click();
