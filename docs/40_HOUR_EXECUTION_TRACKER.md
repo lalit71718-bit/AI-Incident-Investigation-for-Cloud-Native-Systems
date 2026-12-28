@@ -67,7 +67,7 @@ Steps 0 to 7 are done on a development machine; nothing is deployed. Results, th
 
 ## Stage 3: Remediation and Recovery
 
-Implemented and tested on a development machine, waiting for the owner's review; nothing is deployed. Results, limits and corrections: [milestone record](milestones/STAGE_3_IMPLEMENTATION.md).
+Implemented and tested on a development machine; nothing is deployed. The owner accepted the stage on 28 December 2026 at commit `d25d134`, with the known limits in the record. Results, limits and corrections: [milestone record](milestones/STAGE_3_IMPLEMENTATION.md).
 
 ## Stages 2.3 and 4
 
