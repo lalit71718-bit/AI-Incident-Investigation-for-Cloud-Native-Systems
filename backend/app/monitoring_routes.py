@@ -1,13 +1,14 @@
 """The Monitoring page: live checks, where alerts go, and "I'm on it"."""
 from __future__ import annotations
 
+import secrets
 import uuid
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import alerts, body, db, guard, live_checks, mail, repo, slack
+from . import alerts, body, changes, db, detection, guard, live_checks, mail, repo, slack
 from .org_routes import _bad, _name, _tx, _uuid
 from .tenancy import AccessError, Ctx, require
 
@@ -20,13 +21,15 @@ def overview(ctx: Ctx = Depends(require("read"))):
         checks = conn.execute("SELECT id,name,url,state,changed_at,incident_id FROM live_checks WHERE org_id=%s ORDER BY created_at", (ctx.org_id,)).fetchall()
         s = conn.execute("SELECT email_on, slack_url IS NOT NULL AS slack FROM alert_settings WHERE org_id=%s", (ctx.org_id,)).fetchone() or {"email_on": True, "slack": False}
         group = slack.group(conn, ctx.org_id)
+        watched = detection.overview(conn, ctx.org_id)
+        sources = conn.execute("SELECT id,repo,created_at,last_at FROM code_sources WHERE org_id=%s ORDER BY created_at", (ctx.org_id,)).fetchall()
         muted = bool(ctx.user_id and conn.execute("SELECT 1 FROM alert_mutes WHERE org_id=%s AND user_id=%s", (ctx.org_id, ctx.user_id)).fetchone())
     out = []
     for c in checks:
         r = live_checks.last(str(c["id"]))
         out.append({"id": str(c["id"]), "name": c["name"], "url": c["url"], "state": c["state"] if r or c["state"] == "down" else "waiting", "since": c["changed_at"].isoformat() if c["changed_at"] else None, "incidentId": c["incident_id"],
                     "last": {"at": r.at.isoformat(), "ok": r.ok, "ms": r.ms, "said": r.said} if r else None})
-    return {"checks": out, "canManage": ctx.can("telemetry:manage"), "maxChecks": live_checks.MAX_PER_COMPANY,
+    return {"detection": watched, "code": [{"id": str(c["id"]), "repo": c["repo"], "last": c["last_at"].isoformat() if c["last_at"] else None} for c in sources], "checks": out, "canManage": ctx.can("telemetry:manage"), "maxChecks": live_checks.MAX_PER_COMPANY,
             "alerts": {"email": s["email_on"], "slack": s["slack"] or group is not None, "slackGroup": group, "slackButton": slack.app() is not None, "emailReady": mail.enabled(), "youGetThem": ctx.role in alerts.ROLES, "muted": muted}}
 
 
@@ -186,3 +189,93 @@ async def on_it(incident_id: str, ctx: Ctx = Depends(require("investigate"))):
     if new:
         alerts.later(lambda: alerts.send(ctx.org_id, incident_id, f"{a['who']} is on it", [title], emails=False))
     return {"new": new, "ack": {"by": a["who"], "at": a["at"].isoformat()}}
+
+
+# ---------- automatic detection ----------
+@router.patch("/monitoring/detection")
+async def watch(request: Request, ctx: Ctx = Depends(require("telemetry:manage"))):
+    b = await body.read(request)
+    env, source, on = b.get("environment"), b.get("source"), b.get("watch")
+    if not isinstance(env, str) or source not in ("live", "synthetic") or not isinstance(on, bool):
+        raise _bad("environment, source and watch are required.")
+
+    def work(conn):
+        if not detection.switch(conn, ctx.org_id, env, source, on):
+            raise _bad("Not found.", 404)
+        repo.add_audit(conn, ctx.org_id, None, "detection_switched", f"Automatic detection for {env} ({source}) switched {'on' if on else 'off'}", actor=ctx.email)
+
+    await _tx(work)
+    detection.reload(ctx.org_id, env, source)
+    return {"ok": True, "watch": on}
+
+
+# ---------- code changes from GitHub ----------
+@router.post("/monitoring/github", status_code=201)
+async def add_source(ctx: Ctx = Depends(require("telemetry:manage"))):
+    """The secret is shown once. The repository's name comes from GitHub's first message."""
+    sid, secret = str(uuid.uuid4()), secrets.token_urlsafe(32)
+
+    def work(conn):
+        conn.execute("SELECT 1 FROM organizations WHERE id=%s FOR UPDATE", (ctx.org_id,))
+        if conn.execute("SELECT count(*) AS n FROM code_sources WHERE org_id=%s", (ctx.org_id,)).fetchone()["n"] >= changes.MAX_SOURCES:
+            raise _bad(f"A company can connect at most {changes.MAX_SOURCES} repositories.", 409)
+        conn.execute("INSERT INTO code_sources (id,org_id,secret,created_by) VALUES (%s,%s,%s,%s)", (sid, ctx.org_id, secret, ctx.email or repo.ACTOR))
+        repo.add_audit(conn, ctx.org_id, None, "code_source_added", "A GitHub repository was prepared for code changes", actor=ctx.email)
+
+    await _tx(work)
+    return JSONResponse({"id": sid, "path": f"/api/webhooks/github/{sid}", "secret": secret}, status_code=201, headers={"Cache-Control": "no-store"})
+
+
+@router.delete("/monitoring/github/{source_id}")
+async def remove_source(source_id: str, ctx: Ctx = Depends(require("telemetry:manage"))):
+    sid = _uuid(source_id)
+
+    def work(conn):
+        r = conn.execute("DELETE FROM code_sources WHERE id=%s AND org_id=%s RETURNING repo", (sid, ctx.org_id)).fetchone()
+        if not r:
+            raise _bad("Not found.", 404)
+        repo.add_audit(conn, ctx.org_id, None, "code_source_removed", f"Code changes of {r['repo'] or 'a repository'} are no longer received", actor=ctx.email)
+
+    await _tx(work)
+    return {"ok": True}
+
+
+@router.post("/webhooks/github/{source_id}")
+async def github(source_id: str, request: Request):
+    """Called by GitHub, without a session. The signature is checked before anything in the message is read; the company comes from the address only."""
+    no = JSONResponse({"error": "Unknown address or wrong signature."}, status_code=403)
+    try:
+        sid = str(uuid.UUID(source_id))
+    except ValueError:
+        return no
+    if guard.limiter.check_all([(f"github:{sid}", 60), ("github:all", 600)]):
+        return JSONResponse({"error": "Too many requests."}, status_code=429, headers={"Retry-After": "60"})
+    raw = await request.body()
+    header, event = request.headers.get("x-hub-signature-256", ""), request.headers.get("x-github-event", "")
+    mime = request.headers.get("content-type", "").split(";")[0].strip().lower()
+
+    def work():
+        with db.read() as conn:
+            s = conn.execute("SELECT id,org_id,secret FROM code_sources WHERE id=%s", (sid,)).fetchone()
+        if not s or not changes.signed(s["secret"], raw, header):
+            return no
+        if event not in ("ping", "push"):
+            return {"stored": False, "reason": "AEGIS reads only pushes."}
+        p = changes.read(raw, mime)
+        c = changes.push(p) if event == "push" else None
+        with db.connect() as conn:
+            conn.execute("UPDATE code_sources SET last_at=now(), repo=coalesce(%s, repo) WHERE id=%s", (changes.repo_name(p) or None, sid))
+            new = changes.save(conn, s, c) if c else False
+        return {"stored": new}
+
+    return await run_in_threadpool(work)
+
+
+@router.get("/incidents/{incident_id}/changes")
+def incident_changes(incident_id: str, ctx: Ctx = Depends(require("read"))):
+    if "\x00" in incident_id:
+        raise _bad("Not found.", 404)
+    with db.read() as conn:
+        if not repo.get_incident(conn, ctx.org_id, incident_id):
+            raise _bad("Not found.", 404)
+        return {"changes": changes.near(conn, ctx.org_id, incident_id), "connected": bool(conn.execute("SELECT 1 FROM code_sources WHERE org_id=%s LIMIT 1", (ctx.org_id,)).fetchone())}

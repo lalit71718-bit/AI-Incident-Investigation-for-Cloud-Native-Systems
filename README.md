@@ -7,7 +7,7 @@ AEGIS helps a team through a cloud incident, from a reported problem to a checke
 ![A checked recovery in the Workbench](docs/screenshots/08-remediation-recovered.png)
 
 > **Honest status: a prototype, not ready for production.**
-> - It does **not** detect incidents by itself. A person reports one, or an alert webhook sends it.
+> - It notices faults by itself only in what a company sends or lets it open ([live checks and automatic detection](docs/MONITORING.md)). Tested with synthetic data; it does not find everything.
 > - Only **one** action can really be executed: restarting a service in our isolated test shop. All others are a dry run.
 > - Stages 2.2 and 3 were tested with **synthetic data on development machines**. No customer and no on-call engineer has validated AEGIS.
 > - The [live site](https://aegis-incident-investigation.vercel.app) follows `main` and has these stages since 28 December 2026. It has no test shop, so nothing can be executed there. For the full demo, [run AEGIS locally](#local-installation).

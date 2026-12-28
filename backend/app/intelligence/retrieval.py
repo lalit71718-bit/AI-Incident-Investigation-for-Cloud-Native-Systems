@@ -128,8 +128,8 @@ class _Reader:
         return out
 
 
-def read(org_id: str, incident_scope: dict, control: Control) -> EvidenceSet:
-    """The connection goes back before anything is calculated from the result."""
+def read(org_id: str, incident_scope: dict | Scope, control: Control) -> EvidenceSet:
+    """With the scope of an incident, or with finished windows (the automatic detection). The connection goes back before anything is calculated from the result."""
     try:
         with db.connect() as conn:
             control.reading(conn)
@@ -163,8 +163,8 @@ def _ref(r: dict) -> Ref:
     return Ref(r["n"], tuple(r["ids"]), r["sha"])
 
 
-def _read(q: _Reader, org_id: str, incident_scope: dict) -> EvidenceSet:
-    scope = build(org_id, incident_scope, q.conn.execute("SELECT now() AS at").fetchone()["at"])
+def _read(q: _Reader, org_id: str, incident_scope: dict | Scope) -> EvidenceSet:
+    scope = incident_scope if isinstance(incident_scope, Scope) else build(org_id, incident_scope, q.conn.execute("SELECT now() AS at").fetchone()["at"])
     q.args = {"org": org_id, "env": scope.environment, "cls": scope.data_class, "earlier": scope.earlier, "lead": scope.lead, "start": scope.start, "end": scope.end, "names": list(METRICS)}
     shortened: list[Shortened] = []
 

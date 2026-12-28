@@ -12,6 +12,7 @@ import { EvidenceStorage } from "./EvidenceStorage";
 import { EvidencePanel } from "./EvidencePanel";
 import { CHECK_LABEL, SopPanel, type Check, type SopStep } from "./SopPanel";
 import { ServiceMap, type ServiceMapData } from "./ServiceMap";
+import { CodeChanges } from "./CodeChanges";
 import { IncidentOverview, type Incident } from "./IncidentOverview";
 import { ImpactList, IncidentTimeline } from "./IncidentTimeline";
 import { IntakeForm } from "./IntakeForm";
@@ -397,7 +398,7 @@ export function Workbench({ user = null, org = null, orgs = [], start }: { user?
           </section>
 
           <section id="overview" aria-label="Overview" className="panel min-w-0 p-6 xl:col-span-2">
-            {incident ? <IncidentOverview incident={incident} company={org?.name ?? null} runs={runs} saved={saved} gate={gate} entries={entries} pasted={result && !incident.scope ? result.telemetry.length : null} busy={loading || opening} onRun={(id) => loadRuns(sel, id)} onIt={backend && incident.source === "submitted" && can("investigate") ? takeIt : undefined} /> : <p className="text-sm">{error ? "No incident is loaded." : "Loading…"}</p>}
+            {incident ? <IncidentOverview incident={incident} company={org?.name ?? null} runs={runs} saved={saved} gate={gate} entries={entries} pasted={result && !incident.scope ? result.telemetry.length : null} busy={loading || opening} onRun={(id) => loadRuns(sel, id)} onIt={backend && incident.source === "submitted" && can("investigate") ? takeIt : undefined} changes={backend && incident.source === "submitted" ? <CodeChanges key={incident.id} api={api} id={incident.id} tick={runs?.[0]?.id ?? ""} /> : null} /> : <p className="text-sm">{error ? "No incident is loaded." : "Loading…"}</p>}
           </section>
 
           <section id="investigation" className="panel min-w-0 p-6 xl:col-span-2">

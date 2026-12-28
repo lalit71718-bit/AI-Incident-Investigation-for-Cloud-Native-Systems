@@ -64,6 +64,10 @@ Rules and answers to senders: [TELEMETRY.md](TELEMETRY.md).
 | `POST /monitoring/alerts/test` | A test to Slack and to the person who asks | manage |
 | `POST /monitoring/slack/start`, `/monitoring/slack/finish` | Connect Slack: the address of Slack's page, and the answer (`code`, `state`) | manage |
 | `PATCH /monitoring/me` | `muted`: no alert emails for me | read |
+| `PATCH /monitoring/detection` | Automatic detection on or off (`watch`) for one `environment` and `source` | manage |
+| `POST /monitoring/github`, `DELETE /monitoring/github/{id}` | Prepare a GitHub repository (the answer holds the address and, once, the secret) or remove it | manage |
+| `POST /webhooks/github/{id}` | For GitHub: `push` and `ping` | signature |
+| `GET /incidents/{incident}/changes` | Code changes around the beginning of an incident | read |
 | `POST /incidents/{incident}/ack` | "I'm on it". The first person counts | investigate |
 
 How it works and its limits: [MONITORING.md](MONITORING.md).

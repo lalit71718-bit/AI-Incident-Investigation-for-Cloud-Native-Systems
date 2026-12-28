@@ -20,7 +20,7 @@ from psycopg_pool import PoolTimeout
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-from . import db, guard, otlp, repo
+from . import db, detection, guard, otlp, repo
 from . import telemetry_store as store
 from .org_routes import _bad, _body, _name, _tx, _uuid
 from .tenancy import AccessError, Ctx, require
@@ -238,6 +238,7 @@ async def _take(signal: str, kind: str, key: str, c: dict, request: Request, mim
         keys.forget()
         return refuse(401, "key_revoked", "A valid AEGIS connection key is required.", WWW_Authenticate="Bearer")
     done, reasons = result
+    detection.arrived(c, not done["full"])
     clean = BackgroundTask(_clean) if done["full"] or store.purge_due() else None  # after the answer has been sent
     if done["full"] and not done["stored"] and not done["duplicates"]:
         r = _refuse(507, "The telemetry storage is full.")

@@ -14,8 +14,8 @@ function Fact({ name, children }: { name: string; children: React.ReactNode }) {
 }
 
 /** What is known about the incident itself, before any judgement about its cause. */
-export function IncidentOverview({ incident, company, runs, saved, gate, entries, pasted, onRun, onIt, busy }: {
-  incident: Incident; company: string | null; runs: RunInfo[] | null; saved: SavedRun | null; gate: GateState; entries: AuditEntry[]; pasted: number | null; onRun: (id: string) => void; onIt?: () => void; busy: boolean;
+export function IncidentOverview({ incident, company, runs, saved, gate, entries, pasted, onRun, onIt, busy, changes }: {
+  incident: Incident; company: string | null; runs: RunInfo[] | null; saved: SavedRun | null; gate: GateState; entries: AuditEntry[]; pasted: number | null; onRun: (id: string) => void; onIt?: () => void; busy: boolean; changes?: React.ReactNode;
 }) {
   const s = saved?.snapshot?.content ?? null;
   const back = s?.result.analysis.timeline.recovery;
@@ -38,6 +38,8 @@ export function IncidentOverview({ incident, company, runs, saved, gate, entries
         <Fact name="Time">{incident.scope ? <>{utc(incident.scope.start)}<br />to {incident.scope.end ? utc(incident.scope.end) : "now (still going on)"}</> : incident.window}</Fact>
         <Fact name="Recovery">{!back ? "Not known" : back.status === "recovered" ? `Shown by the data at ${utc(back.at)}` : back.status === "nothing to recover from" ? "Nothing to recover from" : "Not shown by the data"} {back && <Cite ids={back.evidence} label="Evidence of the recovery" />}</Fact>
       </dl>
+
+      {changes}
 
       <h3 className="mt-5 text-sm font-bold">Telemetry in the incident window</h3>
       {s ? (

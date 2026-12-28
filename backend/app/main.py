@@ -15,7 +15,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from . import alerts, auth, auth_routes, config, db, guard, live_checks, monitoring_routes, org_routes, platform_status, remediation_routes, repo, run_routes, telemetry_routes, webhook
+from . import alerts, auth, auth_routes, config, db, detection, guard, live_checks, monitoring_routes, org_routes, platform_status, remediation_routes, repo, run_routes, telemetry_routes, webhook
 from . import body as json_body
 from .core import (
     LIMITS, TOO_LARGE, check_target, check_transition, compare_recovery, endless, gate_state, parse_telemetry_text, redact, redact_items, validate_intake,
@@ -41,14 +41,17 @@ async def lifespan(app: FastAPI):
     cleaner = asyncio.create_task(telemetry_routes.clean_forever())
     settler = asyncio.create_task(remediation_routes.settle_forever())
     watcher = asyncio.create_task(live_checks.watch_forever())
+    detector = asyncio.create_task(detection.watch_forever())
     yield
     cleaner.cancel()
     settler.cancel()
     watcher.cancel()
+    detector.cancel()
     db.close_pools()
 
 
 WEBHOOK_PATH = "/api/webhooks/alertmanager"
+GITHUB_PATH = "/api/webhooks/github/"
 
 app = FastAPI(title="AEGIS backend", lifespan=lifespan)
 app.include_router(auth_routes.router)
@@ -79,8 +82,8 @@ async def session_gate(request: Request, call_next):
     if path.startswith("/api/") and not path.startswith(telemetry_routes.OTLP_PREFIX) and (token := auth.request_token(request)):
         user = await _in_thread(lambda: _lookup_user(token, request.method != "GET"))  # changes are always checked against the current session, membership and role
     request.state.user = user
-    # The webhook and the telemetry intake are called by machines: they have no session and check their own bearer token.
-    if auth.required() and path.startswith("/api/") and path not in auth.OPEN_PATHS and path != WEBHOOK_PATH and not path.startswith(telemetry_routes.OTLP_PREFIX) and request.method != "OPTIONS" and not user:
+    # The webhooks and the telemetry intake are called by machines: they have no session and check their own key or signature.
+    if auth.required() and path.startswith("/api/") and path not in auth.OPEN_PATHS and path != WEBHOOK_PATH and not path.startswith(GITHUB_PATH) and not path.startswith(telemetry_routes.OTLP_PREFIX) and request.method != "OPTIONS" and not user:
         return JSONResponse({"error": "Sign in required"}, status_code=401)
     return await call_next(request)
 
