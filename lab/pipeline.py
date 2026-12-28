@@ -162,7 +162,7 @@ def pipeline(commit: str, why: str = "") -> dict:
     image, version = build(commit)
     now = deploy(image)
     tell(commit, version, before, now["startedAt"], why)
-    return {"commit": commit, "version": version, "startedAt": now["startedAt"], "startedBefore": before["startedAt"] if before else None}
+    return {"commit": commit, "version": version, "startedAfter": now["startedAt"], "startedBefore": before["startedAt"] if before else None}
 
 
 def changed(old: str | None, new: str) -> tuple[list[str], str]:
