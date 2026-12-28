@@ -20,14 +20,14 @@ function Details({ r, run }: { r: Recommendation; run: { incidentId: string; run
   const said = (rows: Recommendation["observed"]) => rows.map((o) => <span key={o.service + o.text}><b>{o.service}</b> {o.text} <Cite ids={o.evidence} run={run} /></span>);
   return (
     <div className="mt-3 grid gap-4 md:grid-cols-2">
-      <List title="ROOT-CAUSE CANDIDATE" rows={[<span key="c">{r.cause.title}. Confidence {r.cause.confidence}: {r.cause.confidenceReasons.join("; ")} <Cite ids={r.evidence} run={run} /></span>]} />
-      <List title="WHAT WAS OBSERVED AT THE TARGET" rows={said(r.observed)} />
-      <List title="AFFECTED SERVICES" rows={r.affected.length ? said(r.affected) : ["No other service was seen to be affected."]} />
-      <List title="EXPECTED EFFECT" rows={[r.expected, `How it is checked: ${r.action.verification}`]} />
+      <List title="LIKELY CAUSE" rows={[<span key="c">{r.cause.title}. How sure: {r.cause.confidence}. {r.cause.confidenceReasons.join("; ")} <Cite ids={r.evidence} run={run} /></span>]} />
+      <List title="WHAT AEGIS SAW THERE" rows={said(r.observed)} />
+      <List title="OTHER SERVICES WITH TROUBLE" rows={r.affected.length ? said(r.affected) : ["None that we could see."]} />
+      <List title="WHAT SHOULD HAPPEN" rows={[r.expected, `How it is checked: ${r.action.verification}`]} />
       <List title={`RISK: ${r.risk.level.toUpperCase()}`} rows={r.risk.factors} />
-      <List title="POSSIBLE SIDE EFFECTS" rows={[...r.sideEffects, `Way back: ${r.action.rollback}`]} />
-      <List title="CONDITIONS" rows={[...r.action.preconditions, `Time limit: ${r.action.timeoutSeconds} seconds`]} />
-      <List title="AGAINST IT, OR NOT KNOWN" rows={r.limits} />
+      <List title="WHAT ELSE CAN HAPPEN" rows={[...r.sideEffects, `Way back: ${r.action.rollback}`]} />
+      <List title="WHAT MUST BE TRUE FIRST" rows={[...r.action.preconditions, `Time limit: ${r.action.timeoutSeconds} seconds`]} />
+      <List title="WHY NOT, OR NOT KNOWN" rows={r.limits} />
     </div>
   );
 }
@@ -48,14 +48,14 @@ function Suggestion({ r, view, incidentId, canAsk, busy, onAct }: { r: Recommend
   return (
     <li className="min-w-0 rounded-2xl border border-[rgba(5,5,5,0.15)] p-4" data-testid={`recommendation-${r.action.id}`}>
       <p className="break-words text-sm font-bold">{r.action.name}: {r.target}</p>
-      <div className="mt-2 flex flex-wrap gap-2"><span className="badge !tracking-wide">RISK {r.risk.level.toUpperCase()}</span><span className="badge !tracking-wide">EVIDENCE {r.strength.toUpperCase()}</span><span className={`badge !tracking-wide ${r.executable && view.executor.connected ? "badge-ink" : "!border !border-dashed !border-[#050505] !bg-transparent"}`}>{!r.executable ? "DRY RUN ONLY" : view.executor.connected ? "CAN BE EXECUTED IN THE TEST SHOP" : "DRY RUN ONLY: NO TEST SHOP"}</span></div>
+      <div className="mt-2 flex flex-wrap gap-2"><span className="badge !tracking-wide">RISK {r.risk.level.toUpperCase()}</span><span className="badge !tracking-wide">PROOF {r.strength.toUpperCase()}</span><span className={`badge !tracking-wide ${r.executable && view.executor.connected ? "badge-ink" : "!border !border-dashed !border-[#050505] !bg-transparent"}`}>{!r.executable ? "PRACTICE ONLY" : view.executor.connected ? "CAN BE DONE IN THE TEST SHOP" : "PRACTICE ONLY: NO TEST SHOP"}</span></div>
       <p className="mt-2 text-sm">{r.why}</p>
-      <p className={`mt-1 text-xs ${muted}`}>Evidence {r.strengthReason}.</p>
+      <p className={`mt-1 text-xs ${muted}`}>Proof: {r.strengthReason}.</p>
       {r.release && <Change r={r.release} />}
       {r.whyNotExecutable && <p className={`mt-1 text-xs ${muted}`}>{r.whyNotExecutable}</p>}
-      <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold">Evidence, risk and side effects</summary><Details r={r} run={{ incidentId, runId: view.investigationId! }} /></details>
+      <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold">Proof, risk and side effects</summary><Details r={r} run={{ incidentId, runId: view.investigationId! }} /></details>
       {canAsk && mine && !view.blockedBy && (open ? <p className="mt-3 text-xs font-semibold">Requested. See below.</p>
-        : <button type="button" disabled={busy} onClick={() => onAct("", { recommendationSha256: r.sha256 }, "The approval was requested. Nothing was executed.")} aria-label={`Request approval: ${r.action.name} ${r.target}`} className={`btn-primary mt-3 ${small}`}>Request approval</button>)}
+        : <button type="button" disabled={busy} onClick={() => onAct("", { recommendationSha256: r.sha256 }, "Your team was asked. Nothing was changed.")} aria-label={`Request approval: ${r.action.name} ${r.target}`} className={`btn-primary mt-3 ${small}`}>Request approval</button>)}
     </li>
   );
 }
@@ -64,10 +64,10 @@ function DryRun({ run }: { run: Run }) {
   const r = run.result;
   return (
     <div className="mt-3 rounded-2xl border-2 border-dashed border-[rgba(5,5,5,0.35)] p-3" data-testid="dry-run">
-      <p className="text-xs font-bold tracking-widest">DRY RUN: A SIMULATION, NOTHING WAS CHANGED</p>
+      <p className="text-xs font-bold tracking-widest">DRY RUN: ONLY PRACTICE, NOTHING WAS CHANGED</p>
       <p className="mt-1 text-sm"><b>{RUN_WORD[run.state]}.</b> {r.would}</p>
       <ul className="mt-2 space-y-1 text-sm">{r.conditions?.map((c) => <li key={c.id} className="flex gap-2"><span aria-hidden="true" className="font-bold">{c.ok ? "✓" : "✕"}</span><span className="min-w-0 break-words"><span className="sr-only">{c.ok ? "Met: " : "Not met: "}</span>{c.text}. <span className={muted}>{c.detail}</span></span></li>)}</ul>
-      <details className="mt-2 text-sm"><summary className="cursor-pointer text-xs font-semibold">Expected result, risks and the check afterwards</summary><div className="mt-2 grid gap-3 md:grid-cols-2"><List title="EXPECTED RESULT" rows={[r.expected]} /><List title="RISKS" rows={r.risks ?? []} /><List title="CHECK AFTERWARDS" rows={[r.verification]} /><List title="WAY BACK" rows={[r.rollback]} /></div></details>
+      <details className="mt-2 text-sm"><summary className="cursor-pointer text-xs font-semibold">What should happen, risks and the check afterwards</summary><div className="mt-2 grid gap-3 md:grid-cols-2"><List title="WHAT SHOULD HAPPEN" rows={[r.expected]} /><List title="RISKS" rows={r.risks ?? []} /><List title="CHECK AFTERWARDS" rows={[r.verification]} /><List title="WAY BACK" rows={[r.rollback]} /></div></details>
       <p className={`mt-2 text-xs ${muted}`}>{run.operator}, {utc(run.startedAt)}</p>
     </div>
   );
@@ -77,8 +77,8 @@ function Execution({ run }: { run: Run }) {
   const a = run.result.answer;
   return (
     <div className="mt-3 rounded-2xl border-2 border-[#050505] p-3" data-testid="execution">
-      <p className="text-xs font-bold tracking-widest">EXECUTION IN THE TEST SHOP: REAL</p>
-      <p className="mt-1 text-sm" role="status"><b>{RUN_WORD[run.state]}.</b> {run.error}{a?.takenBack ? ` Commit ${a.takenBack.slice(0, 7)} was taken back in Git with the new commit ${a.commit?.slice(0, 7)} (branch ${a.branch}). Its tests passed, it is on main, and version ${a.version} is live since ${utc(a.startedAfter ?? null)}.` : a?.startedAfter && ` The service was started again at ${utc(a.startedAfter)}.`} {run.state === "succeeded" && "This is not a recovery: only the telemetry can show that."}</p>
+      <p className="text-xs font-bold tracking-widest">REAL REPAIR IN THE TEST SHOP</p>
+      <p className="mt-1 text-sm" role="status"><b>{RUN_WORD[run.state]}.</b> {run.error}{a?.takenBack ? ` Commit ${a.takenBack.slice(0, 7)} was taken back in Git with the new commit ${a.commit?.slice(0, 7)} (branch ${a.branch}). Its tests passed, it is on main, and version ${a.version} is live since ${utc(a.startedAfter ?? null)}.` : a?.startedAfter && ` The service was started again at ${utc(a.startedAfter)}.`} {run.state === "succeeded" && "This does not mean that it works again: only new data can show that."}</p>
       <p className={`mt-2 text-xs ${muted}`}>{run.operator}, {utc(run.startedAt)}{run.endedAt && ` to ${utcTime(run.endedAt)}`}</p>
     </div>
   );
@@ -86,17 +86,17 @@ function Execution({ run }: { run: Run }) {
 
 function Recovery({ check, older }: { check: Check; older: number }) {
   const c = check.content;
-  if (!c || !check.verdict) return <p role="alert" className="mt-3 text-sm font-semibold">The checksum of this recovery check is wrong, so its result is not shown.</p>;
+  if (!c || !check.verdict) return <p role="alert" className="mt-3 text-sm font-semibold">This check was changed or damaged, so its result is not shown.</p>;
   const periods = [["usual", "In normal times"], ["before", `Before, ${utcTime(c.windows.before.start)} to ${utcTime(c.windows.before.end)}`], ["after", `After, ${utcTime(c.windows.after.start)} to ${utcTime(c.windows.after.end)}`]] as const;
   return (
     <div className="mt-3 rounded-2xl border border-[rgba(5,5,5,0.35)] p-3" data-testid="recovery">
-      <div className="flex flex-wrap items-center gap-2"><p className="text-xs font-bold tracking-widest">RECOVERY, FROM TELEMETRY</p><Badge state={check.verdict} /></div>
+      <div className="flex flex-wrap items-center gap-2"><p className="text-xs font-bold tracking-widest">DOES IT WORK AGAIN? WHAT THE DATA SAYS</p><Badge state={check.verdict} /></div>
       <p className="mt-2 text-sm">{c.reason}</p>
       {/* On a phone the cells stand below each other, so that before and after are both visible without scrolling sideways. */}
       <table aria-label="Before and after" className="mt-3 w-full text-left text-xs max-sm:block"><thead className="max-sm:sr-only"><tr className="border-b border-[rgba(5,5,5,0.15)]"><th scope="col" className="p-2">Service</th>{periods.map(([w, title]) => <th key={w} scope="col" className="p-2">{title}</th>)}</tr></thead>
         <tbody className="max-sm:block">{c.measured.map((m) => <tr key={m.service} className="border-b border-[rgba(5,5,5,0.09)] align-top max-sm:block max-sm:py-2"><th scope="row" className="p-2 max-sm:block max-sm:p-1">{m.service}</th>{periods.map(([w, title]) => <td key={w} className="p-2 max-sm:block max-sm:p-1"><span aria-hidden="true" className="font-semibold sm:hidden">{title}: </span>{figures(m[w])}</td>)}</tr>)}</tbody></table>
       <ul className="mt-3 space-y-1 text-sm">{c.signals.map((s) => <li key={s.service + s.signal} className="break-words"><b>{s.service}, {s.label}: {s.state}.</b> <span className={muted}>Before: {s.before}. After: {s.after}.</span></li>)}{c.newTrouble.map((n) => <li key={n.service + n.text}><b>New trouble:</b> {n.service}: {n.text}</li>)}</ul>
-      <details className="mt-2 text-xs"><summary className="cursor-pointer font-semibold">Stored records behind this, and limits</summary><ul className="font-mono-ui mt-2 space-y-1 [overflow-wrap:anywhere]">{c.evidence.map((e) => <li key={e.window + e.record}>{e.window}, {utc(e.at)}, {e.service}: {e.text} (record {e.record})</li>)}</ul><ul className="mt-2 list-disc space-y-1 pl-5">{c.limits.map((l) => <li key={l}>{l}</li>)}</ul></details>
+      <details className="mt-2 text-xs"><summary className="cursor-pointer font-semibold">The proof, and what we cannot say</summary><ul className="font-mono-ui mt-2 space-y-1 [overflow-wrap:anywhere]">{c.evidence.map((e) => <li key={e.window + e.record}>{e.window}, {utc(e.at)}, {e.service}: {e.text} (record {e.record})</li>)}</ul><ul className="mt-2 list-disc space-y-1 pl-5">{c.limits.map((l) => <li key={l}>{l}</li>)}</ul></details>
       <p className={`mt-2 text-xs ${muted}`}>{check.checkedBy}, {utc(check.at)}{older > 0 && `. ${older} earlier check(s) are kept.`}</p>
     </div>
   );
@@ -118,7 +118,7 @@ function Card({ q, base, orgId, can, me, busy, now, onAct }: { q: Request; base:
         {q.decidedAt && <li><b>{q.state === "rejected" ? "Rejected" : "Approved"}</b> by {q.decidedBy}, {utc(q.decidedAt)}: {q.decisionReason}{q.selfApproved && <span className="font-semibold"> (the same person who requested it)</span>}{q.state === "approved" && !q.approvalExpired && <span className={muted}> Valid until {utcTime(q.approvalExpiresAt!)} UTC.</span>}</li>}
         {q.cancelReason && <li><b>Cancelled</b> by {q.cancelledBy}: {q.cancelReason}</li>}
       </ul>
-      <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold">Why this was recommended</summary><p className="mt-2 text-sm">{q.recommendation.why}</p>{back && <Change r={back} />}<Details r={q.recommendation} run={{ incidentId: decodeURIComponent(base.split("/")[3]), runId: q.investigationId }} /></details>
+      <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold">Why AEGIS suggests this</summary><p className="mt-2 text-sm">{q.recommendation.why}</p>{back && <Change r={back} />}<Details r={q.recommendation} run={{ incidentId: decodeURIComponent(base.split("/")[3]), runId: q.investigationId }} /></details>
       {dry && !q.execution && <DryRun run={dry} />}
       {q.execution && <Execution run={q.execution} />}
       {q.verifications.length > 0 && <Recovery check={q.verifications.at(-1)!} older={q.verifications.length - 1} />}
@@ -126,22 +126,22 @@ function Card({ q, base, orgId, can, me, busy, now, onAct }: { q: Request; base:
       {(o.decide || o.cancel) && (
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <label className="min-w-[14rem] flex-1 text-xs font-semibold">Reason (needed)<input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} className={field} /></label>
-          {o.decide && <><button type="button" disabled={busy || reason.trim().length < 3} onClick={() => decide("approve", "Approved. Nothing was executed yet.")} className={`btn-primary ${small}`}>Approve</button><button type="button" disabled={busy || reason.trim().length < 3} onClick={() => decide("reject", "Rejected. Nothing was executed.")} className={`btn-ink ${small}`}>Reject</button></>}
-          {o.cancel && <button type="button" disabled={busy || reason.trim().length < 3} onClick={() => decide("cancel", "Cancelled. Nothing was executed.")} className={`btn-secondary ${small}`}>Cancel request</button>}
+          {o.decide && <><button type="button" disabled={busy || reason.trim().length < 3} onClick={() => decide("approve", "Approved. Nothing was changed yet.")} className={`btn-primary ${small}`}>Approve</button><button type="button" disabled={busy || reason.trim().length < 3} onClick={() => decide("reject", "Rejected. Nothing was changed.")} className={`btn-ink ${small}`}>Reject</button></>}
+          {o.cancel && <button type="button" disabled={busy || reason.trim().length < 3} onClick={() => decide("cancel", "Cancelled. Nothing was changed.")} className={`btn-secondary ${small}`}>Cancel request</button>}
         </div>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
         {o.dryRun && <button type="button" disabled={busy} onClick={() => onAct(`/${q.id}/dry-run`, {}, "The dry run is done. Nothing was changed.")} className={`btn-secondary ${small}`}>{dry ? "Dry run again" : "Dry run"}</button>}
-        {o.execute && typed === null && <button type="button" disabled={busy} onClick={() => setTyped("")} className={`btn-ink ${small}`}>Execute…</button>}
-        {o.check && <button type="button" disabled={busy || wait > 0} onClick={() => onAct(`/${q.id}/recovery`, {}, "The recovery was checked with telemetry.")} className={`btn-primary ${small}`}>{wait > 0 ? `Recovery check possible in ${clock(wait)}` : q.verifications.length ? "Check recovery again" : "Check recovery"}</button>}
+        {o.execute && typed === null && <button type="button" disabled={busy} onClick={() => setTyped("")} className={`btn-ink ${small}`}>Repair now…</button>}
+        {o.check && <button type="button" disabled={busy || wait > 0} onClick={() => onAct(`/${q.id}/recovery`, {}, "Checked with new data.")} className={`btn-primary ${small}`}>{wait > 0 ? `You can check in ${clock(wait)}` : q.verifications.length ? "Check again if it works" : "Check if it works again"}</button>}
         {(["md", "json"] as const).map((f) => <a key={f} href={link(f)} className={`btn-secondary ${small}`} {...(f === "json" ? { target: "_blank", rel: "noopener" } : {})}>Report ({f === "md" ? "Markdown" : "JSON"})</a>)}
       </div>
       {o.execute && typed !== null && (
-        <form className="mt-3 rounded-2xl border-2 border-[#050505] bg-[rgba(224,72,196,0.14)] p-3" onSubmit={(e) => { e.preventDefault(); onAct(`/${q.id}/execute`, { revision: q.revision, confirm: typed }, "The execution has ended. Its result is below. Whether the service recovered is checked with telemetry next.").then(() => setTyped(null)); }}>
+        <form className="mt-3 rounded-2xl border-2 border-[#050505] bg-[rgba(224,72,196,0.14)] p-3" onSubmit={(e) => { e.preventDefault(); onAct(`/${q.id}/execute`, { revision: q.revision, confirm: typed }, "The repair has ended. See the result below. Next, check with new data if it works again.").then(() => setTyped(null)); }}>
           <p className="text-sm font-bold">This is real: {back ? `the change "${back.title || back.commit?.slice(0, 7)}" of ${q.target} will be taken back in Git, tested, built and deployed` : `${q.target} in the test shop will be restarted`}.</p>
           <p className="mt-1 text-sm">{q.recommendation.sideEffects[0]}. {back ? `This can take up to ${q.recommendation.action.timeoutSeconds} seconds.` : "It cannot be undone."}</p>
           <label className="mt-2 block text-xs font-semibold">Type <b>{q.target}</b> to confirm<input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} className={field} /></label>
-          <div className="mt-3 flex flex-wrap gap-2"><button type="submit" disabled={busy || typed !== q.target} className={`btn-ink ${small}`}>{busy ? "Working…" : "Execute now"}</button><button type="button" disabled={busy} onClick={() => setTyped(null)} className={`btn-secondary ${small}`}>Do not execute</button></div>
+          <div className="mt-3 flex flex-wrap gap-2"><button type="submit" disabled={busy || typed !== q.target} className={`btn-ink ${small}`}>{busy ? "Working…" : "Yes, repair it"}</button><button type="button" disabled={busy} onClick={() => setTyped(null)} className={`btn-secondary ${small}`}>No, go back</button></div>
         </form>
       )}
     </li>
@@ -161,9 +161,9 @@ function History({ api, tick }: { api: ReturnType<typeof makeApi>; tick: string 
   return (
     <details className="mt-5 border-t border-[rgba(5,5,5,0.09)] pt-4" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer text-sm font-bold">History of all incidents of your company</summary>
-      {error ? <p role="alert" className="mt-2 text-sm font-semibold">{error}</p> : !rows ? <p role="status" className="mt-2 text-sm">Loading…</p> : !rows.length ? <p className={`mt-2 text-sm ${muted}`}>There was no dry run and no execution yet.</p> : (
-        <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label="Execution history">
-          <table className="w-full min-w-[46rem] text-left text-xs"><thead><tr className="border-b border-[rgba(5,5,5,0.15)]">{["Time", "Kind", "Action", "Incident", "Result", "Operator", "Approved by", "Recovery"].map((h) => <th key={h} scope="col" className="p-2">{h}</th>)}</tr></thead>
+      {error ? <p role="alert" className="mt-2 text-sm font-semibold">{error}</p> : !rows ? <p role="status" className="mt-2 text-sm">Loading…</p> : !rows.length ? <p className={`mt-2 text-sm ${muted}`}>There was no dry run and no repair yet.</p> : (
+        <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label="History of repairs">
+          <table className="w-full min-w-[46rem] text-left text-xs"><thead><tr className="border-b border-[rgba(5,5,5,0.15)]">{["Time", "Kind", "Action", "Incident", "Result", "Done by", "Approved by", "Works again?"].map((h) => <th key={h} scope="col" className="p-2">{h}</th>)}</tr></thead>
             <tbody>{rows.map((r) => <tr key={r.id} className="border-b border-[rgba(5,5,5,0.09)] align-top"><td className="p-2">{utc(r.startedAt)}</td><td className="p-2 font-semibold">{r.simulation ? "Dry run" : "REAL"}</td><td className="p-2">{r.action}, {r.target}</td><td className="p-2">{r.incidentTitle}</td><td className="p-2">{RUN_WORD[r.state]}{r.error && `: ${r.error}`}</td><td className="p-2">{r.operator}</td><td className="p-2">{r.approvedBy ?? "–"}</td><td className="p-2">{r.simulation ? "–" : r.verification ? <Badge state={r.verification} /> : "not checked"}</td></tr>)}</tbody></table>
         </div>
       )}
@@ -223,24 +223,24 @@ export function Remediation({ api, incidentId, orgId, me, role, can, tick, onCha
   const card = (q: Request) => <Card key={q.id} q={q} base={base} orgId={orgId} can={can} me={me} busy={busy} now={now} onAct={act} />;
   return (
     <>
-      <h2 className="panel-header font-display text-xl">Remediation</h2>
-      <p className={`mt-1 max-w-3xl text-xs ${muted}`}>AEGIS recommends with fixed rules, a person decides, and only the telemetry can show a recovery. Nothing is executed without an approval, and only ever in the isolated test shop.</p>
-      {!can("investigate") && <p className="mt-3 text-sm">Your role{role ? ` (${role})` : ""} can read this, but not request, approve or execute.</p>}
+      <h2 className="panel-header font-display text-xl">Repair</h2>
+      <p className={`mt-1 max-w-3xl text-xs ${muted}`}>AEGIS suggests a repair, a person says yes or no. Then comes a dry run: a practice run that changes nothing. A real repair is possible only in our separate test shop. At the end, the new data shows if it works again.</p>
+      {!can("investigate") && <p className="mt-3 text-sm">Your role{role ? ` (${role})` : ""} can read this, but not ask for, approve or start a repair.</p>}
       {busy && <p role="status" className="mt-3 text-sm font-semibold">Working…</p>}
       {error && <p role="alert" className="mt-3 rounded-xl border-2 border-[#a3261c] px-3 py-2 text-sm font-semibold">{error}</p>}
       {done && <p role="status" className="mt-3 text-sm font-semibold">{done}</p>}
       {!view && !error && <p role="status" className="mt-3 text-sm">Loading…</p>}
       {view && <>
         <p className="mt-3 text-sm"><b>{view.executor.connected ? "The test shop is connected." : "Dry runs only."}</b> {view.executor.reason}</p>
-        <section aria-label="Recommendations" className="mt-4">
-          <h3 className="text-sm font-bold">Recommendations ({view.recommendations.length})</h3>
+        <section aria-label="Suggestions" className="mt-4">
+          <h3 className="text-sm font-bold">Suggestions ({view.recommendations.length})</h3>
           {view.blockedBy && <p role="note" className="mt-2 rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm">{view.blockedBy}</p>}
           {view.insufficient && <div className="mt-2 text-sm"><p>{view.insufficient.text}</p>{view.insufficient.missing.length > 0 && <ul className="mt-1 list-disc pl-5">{view.insufficient.missing.map((m) => <li key={m.text}>{m.text} <span className={muted}>{m.wouldHelp}</span></li>)}</ul>}</div>}
           <ul className="mt-2 grid gap-3 lg:grid-cols-2">{view.recommendations.map((r) => <Suggestion key={r.sha256} r={r} view={view} incidentId={incidentId} canAsk={can("investigate")} busy={busy} onAct={act} />)}</ul>
         </section>
-        <section aria-label="Requested actions" className="mt-5">
-          <h3 className="text-sm font-bold">Requested actions ({view.requests.length})</h3>
-          {!view.requests.length && <p className={`mt-1 text-sm ${muted}`}>No action was requested for this incident.</p>}
+        <section aria-label="Asked for" className="mt-5">
+          <h3 className="text-sm font-bold">Asked for ({view.requests.length})</h3>
+          {!view.requests.length && <p className={`mt-1 text-sm ${muted}`}>Nobody asked for a repair yet.</p>}
           <ul className="mt-2 grid gap-3">{open.map(card)}</ul>
           {closed.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold">Rejected and cancelled ({closed.length})</summary><ul className="mt-2 grid gap-3">{closed.map(card)}</ul></details>}
         </section>

@@ -50,7 +50,7 @@ export function EvidencePanel({ items, citations, sourceLabel }: { items: ViewIt
       {items.length > 0 && (
         <div role="group" aria-label="Filter telemetry" className="mb-3 flex flex-wrap items-center gap-2 text-xs">
           <select aria-label="Signal type" value={filter.kind} onChange={(e) => setFilter({ ...filter, kind: e.target.value })} className={field}>
-            <option value="">All signal types</option>
+            <option value="">All kinds of data</option>
             {kinds.map((k) => <option key={k} value={k}>{k}</option>)}
           </select>
           <select aria-label="Service" value={filter.service} onChange={(e) => setFilter({ ...filter, service: e.target.value })} className={field}>
@@ -80,12 +80,12 @@ export function EvidencePanel({ items, citations, sourceLabel }: { items: ViewIt
               >
                 <span className="opacity-70">{t.ts}</span> <span className="opacity-80">[{t.kind}:{t.id}]</span> {t.service} · {t.text}
                 {t.value !== undefined && <> = {t.value}</>}
-                {cited.has(t.id) && <span className="ml-2 text-[10px] tracking-widest">◀ CITED</span>}
+                {cited.has(t.id) && <span className="ml-2 text-[10px] tracking-widest">◀ USED AS PROOF</span>}
               </button>
             </li>
           ))}
         </ul>
-        {items.length > 0 && shown.length === 0 && <p className="mt-2 opacity-80">No telemetry matches these filters.</p>}
+        {items.length > 0 && shown.length === 0 && <p className="mt-2 opacity-80">Nothing fits these filters.</p>}
       </div>
 
       {openItem && (
@@ -96,7 +96,7 @@ export function EvidencePanel({ items, citations, sourceLabel }: { items: ViewIt
           <dt className="font-bold">time</dt><dd>{openItem.ts}</dd>
           <dt className="font-bold">text</dt><dd className="break-words">{openItem.text}</dd>
           {openItem.value !== undefined && (<><dt className="font-bold">value</dt><dd>{openItem.value}</dd></>)}
-          <dt className="font-bold">cited</dt><dd>{cited.has(openItem.id) ? "yes, by the selected hypothesis" : "not cited by the selected hypothesis"}</dd>
+          <dt className="font-bold">proof</dt><dd>{cited.has(openItem.id) ? "yes, for the selected cause" : "not for the selected cause"}</dd>
         </dl>
       )}
     </>

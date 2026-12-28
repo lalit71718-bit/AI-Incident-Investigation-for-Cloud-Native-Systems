@@ -15,10 +15,10 @@ export function IncidentTimeline({ a, start }: { a: Analysis; start: string }) {
   const rows = t.events.filter((e) => !group || of(e.kind)[1] === group);
   return (
     <>
-      <h2 className="panel-header font-display text-xl">Incident timeline</h2>
-      <p className={`mt-1 text-xs ${muted}`}>All times are UTC, {utcDay(start)}. The distance is counted from the reported start.</p>
+      <h2 className="panel-header font-display text-xl">What happened when</h2>
+      <p className={`mt-1 text-xs ${muted}`}>All times are UTC, {utcDay(start)}. The second time counts from the start of the incident.</p>
       <div className="mt-3 rounded-2xl border border-[rgba(5,5,5,0.15)] p-3 text-sm">
-        <b>{t.recovery.status === "recovered" ? "✓ Recovered: " : t.recovery.status === "not shown" ? "✕ Recovery is not shown: " : ""}</b>{t.recovery.text} <Cite ids={t.recovery.evidence} />
+        <b>{t.recovery.status === "recovered" ? "✓ It works again: " : t.recovery.status === "not shown" ? "✕ We cannot see that it works again: " : ""}</b>{t.recovery.text} <Cite ids={t.recovery.evidence} />
         {t.recovery.services.length > 0 && <details className="mt-1 text-xs"><summary className="cursor-pointer font-semibold">Per service</summary><ul className="mt-2 space-y-1.5">{t.recovery.services.map((s) => <li key={s.service}><b>{s.service}:</b> {s.text} <Cite ids={s.evidence} /></li>)}</ul><p className={`mt-2 ${muted}`}>Rule: {t.recovery.rule}</p></details>}
       </div>
       <div role="group" aria-label="Show only" className="mt-4 flex flex-wrap gap-1.5">
@@ -37,13 +37,13 @@ export function IncidentTimeline({ a, start }: { a: Analysis; start: string }) {
               <span className="font-mono-ui text-xs leading-5"><time dateTime={e.at} title={utc(e.at)} className="font-semibold">{utcDay(e.at) !== utcDay(start) && `${utcDay(e.at).slice(5)} `}{utcTime(e.at)}</time><span className={`block ${muted}`}>{offset(e.at, start)}</span></span>
               <span><span className={`badge ${key ? "" : "!bg-transparent !border-[rgba(5,5,5,0.35)]"} !tracking-normal`}>{label}</span></span>
               <span className="min-w-0 break-words">{e.service && <b>{e.service}: </b>}{e.text} <Cite ids={e.evidence} />
-                <span className={`block text-xs ${muted}`}>{FROM[e.timeFrom]}{e.withinSeconds > 0 && `, exact to ${e.withinSeconds} s`}{e.beforeTheIncident && ", before the reported start"}</span></span>
+                <span className={`block text-xs ${muted}`}>{FROM[e.timeFrom]}{e.withinSeconds > 0 && `, exact to ${e.withinSeconds} s`}{e.beforeTheIncident && ", before the incident"}</span></span>
             </li>
           );
         })}
       </ol>
-      {t.leftOut > 0 && <p className={`mt-2 text-xs ${muted}`}>{t.leftOut} further event(s) are not shown.</p>}
-      {t.undated.length > 0 && <div className="mt-4 text-sm"><h3 className="font-bold">Without a usable time</h3><ul className="mt-1 list-disc space-y-1 pl-5">{t.undated.map((u) => <li key={u.service + u.signal}><b>{u.service}:</b> {u.text} <Cite ids={u.evidence} /></li>)}</ul></div>}
+      {t.leftOut > 0 && <p className={`mt-2 text-xs ${muted}`}>{t.leftOut} more event(s) are not shown.</p>}
+      {t.undated.length > 0 && <div className="mt-4 text-sm"><h3 className="font-bold">Time not known</h3><ul className="mt-1 list-disc space-y-1 pl-5">{t.undated.map((u) => <li key={u.service + u.signal}><b>{u.service}:</b> {u.text} <Cite ids={u.evidence} /></li>)}</ul></div>}
       {t.notKnown.length > 0 && <div role="note" className="mt-4 rounded-2xl border border-dashed border-[rgba(5,5,5,0.5)] p-3 text-sm"><h3 className="font-bold">What the data cannot show</h3><ul className="mt-1 list-disc space-y-1 pl-5">{t.notKnown.map((x) => <li key={x.service + x.signal}><b>{x.service}</b> sent no {x.signal} after {utcTime(x.lastRecord)} UTC. Not known: {x.cannotBeEstablished.join("; ")}. <Cite ids={x.evidence} /></li>)}</ul></div>}
     </>
   );

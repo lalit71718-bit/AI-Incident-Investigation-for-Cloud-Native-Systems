@@ -78,13 +78,13 @@ function ItemDialog({ api, target, saved, onClose }: { api: Api; target: Target;
         {view.record !== undefined ? (
           <div className="mt-3 space-y-3"><button type="button" onClick={() => setView({ trace: view.trace })} className={`btn-secondary ${small}`}>← Back</button><Received api={api} id={view.record} gone={GONE} /></div>
         ) : view.trace ? (
-          <div className="mt-3"><p className={`mb-3 text-xs ${muted}`}>As it is stored now. The saved evidence of the investigation does not change.</p><TraceView api={api} id={view.trace} tick={0} back="← Back to the evidence" onBack={() => setView({})} onOpen={(record) => setView({ ...view, record })} /></div>
+          <div className="mt-3"><p className={`mb-3 text-xs ${muted}`}>As it is stored now. The saved proof does not change.</p><TraceView api={api} id={view.trace} tick={0} back="← Back to the evidence" onBack={() => setView({})} onOpen={(record) => setView({ ...view, record })} /></div>
         ) : (
           <>
             {error && <p role="alert" className="mt-3 font-semibold">{error}</p>}
             {!run && !error && <p role="status" className="mt-3">Loading…</p>}
-            {run && !content && <p role="alert" className="mt-3 font-semibold">{run.snapshot ? "The checksum of this saved evidence is wrong. It is not shown." : "This investigation has no saved evidence."}</p>}
-            {content && !item && <p role="alert" className="mt-3 font-semibold">This item is not in the saved evidence.</p>}
+            {run && !content && <p role="alert" className="mt-3 font-semibold">{run.snapshot ? "The checksum of this saved evidence is wrong. It is not shown." : "This result has no saved proof."}</p>}
+            {content && !item && <p role="alert" className="mt-3 font-semibold">This line is not in the saved proof.</p>}
             {content && item && (
               <>
                 <p className="mt-2 break-words font-semibold">{describe(item)}</p>
@@ -96,7 +96,7 @@ function ItemDialog({ api, target, saved, onClose }: { api: Api; target: Target;
                 </dl>
                 {(from.records.length > 0 || from.traces.length > 0) && (
                   <div className="mt-4 rounded-2xl border border-[rgba(5,5,5,0.09)] p-3">
-                    <p className="text-xs font-bold tracking-widest">ORIGINAL TELEMETRY</p>
+                    <p className="text-xs font-bold tracking-widest">THE ORIGINAL DATA</p>
                     {typeof total === "number" && total > from.records.length && <p className={`mt-1 text-xs ${muted}`}>{from.records.length} examples of {total.toLocaleString("en")} records. The checksum covers the numbers of all of them.</p>}
                     <div className="mt-2 flex flex-wrap gap-2">
                       {from.records.map((r) => <button key={r} type="button" onClick={() => setView({ record: r })} className={`btn-secondary ${small}`}>Record {r}</button>)}
@@ -130,18 +130,18 @@ export function SavedEvidence({ saved, cited, about }: { saved: SavedRun; cited:
   const services = [...new Set(content?.services ?? [])].sort();
   const rows = service ? base.filter((i) => of(i).split(", ").includes(service)) : base;
   const when = (i: Item) => (typeof i.time === "string" ? utc(i.time) : typeof i.first === "string" ? `${utc(i.first)} to ${typeof i.last === "string" ? utcTime(i.last) : ""}` : "");
-  if (!shot) return <p className="mt-2 text-sm">This investigation has no saved evidence.</p>;
+  if (!shot) return <p className="mt-2 text-sm">This result has no saved proof.</p>;
   return (
     <>
       <div className={`mt-3 rounded-2xl border p-4 text-sm ${shot.checksumOk ? "border-[rgba(5,5,5,0.09)]" : "border-[#e048c4]"}`}>
-        <p role={shot.checksumOk ? undefined : "alert"} className="font-bold">{shot.checksumOk ? "✓ Checksum correct: this evidence was not changed since it was saved." : "✕ Checksum wrong: the saved evidence was changed or damaged. It is not shown and must not be used."}</p>
+        <p role={shot.checksumOk ? undefined : "alert"} className="font-bold">{shot.checksumOk ? "✓ Checksum correct: nobody changed this proof since it was saved." : "✕ Checksum wrong: this proof was changed or damaged. It is not shown and must not be used."}</p>
         <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[9rem_minmax(0,1fr)]">
           <dt className={muted}>SHA-256</dt><dd className="font-mono-ui break-all">{shot.sha256}</dd>
-          <dt className={muted}>Telemetry read</dt><dd>{utc(shot.readAt)}</dd>
+          <dt className={muted}>Data read at</dt><dd>{utc(shot.readAt)}</dd>
           <dt className={muted}>Saved</dt><dd>{utc(shot.savedAt)}, {evidenceSize(shot.bytes)}</dd>
           <dt className={muted}>Rules</dt><dd className="break-all">{shot.engine}{content && <span className="font-mono-ui"> · scoring {content.scoringSha256.slice(0, 12)}… · settings {content.settingsSha256.slice(0, 12)}…</span>}</dd>
         </dl>
-        <p className={`mt-2 text-xs ${muted}`}>The server calculated the checksum again when this page loaded it.</p>
+        <p className={`mt-2 text-xs ${muted}`}>The checksum is like a seal. AEGIS checked it again when this page loaded.</p>
       </div>
       {content && (
         <>

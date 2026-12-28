@@ -38,10 +38,10 @@ function LevelBadge({ level, label }: { level: string; label: string }) {
 }
 
 const SCALE = [
-  { key: "not-established", label: "Not established" },
+  { key: "not-established", label: "Not known yet" },
   { key: "low", label: "Low" },
-  { key: "moderate", label: "Moderate" },
-  { key: "meets-target", label: "Meets target" },
+  { key: "moderate", label: "Medium" },
+  { key: "meets-target", label: "Goal reached" },
 ];
 
 type Company = { org?: Org | null; orgs?: OrgRef[] };
@@ -95,7 +95,7 @@ export function PlatformDashboard({ user, platform, notice, org, orgs }: Company
             <span className="badge badge-ink">DASHBOARD</span>
             <h1 className="font-display mt-3 text-3xl md:text-4xl">{first ? `Welcome, ${first}.` : "Welcome."}</h1>
             <p className="mt-2 max-w-2xl text-sm text-[rgba(5,5,5,0.68)]">
-              This page shows how far the platform can be trusted today, based on evidence, not on claims. Then open the workbench to investigate an incident.
+              How far can you trust AEGIS today? This page answers honestly, with test results. To find the cause of a problem, open the workbench.
             </p>
           </div>
           <Link href="/workbench" className="btn-primary text-sm">Open the workbench →</Link>
@@ -108,13 +108,13 @@ export function PlatformDashboard({ user, platform, notice, org, orgs }: Company
             <section aria-labelledby="conf" className="panel p-6 md:p-8">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="max-w-2xl">
-                  <h2 id="conf" className="font-display text-2xl">Platform confidence</h2>
+                  <h2 id="conf" className="font-display text-2xl">Can you trust AEGIS?</h2>
                   <p className="mt-2 text-sm font-semibold">{platform.headline}</p>
                 </div>
-                <LevelBadge level={platform.accuracy.level} label={`Accuracy: ${platform.accuracy.label}`} />
+                <LevelBadge level={platform.accuracy.level} label={`Finds the right cause: ${platform.accuracy.label}`} />
               </div>
 
-              <div className="mt-6" role="img" aria-label={`Diagnosis accuracy confidence: ${platform.accuracy.label}`}>
+              <div className="mt-6" role="img" aria-label={`How often AEGIS finds the right cause: ${platform.accuracy.label}`}>
                 <div className="grid grid-cols-4 gap-1.5">
                   {SCALE.map((s) => {
                     const on = s.key === platform.accuracy.level;
@@ -129,33 +129,33 @@ export function PlatformDashboard({ user, platform, notice, org, orgs }: Company
               </div>
               <p className="mt-5 text-sm">{platform.accuracy.detail}</p>
               <details className="mt-3 text-xs text-[rgba(5,5,5,0.68)]">
-                <summary className="cursor-pointer font-semibold text-[#050505]">How this level is decided</summary>
-                <p className="mt-2">{platform.accuracy.rule} The {platform.accuracy.targetTop3Percent}% top-3 figure is a target we set in advance, not a result. Source of the scored faults: {platform.accuracy.source}.</p>
+                <summary className="cursor-pointer font-semibold text-[#050505]">How we decide this</summary>
+                <p className="mt-2">{platform.accuracy.rule} {platform.accuracy.targetTop3Percent}% is the goal we set before the tests, not a result. The results come from {platform.accuracy.source}.</p>
               </details>
             </section>
 
             <section aria-label="Key numbers" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Tile
-                label="CLAIMS CHECKED"
+                label="ANSWERS WITH PROOF"
                 value={platform.verification.rate === null ? "n/a" : `${Math.round(platform.verification.rate * 100)}%`}
-                sub={platform.verification.modelHypotheses ? `${platform.verification.fullyVerified} of ${platform.verification.modelHypotheses} model hypotheses had every citation verified (${platform.verification.scope})` : "No model-backed run stored on this deployment yet"}
+                sub={platform.verification.modelHypotheses ? `In ${platform.verification.fullyVerified} of ${platform.verification.modelHypotheses} answers of the AI, every line named as proof really exists (${platform.verification.scope}). This does not mean the answer is right.` : "The AI has not answered here yet"}
               />
               <Tile
-                label="REAL FAULTS SCORED"
+                label="REAL TESTS DONE"
                 value={`${platform.accuracy.scored} of ${platform.accuracy.planned}`}
-                sub={`True cause in AEGIS top 3: ${platform.accuracy.top3} of ${platform.accuracy.scored}. Baseline: ${platform.accuracy.baselineTop3} of ${platform.accuracy.scored}.`}
+                sub={`AEGIS had the right cause in its first 3 answers in ${platform.accuracy.top3} of ${platform.accuracy.scored}. A simple search: ${platform.accuracy.baselineTop3} of ${platform.accuracy.scored}.`}
               />
               <Tile
-                label="MODEL RUNS"
+                label="TIMES THE AI WAS USED"
                 value={String(platform.runs.modelRuns)}
-                sub={`${platform.runs.total} investigations in total, ${platform.runs.failedRuns} fell back to offline rules, ${platform.runs.retries} retries`}
+                sub={`${platform.runs.total} searches in total. In ${platform.runs.failedRuns} the AI did not answer and fixed rules took over. ${platform.runs.retries} second tries.`}
               />
-              <Tile label="REQUIREMENTS DONE" value={`${platform.completion.percent}%`} sub={`Strict count as of ${platform.completion.asOf}: built and verified work only`} />
+              <Tile label="WORK FINISHED" value={`${platform.completion.percent}%`} sub={`Counted on ${platform.completion.asOf}. Only work that is built and tested counts in full.`} />
             </section>
 
             <section aria-labelledby="areas" className="panel p-6 md:p-8">
-              <h2 id="areas" className="font-display text-2xl">Confidence by area</h2>
-              <p className="mt-1 text-sm text-[rgba(5,5,5,0.68)]">Each area is rated by the kind of evidence behind it. These ratings are the team&apos;s own judgement, listed with their reasons.</p>
+              <h2 id="areas" className="font-display text-2xl">What works, and how well did we check it?</h2>
+              <p className="mt-1 text-sm text-[rgba(5,5,5,0.68)]">Our own judgement, with the reason for each part.</p>
               <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-[rgba(5,5,5,0.68)]">
                 {(Object.keys(platform.levels) as Level[]).map((k) => (
                   <li key={k} className="flex items-center gap-2"><LevelBadge level={k} label={k === "not-established" ? "None" : k} /> {platform.levels[k]}</li>
@@ -165,9 +165,9 @@ export function PlatformDashboard({ user, platform, notice, org, orgs }: Company
                 <table className="w-full min-w-[640px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-[rgba(5,5,5,0.15)] text-[11px] tracking-[0.12em] text-[rgba(5,5,5,0.68)]">
-                      <th scope="col" className="py-2 pr-4 font-bold">AREA</th>
-                      <th scope="col" className="py-2 pr-4 font-bold">LEVEL</th>
-                      <th scope="col" className="py-2 font-bold">EVIDENCE</th>
+                      <th scope="col" className="py-2 pr-4 font-bold">PART</th>
+                      <th scope="col" className="py-2 pr-4 font-bold">HOW WELL CHECKED</th>
+                      <th scope="col" className="py-2 font-bold">WHY</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -187,17 +187,17 @@ export function PlatformDashboard({ user, platform, notice, org, orgs }: Company
             </section>
 
             <section aria-labelledby="results" className="panel p-6 md:p-8">
-              <h2 id="results" className="font-display text-2xl">Real faults on record</h2>
-              <p className="mt-1 text-sm text-[rgba(5,5,5,0.68)]">Faults injected into the OpenTelemetry Demo, with the true cause known in advance. Misses are listed too.</p>
+              <h2 id="results" className="font-display text-2xl">We broke a test shop on purpose</h2>
+              <p className="mt-1 text-sm text-[rgba(5,5,5,0.68)]">So we know the true cause and can check the answer. The wrong answers are listed too. The test shop is the OpenTelemetry Demo.</p>
               {platform.accuracy.rows.length === 0 && <p className="mt-4 text-sm">{platform.accuracy.detail}</p>}
               <div className={platform.accuracy.rows.length === 0 ? "hidden" : "mt-4 overflow-x-auto"}>
                 <table className="w-full min-w-[560px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-[rgba(5,5,5,0.15)] text-[11px] tracking-[0.12em] text-[rgba(5,5,5,0.68)]">
-                      <th scope="col" className="py-2 pr-4 font-bold">FAULT</th>
-                      <th scope="col" className="py-2 pr-4 font-bold">TRUE CAUSE</th>
-                      <th scope="col" className="py-2 pr-4 font-bold">AEGIS TOP 3</th>
-                      <th scope="col" className="py-2 font-bold">OUTCOME</th>
+                      <th scope="col" className="py-2 pr-4 font-bold">TEST</th>
+                      <th scope="col" className="py-2 pr-4 font-bold">WHAT WE BROKE</th>
+                      <th scope="col" className="py-2 pr-4 font-bold">FIRST 3 ANSWERS OF AEGIS</th>
+                      <th scope="col" className="py-2 font-bold">RESULT</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -206,24 +206,24 @@ export function PlatformDashboard({ user, platform, notice, org, orgs }: Company
                         <th scope="row" className="py-3 pr-4 font-semibold">{r.faultId}</th>
                         <td className="py-3 pr-4">{r.truth}</td>
                         <td className="py-3 pr-4">{r.aegis.join(", ") || "-"}</td>
-                        <td className="py-3"><span className={`badge ${r.aegisRank && r.aegisRank <= 3 ? "" : "badge-ink"}`}>{r.aegisRank ? `HIT · RANK ${r.aegisRank}` : "MISS"}</span></td>
+                        <td className="py-3"><span className={`badge ${r.aegisRank && r.aegisRank <= 3 ? "" : "badge-ink"}`}>{r.aegisRank ? `FOUND · PLACE ${r.aegisRank}` : "NOT FOUND"}</span></td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <p className="mt-3 text-xs text-[rgba(5,5,5,0.68)]">{platform.accuracy.planned - platform.accuracy.scored} of {platform.accuracy.planned} planned faults have no valid score yet and are not counted anywhere on this page (see docs/SCENARIOS.md).</p>
+              <p className="mt-3 text-xs text-[rgba(5,5,5,0.68)]">{platform.accuracy.planned - platform.accuracy.scored} of {platform.accuracy.planned} planned tests have no valid result yet. They are not counted on this page (see docs/SCENARIOS.md).</p>
             </section>
           </>
         )}
 
         {!platform && !notice && (
-          <p role="status" className="panel px-4 py-3 text-sm">The confidence data could not be loaded. The free API may be waking up: reload in a minute.</p>
+          <p role="status" className="panel px-4 py-3 text-sm">The numbers could not be loaded. The free server may be waking up: reload in a minute.</p>
         )}
 
         <p className="pb-6 text-xs text-[rgba(5,5,5,0.68)]">
-          The prototype proposes dry-run actions only and is not autonomous or production-ready. Counts above come from this deployment&apos;s database;
-          the fault results come from {platform?.accuracy.source ?? "the repository"}. Requirements percentage rule: {platform?.completion.rule ?? "see docs/REQUIREMENTS_PROGRESS.md"}
+          AEGIS is a prototype. It does not repair your app by itself and is not ready for real companies yet. The numbers above come from this server&apos;s database;
+          the test results come from {platform?.accuracy.source ?? "the repository"}. How finished work is counted: {platform?.completion.rule ?? "see docs/REQUIREMENTS_PROGRESS.md"}
         </p>
       </main>
     </div>
