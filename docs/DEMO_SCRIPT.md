@@ -123,6 +123,8 @@ Then report the incident in the Workbench: "Began" is the time of the fault, "En
 | 16:37:15 | First investigation, in 0.7 seconds: `payment-service`, confidence "medium" |
 | 16:46:14 | Second investigation, with an end time of 16:44, in 0.9 seconds: `payment-service`, confidence "high", 109 failed requests, "Recovered" since 16:38:01 |
 
+Afterwards the cause was confirmed and the dry run approved on the Mac. The page says: "Nothing was executed".
+
 While an incident goes on, AEGIS never says more than "medium", because data may still arrive. "High" is possible 2 minutes after the end time at the earliest. The rules compare with the 15 minutes that end 10 minutes before the fault, so 25 minutes of orders fill this time completely. With 10 minutes or less there is nothing to compare with, and the confidence stays "medium" also afterwards.
 
 The same steps also worked on Linux, from a fresh copy: 110 failed orders, and AEGIS counted 110. There the Collector was a stand-in and Jaeger was left out, because their images could not be downloaded. The repair of Stage 3 needs the steps in [lab/README.md](../lab/README.md) of that version.

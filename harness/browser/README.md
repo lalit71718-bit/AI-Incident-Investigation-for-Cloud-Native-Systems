@@ -6,6 +6,7 @@ Opens the Workbench in a real browser, with the real servers and a real PostgreS
 |---|---|
 | `seed.py` | Two companies, six roles, ten incidents, through the API |
 | `check.mjs` | The checks. Needs Playwright with Chromium; it is not a dependency of AEGIS |
+| `webkit.py` | The pages, one investigation and the report form in WebKit, the engine of the iPhone, at 390, 320 and 820 pixels. Needs Linux |
 | `fill.py` | Fills the storage of the test company Rival Ltd with real runs, for the warnings at 80% and 95% and the full state |
 
 ```bash
