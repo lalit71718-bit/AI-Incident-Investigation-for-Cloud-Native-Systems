@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { makeApi } from "@/lib/api";
+import { copyText } from "@/lib/copy";
 import type { Org } from "@/lib/session";
 
 type Role = { id: string; label: string; canGive: boolean };
@@ -140,7 +141,7 @@ export function CompanySettings({ org }: { org: Org }) {
                   <p><b>Link for {sent.email}</b> (valid for {sent.validDays} days, shown only now):</p>
                   <input readOnly aria-label="Invitation link" value={sent.link} onFocus={(e) => e.target.select()} className={`${field} font-mono-ui mt-2 w-full !text-xs`} />
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" className={`btn-ink ${small}`} onClick={() => navigator.clipboard.writeText(sent.link).then(() => setDone("Link copied."), () => setError("Could not copy. Select the link and copy it."))}>Copy link</button>
+                    <button type="button" className={`btn-ink ${small}`} onClick={() => copyText(sent.link).then(() => setDone("Link copied."), () => setError("Could not copy. Select the link and copy it."))}>Copy link</button>
                     <a href={mail!} className={`btn-secondary ${small}`}>Open in my email app</a>
                   </div>
                 </div>
