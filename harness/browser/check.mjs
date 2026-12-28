@@ -178,7 +178,7 @@ const PARTS = {
     const one = p.getByTestId("opinion").first();
     await one.waitFor();
     let t = await one.innerText();
-    ok("a good answer: same as the rules, evidence exists, summary, doubts, next check, model and tokens", ["SAME ANSWER AS THE RULES", "payment-service answers with errors", "CITED EVIDENCE EXISTS", "GEMINI SAYS: HIGH CONFIDENCE", "DOUBTS", "What to check next:", "stand-in-for-tests", "tokens in", "asked by sre@example.com"].every((x) => t.includes(x)));
+    ok("a good answer: same as the rules, evidence exists, summary, doubts, next check, model and tokens", ["SAME ANSWER AS THE RULES", "payment-service answers with errors", "CITED EVIDENCE EXISTS", "GEMINI SAYS: HIGH CONFIDENCE", "DOUBTS", "What to check next:", "stand-in-for-tests", "tokens in", "640 for thinking", "asked by sre@example.com"].every((x) => t.includes(x)));
     ok("an answer that agrees offers no second way to enter the cause", (await one.getByRole("button", { name: "Enter this cause myself" }).count()) === 0);
     await one.getByRole("button", { name: /^Open evidence S/ }).first().click();
     ok("its evidence opens the saved item", (await p.locator("dialog[open]").innerText()).includes("payment-service"));

@@ -13,6 +13,7 @@ Checks whether AEGIS finds the right cause for faults whose cause is known. Ever
 | `unseen-checksums.json` | SHA-256 checksums of the sealed variants. The variants themselves are not in the repository |
 | `score.py` | The eight checks of one answer, each on its own |
 | `proof.py` | Counts everything in a saved snapshot again, from the raw records and without any code of AEGIS |
+| `opinion.py`, `test_opinion.py` | Gemini, the rules and two simple baselines on the same faults |
 | `live.py`, `unseen.py`, `aegis.py` | Run the 30 live runs, and the unseen variants once |
 | `test_benchmark.py`, `test_score.py` | Tests: `python -m pytest lab/benchmark` |
 

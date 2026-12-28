@@ -38,7 +38,7 @@ class Google:
             return say
         text = say if isinstance(say, str) else json.dumps(say)
         return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": text}]}}], "modelVersion": self.served, "responseId": "r1",
-                                         "usageMetadata": {"promptTokenCount": 4000, "candidatesTokenCount": 200, "thoughtsTokenCount": 0, "totalTokenCount": 4200}})
+                                         "usageMetadata": {"promptTokenCount": 4000, "candidatesTokenCount": 200, "thoughtsTokenCount": 300, "totalTokenCount": 4500}})
 
     @property
     def prompt(self):
@@ -272,6 +272,14 @@ def test_a_person_never_waits_longer_than_the_time_limit():
     with pytest.raises(gemini.GeminiError):  # without the limit: as before
         gemini.call_gemini("x", KEY, MODEL, client=client, sleep=slept.append)
     assert len(asked) == 5 and slept == [30.0] * 3
+
+
+@pytest.mark.parametrize("model,want", [(MODEL, {"thinkingConfig": {"thinkingLevel": "MEDIUM"}}), ("gemini-3-flash-preview", {"thinkingConfig": {"thinkingLevel": "MEDIUM"}}), ("gemini-2.5-flash-lite", {"temperature": 0.1})])
+def test_the_model_is_told_to_think_and_older_ones_get_what_they_know(saved, google, monkeypatch, model, want):  # noqa: F811
+    monkeypatch.setenv("GEMINI_MODEL", model)
+    google.say = good(saved.content)
+    o = ask(saved, saved).json()["opinion"]
+    assert json.loads(google.asked[-1].content)["generationConfig"] == {"responseMimeType": "application/json"} | want and o["tokensThinking"] == 300 and o["model"] == model
 
 
 def test_only_one_question_at_a_time(saved, google, monkeypatch):  # noqa: F811

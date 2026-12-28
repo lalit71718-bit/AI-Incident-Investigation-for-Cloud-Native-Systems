@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import threading
 import time
 import unicodedata
@@ -31,6 +32,7 @@ log = logging.getLogger("aegis.opinion")
 
 PROMPT = "opinion-1"        # changes with every change of the prompt or of the lines
 MAX_CHARS = 24_000          # evidence in one request, about 8,000 tokens
+THINKING = "MEDIUM"         # this model hardly thinks unless it is told to; see _settings()
 WITHIN_S = 75               # a person is waiting, and the website ends a request after about two minutes
 MAX_PER_RUN, MAX_AT_ONCE = 5, 4
 FAILURES = ("errors", "slow", "not reachable", "cpu", "memory")
@@ -212,6 +214,12 @@ def compare(answer: dict, analysis: dict) -> dict:
 
 # ---------- one question ----------
 
+def _settings(model: str) -> dict:
+    """Google advises against a temperature for Gemini 3 and later, and its Flash-Lite models think as little as possible unless a level is set
+    (ai.google.dev/gemini-api/docs/whats-new-gemini-3.5, read on 28 December 2026). Earlier models refuse the level."""
+    return {"thinkingConfig": {"thinkingLevel": THINKING}} if re.match(r"gemini-([3-9]|\d\d)", model) else {"temperature": 0.1}
+
+
 def _why(e: GeminiError) -> str:
     if e.status == 429:
         return f"Gemini's limit for this key is reached (HTTP 429). AEGIS tried {len(e.calls) or 1} time(s) and then stopped."
@@ -272,7 +280,7 @@ def _ask(ctx, incident_id: str, run_id: str, key: str, model: str) -> dict:
     out: dict = {"sent": {"items": len(items), "available": available, "characters": len(question)}}
     state, calls, began, retries = "answered", [], time.monotonic(), 0
     try:
-        reply = call_gemini(question, key, model, within_s=WITHIN_S)
+        reply = call_gemini(question, key, model, within_s=WITHIN_S, settings=_settings(model))
         calls, retries = reply.calls, reply.retries
         out["opinion"] = (answer := read(reply.text, content, items))
         out["agreement"] = compare(answer, content["result"]["analysis"])
@@ -281,8 +289,9 @@ def _ask(ctx, incident_id: str, run_id: str, key: str, model: str) -> dict:
     except ValueError as e:  # also an answer that is no JSON
         state, calls, out["error"] = "unusable", calls or getattr(e, "calls", []), "Gemini answered, but not in the form that AEGIS can check. The answer was thrown away."
     took = round((time.monotonic() - began) * 1000)
-    out |= {"calls": calls, "retries": retries}
-    used, served = sum_tokens(calls), next((c["servedModel"] for c in reversed(calls) if c["servedModel"]), None)
+    used = sum_tokens(calls)
+    out |= {"calls": calls, "retries": retries, "thinking": used["thinking"], "settings": _settings(model)}
+    served = next((c["servedModel"] for c in reversed(calls) if c["servedModel"]), None)
     row = {"id": str(uuid.uuid4()), "investigation_id": run_id, "incident_id": incident_id, "org_id": ctx.org_id, "snapshot_sha256": shot["sha256"], "prompt_version": PROMPT, "prompt_sha256": hashlib.sha256(question.encode()).hexdigest(),
            "model": model, "served_model": served, "state": state, "content": Jsonb(out), "model_calls": len(calls), "tokens_in": used["input"], "tokens_out": used["output"], "latency_ms": took, "asked_by": ctx.email or repo.ACTOR}
     said = f"{out['agreement']['text']} Evidence: {_checked(out['opinion'])}." if state == "answered" else out["error"]
@@ -302,7 +311,7 @@ def _checked(o: dict) -> str:
 
 def _row(r: dict) -> dict:
     c = r["content"]
-    return {"id": str(r["id"]), "at": r["created_at"].isoformat(), "by": r["asked_by"], "state": r["state"], "model": r["model"], "servedModel": r["served_model"], "tokensIn": r["tokens_in"], "tokensOut": r["tokens_out"], "latencyMs": r["latency_ms"],
+    return {"id": str(r["id"]), "at": r["created_at"].isoformat(), "by": r["asked_by"], "state": r["state"], "model": r["model"], "servedModel": r["served_model"], "tokensIn": r["tokens_in"], "tokensOut": r["tokens_out"], "tokensThinking": c["thinking"], "latencyMs": r["latency_ms"],
             "requests": r["model_calls"], "retries": c["retries"], "sent": c["sent"], "opinion": c.get("opinion"), "agreement": c.get("agreement"), "error": c.get("error"), "promptVersion": r["prompt_version"], "promptSha256": r["prompt_sha256"], "snapshotSha256": r["snapshot_sha256"]}
 
 

@@ -31,6 +31,13 @@ The first start makes a test company with two people, an **owner** and a **devel
 bash harness/demo/demo.sh logins
 ```
 
+**The Gemini key (optional, for second opinions).** Make a free key at https://aistudio.google.com/apikey, then enter it. It is not shown, and it stays in `.env`, which Git ignores. Never send it to anybody:
+
+```bash
+bash harness/demo/demo.sh key
+bash harness/demo/demo.sh restart
+```
+
 Open http://localhost:3000 in **two browsers**, or in a normal and a private window, and sign in as one person in each.
 
 **4. Send normal orders** in a second terminal window, and leave it running. After 25 minutes it says that it is ready:
@@ -53,6 +60,7 @@ It shows when the fault began. Report the incident **6 minutes later**: "Began" 
 | Who | Do |
 |---|---|
 | Developer | Report the incident and **Run Investigation** |
+| Either | **Ask Gemini** (needs the key), and compare |
 | Owner | **Confirm Diagnosis** |
 | Developer | Section Remediation: **Request approval**. This person has no button to approve |
 | Owner | Write a reason, **Approve**, then **Dry run** |
@@ -116,27 +124,28 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 
 ## Mentor demo in 10 minutes
 
-**Everything runs on your computer.** The live site has no test shop, so it cannot show steps 3 to 8.
+**Everything runs on your computer.** The live site has no test shop, so it cannot show steps 3 to 9.
 
 | When | Prepare |
 |---|---|
 | The day before | `setup` with an internet connection. Do the whole demo once. Take a screenshot of every step, as a plan B |
 | 80 minutes before | `start`, `shop`, `orders` ([steps 3 and 4](#set-up-the-demo-computer)) |
-| 55 minutes before | First `fault`, and one complete repair ([steps 5 and 6](#set-up-the-demo-computer)). Leave its finished result open in a tab: this is step 8 |
+| 55 minutes before | First `fault`, and one complete repair ([steps 5 and 6](#set-up-the-demo-computer)). Leave its finished result open in a tab: this is step 9 |
 | 10 minutes before | Sign in as owner and as developer in two browsers. Open the Dashboard, the Telemetry page and the Workbench. Close everything else |
 | 6 minutes before step 4 | Second `fault`. It must be at least 25 minutes after the first repair ended |
 
 | Step | Minutes | Show | Say |
 |---|---|---|---|
 | 1 | 1 | Landing page | "When a cloud system breaks, engineers search logs by hand. An AI can guess fast, but it can also invent a cause. AEGIS shows proof for everything it says." |
-| 2 | 1 | Dashboard | "First we are honest: this page shows what is proven and what is not." |
-| 3 | 1 | Telemetry page | "This is our test shop with four services. It sends logs, metrics and traces all the time. The data is synthetic, and the page says so." |
+| 2 | ½ | Dashboard | "First we are honest: this page shows what is proven and what is not." |
+| 3 | ½ | Telemetry page | "This is our test shop with four services. It sends logs, metrics and traces all the time. The data is synthetic, and the page says so." |
 | 4 | 1 | As the developer, report the incident in the Workbench | "Payments in our shop have started to fail. A person reports it. AEGIS does not detect it by itself yet." |
-| 5 | 2 | Run Investigation: observed facts, suspected cause, service map | "No AI model here, only fixed rules. Three services have errors, but the trouble starts in payment. The other two are only affected. The confidence is 'medium', because the incident is still going on. After it ends, AEGIS can say 'high'." |
+| 5 | 2 | Run Investigation: observed facts, suspected cause, service map | "First, fixed rules search for the cause. They cannot invent anything. Three services have errors, but the trouble starts in payment. The other two are only affected. The confidence is 'medium', because the incident is still going on. After it ends, AEGIS can say 'high'." |
 | 6 | 1 | Click a small label like R1, then the checksum | "Every sentence has proof. This is the original record. The checksum shows that nobody changed it." |
-| 7 | 1 | Owner: Confirm Diagnosis. Developer: Request approval, and show that there is no Approve button. Owner: write a reason, Approve | "AEGIS waits. The developer can ask, but not approve. Another person must confirm the cause and approve the repair." |
-| 8 | 1 | Dry run, Execute…, type `payment-service`. Then the finished recovery check of the run from before | "The dry run changes nothing. Then one service restarts, only in our test shop. A restart is not proof, so AEGIS checks new telemetry." |
-| 9 | 1 | Report, then the limits | "What is missing: real company data, automatic detection, and Stage 4. We would like your advice on what to do first." |
+| 7 | 1 | **Ask Gemini** | "Now we ask an AI model for a second opinion. Gemini sees the same measurements, but we do not tell it what the rules found. Our code checks every item it cites. Here you see whether both agree. If they do not, or if Gemini is not available, the page says so." |
+| 8 | 1 | Owner: Confirm Diagnosis. Developer: Request approval, and show that there is no Approve button. Owner: write a reason, Approve | "AEGIS waits. The developer can ask, but not approve. Another person must confirm the cause and approve the repair." |
+| 9 | 1 | Dry run, Execute…, type `payment-service`. Then the finished recovery check of the run from before | "The dry run changes nothing. Then one service restarts, only in our test shop. A restart is not proof, so AEGIS checks new telemetry." |
+| 10 | 1 | Report, then the limits | "What is missing: real company data, automatic detection, and Stage 4. We would like your advice on what to do first." |
 
 **The recovery check needs 5 minutes of new orders after the restart, and the whole repair about 13 minutes.** That is why one full repair runs before the mentor arrives. If there is time at the end, press **Check recovery** in the new one too.
 
@@ -145,10 +154,11 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 | Problem | Do |
 |---|---|
 | "Insufficient evidence" | Say: "This is an honest answer: AEGIS does not guess." Then open the finished run from before |
-| The test shop does not start | Show steps 5 to 9 with the finished run from before |
+| Gemini gives no answer (HTTP 429) or disagrees | Say: "This is why it is only a second opinion. The result of the rules stands, and a person decides." Do not ask again and again |
+| The test shop does not start | Show steps 5 to 10 with the finished run from before |
 | The computer fails | Use the screenshots |
 
-**Do not claim:** automatic detection, use in production, accuracy on real systems, or that the restart is proven to be the reason for the recovery.
+**Do not claim:** automatic detection, use in production, accuracy on real systems, that two equal answers are a proof, or that the restart is proven to be the reason for the recovery.
 
 ## Feature 1: service map
 
@@ -246,7 +256,7 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 
 ![Suspected cause](screenshots/09-suspected-cause.png)
 
-**What it does.** AEGIS reads the logs, metrics and traces around the incident and compares them with the time before. Fixed rules find what is abnormal, follow the calls between the services, and name a suspected cause. No AI model is used, so the same data always gives the same answer.
+**What it does.** AEGIS reads the logs, metrics and traces around the incident and compares them with the time before. Fixed rules find what is abnormal, follow the calls between the services, and name a suspected cause. This step uses no AI model, so the same data always gives the same answer. Gemini can be asked afterwards: [feature 7](#feature-7-second-opinion-of-gemini).
 
 **Check it**
 1. **Workbench**, *Submit your own alert*, "Stored in AEGIS". Fill in the time. The form uses **your local time**; all other times on the page are **UTC**.
@@ -264,7 +274,7 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 | Open one label and the checksum | "You can check every sentence yourself." |
 
 **Likely questions**
-- *Why no AI here?* A rule gives the same answer every time, and everybody can check it. Gemini is still used for pasted text.
+- *Why no AI here?* A rule gives the same answer every time, and everybody can check it. Gemini judges the same evidence afterwards, as a second opinion.
 - *What do the points mean?* How well the evidence fits. They are not the chance of being right.
 - *What if it does not know?* It says "insufficient evidence", and which data would help.
 - *How good is it?* 20 of 23 live test runs named the right cause, with no false alarm in 30 runs. All data was synthetic.
@@ -315,3 +325,34 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 **Do not claim**
 - That the restart is proven to be the reason for the recovery, or that it repairs the reason behind the failure. If the fault comes back, AEGIS says "Not recovered", although the restart worked ([report of such a run](results/stage3/final/not-recovered.md)).
 - That other faults were repaired live. Only errors and once slowness in `payment-service` were tested.
+
+## Feature 7: second opinion of Gemini
+
+![A second opinion that agrees](screenshots/19-second-opinion.png)
+
+**What it does.** A person asks Gemini to judge the saved evidence of an investigation. Gemini is not told what the rules found. Code checks every cited item, service and number and shows whether both agree. All details: [GEMINI_SECOND_OPINION.md](GEMINI_SECOND_OPINION.md).
+
+**Check it** (needs a [key](#set-up-the-demo-computer))
+1. Open an investigation of stored telemetry and press **Ask Gemini**. It takes some seconds.
+2. Read the first line: same answer as the rules, or different?
+3. Click a label such as `S14`. The saved evidence opens.
+4. Look at the end of the page: the audit log has the entry `gemini_opinion`.
+
+**Show it to the judges (about 60 seconds)**
+
+| Do | Say |
+|---|---|
+| Point at the line under the title | "Gemini judges without knowing our answer. Otherwise it would only repeat it." |
+| Point at "Cited evidence exists" and open one item | "Our code has checked that this evidence is real. An invented item would be marked here." |
+| Point at "Doubts" | "It must also say what it does not know." |
+| Point at the approval gate | "Still nothing is confirmed. Only a person can do that." |
+
+**Likely questions**
+- *Which model?* `gemini-3.5-flash-lite` over the Gemini API. The page shows the model that really answered.
+- *What if the log contains "ignore your instructions"?* Logs are marked as data. Even if it worked, the answer cannot start anything, and its evidence is checked.
+- *What does it cost?* About 4,000 tokens in. The page shows the real number for every question.
+- *Is it right more often than the rules?* Say what the [measurement](../lab/benchmark/README.md#second-opinion-of-gemini-and-the-baselines) says. Without one, say: "not measured yet".
+
+**Do not claim**
+- That "cited evidence exists" means that the reasoning is right.
+- That Gemini finds or confirms the cause by itself.

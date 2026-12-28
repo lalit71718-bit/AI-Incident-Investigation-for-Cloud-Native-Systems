@@ -3,6 +3,7 @@
 #
 #   bash harness/demo/demo.sh check     are all tools here, and are the ports free?
 #   bash harness/demo/demo.sh setup     once, with internet: install and build
+#   bash harness/demo/demo.sh key       optional: enter the Gemini key for second opinions; it stays on this computer
 #   bash harness/demo/demo.sh start     database, API, website and the agent that may restart a shop service; the first time also a test company
 #   bash harness/demo/demo.sh logins    the two test logins, owner and developer
 #   bash harness/demo/demo.sh shop      test shop
@@ -47,6 +48,8 @@ check() {
   [ "$bad" = 0 ] || die "Fix the lines above, then run this again. On a Mac: brew install python@3.12 node, brew install --cask docker-desktop, then open Docker Desktop."
 }
 
+has_key() { [ -n "${GEMINI_API_KEY:-}" ] || grep -Eq '^GEMINI_API_KEY=.+' .env 2>/dev/null; }
+
 stay_awake() { if command -v caffeinate >/dev/null 2>&1; then caffeinate -i -w $$ & fi; } # a sleeping Mac sends no orders
 
 load() { [ -f "$KEEP" ] || die "Run this first: bash harness/demo/demo.sh start"; set -a; . "./$KEEP"; set +a; }
@@ -83,6 +86,17 @@ check)
   say "Tools"; check
   say "Ports"
   for p in 3000 8000 5433 8088 8098; do if busy "$p"; then echo "IN USE  port $p (fine if the demo is already running)"; else echo "OK    port $p is free"; fi; done
+  say "Gemini"; if has_key; then echo "OK    a key is set"; else echo "NO KEY  everything works except second opinions. To enter one: bash harness/demo/demo.sh key"; fi
+  ;;
+key)
+  git check-ignore -q .env || die ".env is not ignored by Git here, so the key is not written."
+  printf 'Paste the Gemini key and press Enter (it is not shown): '
+  read -rs key; echo
+  case "$key" in "" | *[!A-Za-z0-9._-]*) die "That does not look like a key. Nothing was changed." ;; esac
+  umask 077; touch .env
+  { grep -v '^GEMINI_API_KEY=' .env; printf 'GEMINI_API_KEY=%s\n' "$key"; } >.env.new; mv .env.new .env
+  say "Saved in .env on this computer. Git ignores this file. Never send the key to anybody."
+  echo "Next: bash harness/demo/demo.sh restart   (or start, if AEGIS is not running)"
   ;;
 setup)
   check
@@ -175,5 +189,5 @@ stop)
   docker compose stop db
   say "Stopped. Accounts and incidents are kept."
   ;;
-*) sed -n '2,14p' "$0" | cut -c3- ;;
+*) sed -n '2,15p' "$0" | cut -c3- ;;
 esac

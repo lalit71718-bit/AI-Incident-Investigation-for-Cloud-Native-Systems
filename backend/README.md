@@ -2,7 +2,7 @@
 
 Prototype backend for the AEGIS workbench. It takes in telemetry, investigates incidents, guides an approved repair, and records evidence, decisions and audit entries in PostgreSQL. It never changes a company's system: the only action it can execute restarts a service of the isolated test shop ([how](../docs/STAGE_3_REMEDIATION.md)).
 
-There are two kinds of investigation: fixed rules for stored telemetry (`app/intelligence/`, no model), and Gemini or offline rules for pasted text (`app/investigate.py`). All addresses: [API.md](../docs/API.md).
+There are two kinds of investigation: fixed rules for stored telemetry (`app/intelligence/`, no model; `app/opinion.py` can ask Gemini for a [second opinion](../docs/GEMINI_SECOND_OPINION.md) afterwards), and Gemini or offline rules for pasted text (`app/investigate.py`). All addresses: [API.md](../docs/API.md).
 
 ## Run it
 
@@ -58,6 +58,7 @@ receivers:
 | `migrations/010_…`, `011_…`, `app/intelligence/` | rule-based investigation of stored telemetry, saved evidence and related incidents ([how it works](../docs/TELEMETRY_INVESTIGATIONS.md)) |
 | `app/run_routes.py` | their addresses |
 | `app/tenancy.py`, `app/org_routes.py`, `migrations/007_…` | companies, roles, rights and invitations |
+| `migrations/013_gemini_opinions.sql`, `app/opinion.py` | second opinions of Gemini: what is sent, the checks, the comparison with the rules |
 | `migrations/012_remediation.sql` | requests, dry runs, executions and recovery checks, with the rules that must never fail |
 | `app/remediation/` | recommendation, list of actions, approval and execution, recovery check, report ([how it works](../docs/STAGE_3_REMEDIATION.md)) |
 | `app/remediation_routes.py` | their addresses |

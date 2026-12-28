@@ -6,6 +6,7 @@ Opens the Workbench in a real browser, with the real servers and a real PostgreS
 |---|---|
 | `seed.py` | Two companies, six roles, ten incidents, through the API |
 | `check.mjs` | The checks. Needs Playwright with Chromium; it is not a dependency of AEGIS |
+| `api_stand_in.py` | The API with a stand-in for Gemini, for the part `opinion`. No key, and no request leaves the computer |
 | `webkit.py` | The pages, one investigation and the report form in WebKit, the engine of the iPhone, at 390, 320 and 820 pixels. Needs Linux |
 | `fill.py` | Fills the storage of the test company Rival Ltd with real runs, for the warnings at 80% and 95% and the full state |
 
@@ -28,6 +29,8 @@ python harness/browser/seed.py $TEST_DB http://127.0.0.1:8000 http://127.0.0.1:3
 ```bash
 python harness/browser/fill.py $TEST_DB http://127.0.0.1:8000 http://127.0.0.1:3000 seed.json notice && WANT=notice node harness/browser/check.mjs http://127.0.0.1:3000 seed.json shots storage
 ```
+
+For the second opinion, start `python harness/browser/api_stand_in.py 8000` instead of the backend, with the same settings and a new database, run `seed.py`, and then the part `opinion`.
 
 The last command again with `strong-warning` and `WANT=strong`, then with `full` and `WANT=full`. `seed.json` holds sessions of the test users: do not commit it.
 

@@ -10,6 +10,7 @@ Start with the [main README](../README.md). **Current** documents describe the a
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Diagrams: the way of an incident, the parts, the data, the evaluation |
 | [TELEMETRY.md](TELEMETRY.md) | How logs, metrics and traces arrive; limits; way back for migrations 008 and 009 |
 | [TELEMETRY_INVESTIGATIONS.md](TELEMETRY_INVESTIGATIONS.md) | Rule-based investigation: answers, impact, timeline, evidence, related incidents |
+| [GEMINI_SECOND_OPINION.md](GEMINI_SECOND_OPINION.md) | Second opinion of Gemini: what is sent, what is checked, limits |
 | [STAGE_3_REMEDIATION.md](STAGE_3_REMEDIATION.md) | Recommendation, approval, dry run, execution, recovery check, report |
 | [API.md](API.md) | All addresses of the backend and who may use them |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Where AEGIS runs and how the services are set up |
