@@ -180,11 +180,10 @@ def run_stats(conn, org_id: str) -> dict:
 
 
 def gemini_attempts_today(conn) -> int:
-    """Model requests today (UTC) by ALL companies, because they share one Gemini key: one per run that used or tried the model, two when it was asked to reconsider,
-    and every request for a second opinion, repeated ones included."""
+    """Model requests today (UTC) by ALL companies, because they share one Gemini key: one per run that used or tried the model, two when it was asked to reconsider, and every request of the AI agent."""
     r = conn.execute(
-        """WITH today AS (SELECT date_trunc('day', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc' AS began)
-           SELECT (SELECT coalesce(sum(coalesce((context->>'modelCalls')::int, 1)), 0) FROM investigations, today WHERE created_at >= began AND (mode LIKE 'gemini%%' OR failed))
-                + (SELECT coalesce(sum(model_calls), 0) FROM gemini_opinions, today WHERE created_at >= began) AS n"""
+        """SELECT (SELECT coalesce(sum(coalesce((context->>'modelCalls')::int, 1)), 0) FROM investigations
+                   WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc' AND (mode LIKE 'gemini%%' OR failed))
+                + (SELECT coalesce(sum(requests), 0) FROM ai_reports WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc') AS n"""
     ).fetchone()
     return int(r["n"])

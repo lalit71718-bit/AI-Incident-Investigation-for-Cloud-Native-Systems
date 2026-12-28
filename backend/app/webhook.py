@@ -23,6 +23,9 @@ def authorised(header: str) -> bool:
     return bool(expected) and scheme.lower() == "bearer" and hmac.compare_digest(given.strip().encode(), expected.encode())
 
 
+ORIGIN = "Alertmanager webhook"
+
+
 def scope(first: str, connection: dict, now: datetime) -> dict:
     """The stored telemetry that belongs to an alert: from its start until now, in the environment of the connection. An alert without a usable start began now."""
     try:

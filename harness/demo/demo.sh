@@ -3,13 +3,13 @@
 #
 #   bash harness/demo/demo.sh check     are all tools here, and are the ports free?
 #   bash harness/demo/demo.sh setup     once, with internet: install and build
-#   bash harness/demo/demo.sh key       optional: enter the Gemini key for second opinions; it stays on this computer
+#   bash harness/demo/demo.sh key       optional: enter the Gemini key for the AI agent; it stays on this computer
 #   bash harness/demo/demo.sh start     database, API, website and the agent of the test shop; the first time also a test company
 #   bash harness/demo/demo.sh logins    the two test logins, owner and developer
 #   bash harness/demo/demo.sh shop      the online shop, with its own Git repository and pipeline
 #   bash harness/demo/demo.sh orders    normal orders and the alert rule until Ctrl+C; 25 minutes before the story
 #   bash harness/demo/demo.sh release   THE STORY: a developer pushes a new version, and every UPI payment fails; "release 16:05" waits until that time
-#   bash harness/demo/demo.sh compare   the newest incident: the truth, AEGIS, Gemini and two simple baselines side by side
+#   bash harness/demo/demo.sh compare   the newest incident: the truth, AEGIS, its AI agent and two simple guesses side by side
 #   bash harness/demo/demo.sh history   the commits of the payment service in Git
 #   bash harness/demo/demo.sh undo      takes the new version back by hand, without AEGIS
 #   bash harness/demo/demo.sh fault     another fault, for a restart: 60% of the payments fail until the service is restarted; "fault 16:05" waits
@@ -97,7 +97,7 @@ check)
   say "Tools"; check
   say "Ports"
   for p in 3000 8000 5433 8088 8098; do if busy "$p"; then echo "IN USE  port $p (fine if the demo is already running)"; else echo "OK    port $p is free"; fi; done
-  say "Gemini"; if has_key; then echo "OK    a key is set"; else echo "NO KEY  everything works except second opinions. To enter one: bash harness/demo/demo.sh key"; fi
+  say "Gemini"; if has_key; then echo "OK    a key is set"; else echo "NO KEY  everything works except the AI agent. To enter one: bash harness/demo/demo.sh key"; fi
   ;;
 key)
   git check-ignore -q .env || die ".env is not ignored by Git here, so the key is not written."
@@ -178,7 +178,7 @@ release)
   load
   [ -n "${2:-}" ] && at "$2" "The developer pushes the new version"
   "$PY" lab/pipeline.py release || exit 1
-  say "The pipeline is green, but every UPI payment fails now. In about 40 seconds the alert rule opens an incident in AEGIS (see the window with the orders)."
+  say "The pipeline is green, but every UPI payment fails now. In about 40 seconds the alert rule opens an incident in AEGIS (see the window with the orders). About a minute later AEGIS names the cause by itself."
   ;;
 undo) load; "$PY" lab/pipeline.py undo ;;
 history) "$PY" lab/pipeline.py log ;;

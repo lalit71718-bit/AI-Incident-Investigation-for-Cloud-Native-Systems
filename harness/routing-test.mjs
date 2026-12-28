@@ -31,7 +31,7 @@ test("creating a company: /api/orgs gets no slash at the end", () => goesTo("/ap
 const groups = {
   "one company": ["/api/orgs/00000000-0000-0000-0000-000000000001"],
   "company addresses": ["/api/orgs/switch", "/api/orgs/workspace", "/api/orgs/current", "/api/orgs/members/u1", "/api/orgs/invitations", "/api/orgs/invitations/i1", "/api/orgs/invitations/i1/resend"],
-  "monitoring addresses": ["/api/monitoring", "/api/monitoring/checks", "/api/monitoring/checks/c1", "/api/monitoring/alerts", "/api/monitoring/alerts/test", "/api/monitoring/slack/start", "/api/monitoring/slack/finish", "/api/incidents/i1/ack"],
+  "monitoring addresses": ["/api/monitoring", "/api/monitoring/checks", "/api/monitoring/checks/c1", "/api/monitoring/alerts", "/api/monitoring/alerts/test", "/api/monitoring/slack/start", "/api/monitoring/slack/finish", "/api/monitoring/detection", "/api/monitoring/github", "/api/monitoring/github/g1", "/api/incidents/i1/changes", "/api/incidents/i1/agent", "/api/incidents/i1/ack"],
   "invitation addresses": ["/api/invitations", "/api/invitations/preview", "/api/invitations/accept", "/api/invitations/decline"],
   "login addresses": ["/api/auth/signup", "/api/auth/login", "/api/auth/logout", "/api/auth/me"],
   "telemetry addresses": ["/api/telemetry/overview", "/api/telemetry/logs", "/api/telemetry/metrics", "/api/telemetry/traces", "/api/telemetry/traces/0af7651916cd43dd8448eb211c80319c", "/api/telemetry/records/7", "/api/telemetry/connections", "/api/telemetry/connections/c1"],

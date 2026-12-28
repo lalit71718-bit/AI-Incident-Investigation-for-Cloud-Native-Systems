@@ -160,7 +160,7 @@ export async function investigate(incident: Incident, onStep?: (s: Step) => void
   push({ name: "Redaction", detail: `${redactions} item(s) redacted before analysis` });
 
   const key = process.env.GEMINI_API_KEY;
-  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const payload = JSON.stringify(clean.map(({ id, kind, service, ts, text, value }) => ({ id, kind, service, ts, text, value })));
   const tokensApprox = Math.round(payload.length / 4);
 

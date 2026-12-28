@@ -13,7 +13,7 @@ flowchart LR
   S -->|logs, metrics, traces| A
   S --> R[Alert rule<br/>more than 5% of orders fail]
   R -->|webhook| A
-  A --> I[Cause by fixed rules<br/>+ opinion of Gemini]
+  A --> I[Cause by fixed rules<br/>+ report of the AI agent]
   I --> H{A person<br/>decides}
   H -->|yes| T[Take the commit back<br/>with a new commit]
   T --> G
@@ -27,10 +27,10 @@ flowchart LR
 | 1. The change | A developer pushes version 1.1.0 of the payment service: *Print the bank name on the receipt* |
 | 2. The pipeline | The tests pass, the version is built and goes live. The tests cover cards and cash. Nobody tested UPI |
 | 3. The failure | The new line reads the bank from `card:hdfc`. UPI has no bank, so the program crashes: `IndexError: list index out of range`. 8 of 20 customers pay with UPI |
-| 4. The alert | More than 5% of the orders of a minute fail, for 30 seconds. The alert opens an incident. It says only what customers feel, and names no cause |
-| 5. The question | A person presses **Run Investigation**. The question is: *which service started this failure, and what changed there?* |
+| 4. The alert | More than 5% of the orders of a minute fail, for 30 seconds. The alert opens an incident. It says only what customers feel, and names no cause. The [automatic detection](MONITORING.md) sees the same trouble and goes on with this incident, so there is only one |
+| 5. The question | AEGIS investigates by itself. The question is: *which service started this failure, and what changed there?* |
 | 6. The answer | Fixed rules name `payment-service`. AEGIS shows the release that went live just before the first failure, with the changed lines |
-| 7. The second opinion | Gemini judges the same evidence without knowing the answer of the rules. Code checks every item that it cites |
+| 7. The AI agent | Gemini reads the same evidence, with the changed lines, without knowing the answer of the rules. It writes what happened and what to do. Code checks what it cites ([AI_AGENT.md](AI_AGENT.md)) |
 | 8. The decision | A person confirms the cause. Another person reads the change and approves *Take the new version back* |
 | 9. The correction | AEGIS asks the agent of the shop to undo exactly this commit with a new commit. The tests run, `main` gets it, the pipeline builds and deploys it |
 | 10. The proof | After 5 minutes of new orders AEGIS compares before and after. Only the telemetry can say "recovered" |
@@ -65,6 +65,8 @@ For the next run, wait 25 minutes with normal orders, then `release` again.
 AEGIS hides known patterns of secrets in it, like in every record. It never receives the name of the developer: the page shows what changed, not who is to blame.
 
 **The alert.** `POST /api/webhooks/alertmanager` accepts the format of the Prometheus Alertmanager. With the key of a telemetry connection as bearer token, the incident is opened in the company of that key, with the stored telemetry of its environment. The rule of the shop: [`lab/alert.py`](../lab/alert.py). A key that can send telemetry can now also open incidents; it can read nothing. The incident is critical, so the team of this company also gets a message by email and in Slack, if these are set up ([MONITORING.md](MONITORING.md)).
+
+**One trouble, one incident.** The automatic detection usually notices the same failure a minute later. It then goes on with the incident of an alert that came at most 15 minutes before from the same environment: it investigates, sends the suspected cause and the new version to Slack, starts the AI agent and ends the incident when the signs are gone. When the detection was faster, the alert becomes an entry in its incident. After a person has decided about a cause, the detection starts no new investigation of its own, because that would make the approval invalid.
 
 **The rules.** The points for a cause are the same as before and do not use releases. A release only decides which *action* is recommended:
 

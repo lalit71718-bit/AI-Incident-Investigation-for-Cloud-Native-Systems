@@ -6,6 +6,7 @@ import { evidenceSize } from "@/lib/telemetryView";
 import { describe, itemsOf, kindOf, originals, TABLES, utc, utcTime, type Item, type SavedRun } from "@/lib/workbenchView";
 import { Diff } from "./Diff";
 import { Received, TraceView } from "./Telemetry";
+import { capital, Card, Empty, Fact, Table } from "./workbench/ui";
 
 type Api = ReturnType<typeof makeApi>;
 type Target = { incidentId: string; runId: string; id: string };
@@ -34,14 +35,14 @@ export function Cite({ ids, run, label = "Evidence" }: { ids: string[]; run?: { 
   const [all, setAll] = useState(false);
   const to = run ?? here;
   if (!ids.length || !to) return null;
-  const one = [...new Set(ids)], shown = all ? one : one.slice(0, 4);
+  const one = [...new Set(ids)], few = one.length < 3 ? 2 : 1, shown = all ? one : one.slice(0, few);
   return (
     <span className="inline-flex flex-wrap items-center gap-1 align-middle" role="group" aria-label={label}>
       {shown.map((id) => (
         <button key={id} type="button" onClick={() => open({ ...to, id })} title={kindOf(id)} aria-label={`Open evidence ${id}, ${kindOf(id)}`}
-          className="font-mono-ui min-h-6 min-w-6 rounded-md border border-ui-line2 bg-ui-panel px-1.5 text-[11px] font-semibold leading-5 text-ui-ink hover:bg-ui-hover">{id}</button>
+          className="font-mono-ui min-h-6 min-w-6 rounded-md border border-ui-line2 bg-ui-panel px-1.5 text-xs font-semibold leading-5 text-ui-ink hover:bg-ui-hover">{id}</button>
       ))}
-      {one.length > 4 && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="min-h-6 px-1 text-[11px] font-semibold underline">{all ? "fewer" : `+${one.length - 4} more`}</button>}
+      {one.length > few && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} aria-label={all ? "Show less evidence" : `Show ${one.length - few} more`} className="min-h-6 min-w-6 rounded-md px-1 text-xs font-semibold text-ui-ink2 hover:bg-ui-hover hover:text-ui-ink">{all ? "less" : `+${one.length - few}`}</button>}
     </span>
   );
 }
@@ -130,41 +131,43 @@ export function SavedEvidence({ saved, cited, about }: { saved: SavedRun; cited:
   const services = [...new Set(content?.services ?? [])].sort();
   const rows = service ? base.filter((i) => of(i).split(", ").includes(service)) : base;
   const when = (i: Item) => (typeof i.time === "string" ? utc(i.time) : typeof i.first === "string" ? `${utc(i.first)} to ${typeof i.last === "string" ? utcTime(i.last) : ""}` : "");
-  if (!shot) return <p className="mt-2 text-sm">This investigation has no saved evidence.</p>;
+  if (!shot) return <Empty title="This investigation has no saved evidence" />;
   return (
-    <>
-      <div className={`mt-3 rounded-2xl border p-4 text-sm ${shot.checksumOk ? "border-ui-line" : "border-ui-focus"}`}>
-        <p role={shot.checksumOk ? undefined : "alert"} className="font-bold">{shot.checksumOk ? "✓ Checksum correct: this evidence was not changed since it was saved." : "✕ Checksum wrong: the saved evidence was changed or damaged. It is not shown and must not be used."}</p>
-        <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[9rem_minmax(0,1fr)]">
-          <dt className={muted}>SHA-256</dt><dd className="font-mono-ui break-all">{shot.sha256}</dd>
-          <dt className={muted}>Telemetry read</dt><dd>{utc(shot.readAt)}</dd>
-          <dt className={muted}>Saved</dt><dd>{utc(shot.savedAt)}, {evidenceSize(shot.bytes)}</dd>
-          <dt className={muted}>Rules</dt><dd className="break-all">{shot.engine}{content && <span className="font-mono-ui"> · scoring {content.scoringSha256.slice(0, 12)}… · settings {content.settingsSha256.slice(0, 12)}…</span>}</dd>
+    <div className="grid gap-4">
+      <Card aria-label="Checksum">
+        <p role={shot.checksumOk ? undefined : "alert"} className={`text-[17px] font-semibold leading-snug ${shot.checksumOk ? "text-ui-good" : "text-ui-bad"}`}>{shot.checksumOk ? "✓ Checksum correct: this evidence was not changed since it was saved." : "✕ Checksum wrong: the saved evidence was changed or damaged. It is not shown and must not be used."}</p>
+        <dl className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Fact name="Telemetry read">{utc(shot.readAt)}</Fact>
+          <Fact name="Saved">{utc(shot.savedAt)}</Fact>
+          <Fact name="Size">{evidenceSize(shot.bytes)}</Fact>
+          <Fact name="Rules">{shot.engine}</Fact>
         </dl>
-        <p className={`mt-2 text-xs ${muted}`}>The server calculated the checksum again when this page loaded it.</p>
-      </div>
+        <details className="mt-4 text-sm"><summary className="w-fit cursor-pointer font-semibold">How it is protected</summary>
+          <p className="mt-2 leading-relaxed text-ui-ink2">The server calculated the checksum again when this page loaded the evidence.</p>
+          <p className="font-mono-ui mt-2 break-all text-[13px]">SHA-256 {shot.sha256}{content && <><br />Scoring {content.scoringSha256.slice(0, 12)}…, settings {content.settingsSha256.slice(0, 12)}…</>}</p></details>
+      </Card>
       {content && (
-        <>
-          <div role="group" aria-label="Kind of evidence" className="mt-4 flex flex-wrap gap-1.5">
-            {[...(cited.length ? [{ key: "*", label: `Behind the cause${about ? `: ${about}` : ""}`, rows: cited }] : []), ...tabs].map((t) => (
-              <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => pick(t.key)} className={`rounded-full border px-3 py-1.5 text-xs font-bold ${tab === t.key ? "border-ui-ink bg-ui-inv text-ui-oninv" : "border-ui-line hover:bg-ui-hover"}`}>{t.label} ({t.rows.length})</button>
-            ))}
+        <Card title={tab === "*" ? `Behind the cause${about ? `: ${about}` : ""}` : tabs.find((t) => t.key === tab)?.label ?? "Evidence"} note="Select an item to see its values, its checksum and the original record." flush
+          action={<label className="flex items-center gap-2 text-sm font-medium">Service
+            <select value={service} onChange={(e) => { setService(e.target.value); setMany(FIRST); }} className="h-9 rounded-lg border border-ui-line2 bg-ui-field px-2 text-sm font-medium outline-none focus:ring-2 focus:ring-ui-focus"><option value="">All</option>{services.map((s) => <option key={s}>{s}</option>)}</select></label>}>
+          <div className="grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+            <div role="group" aria-label="Kind of evidence" className="no-scrollbar flex gap-1 overflow-x-auto border-ui-line p-3 max-lg:border-b lg:flex-col lg:border-r">
+              {[...(cited.length ? [{ key: "*", label: "Behind the cause", rows: cited as unknown[] }] : []), ...tabs].map((t) => (
+                <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => pick(t.key)} className={`flex min-h-9 shrink-0 items-center justify-between gap-3 rounded-lg px-3 py-1.5 text-left text-sm font-medium ${tab === t.key ? "bg-ui-inv text-ui-oninv" : "hover:bg-ui-hover"}`}><span>{t.label}</span> <span className="figure">({t.rows.length})</span></button>
+              ))}
+            </div>
+            <div className="min-w-0">
+              <p role="status" className="px-5 py-2.5 text-sm text-ui-ink2">{rows.length} item(s)</p>
+              <Table label="Saved evidence" head={["Item", "What it shows", "Service", "When"]} min="42rem">
+                {rows.slice(0, many).map((i) => (
+                  <tr key={i.id}><td><Cite ids={[i.id]} /></td><td className="max-w-[28rem] break-words">{describe(i)}</td><td className="text-ui-ink2">{of(i)}</td><td className="text-sm text-ui-ink2">{when(i) || (typeof i.window === "string" ? capital(i.window) : "")}</td></tr>
+                ))}
+              </Table>
+              {rows.length > many && <div className="border-t border-ui-line px-5 py-4"><button type="button" onClick={() => setMany(many + 100)} className="btn-secondary text-sm">Show more ({rows.length - many} left)</button></div>}
+            </div>
           </div>
-          <label className="mt-3 block text-xs font-semibold">Service{" "}
-            <select value={service} onChange={(e) => { setService(e.target.value); setMany(FIRST); }} className="ml-1 rounded-xl border border-ui-line bg-ui-panel px-3 py-1.5 font-normal outline-none focus:ring-2 focus:ring-ui-focus"><option value="">All</option>{services.map((s) => <option key={s}>{s}</option>)}</select>
-            <span role="status" className={`ml-3 font-normal ${muted}`}>{rows.length} item(s)</span>
-          </label>
-          <div className="mt-3 overflow-x-auto" tabIndex={0} role="group" aria-label="Saved evidence, scrolls sideways">
-            <table className="w-full min-w-[720px] text-left text-xs">
-              <thead className={muted}><tr><th scope="col" className="py-2 pr-3">Item</th><th scope="col" className="pr-3">What it shows</th><th scope="col" className="pr-3">Service</th><th scope="col" className="pr-3">Time window</th><th scope="col">Time</th></tr></thead>
-              <tbody className="divide-y divide-ui-line">{rows.slice(0, many).map((i) => (
-                <tr key={i.id}><td className="py-2 pr-3"><Cite ids={[i.id]} /></td><td className="max-w-[26rem] break-words pr-3">{describe(i)}</td><td className="pr-3">{of(i)}</td><td className="pr-3">{typeof i.window === "string" ? i.window : ""}</td><td className="font-mono-ui whitespace-nowrap">{when(i)}</td></tr>
-              ))}</tbody>
-            </table>
-          </div>
-          {rows.length > many && <button type="button" onClick={() => setMany(many + 100)} className={`btn-secondary mt-3 ${small}`}>Show more ({rows.length - many} left)</button>}
-        </>
+        </Card>
       )}
-    </>
+    </div>
   );
 }

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
-import { AGREEMENT, availability, behind, describe, EVENTS, FAILURE, GROUPS, IMPACT, itemsOf, kindOf, limits, mapOf, offset, OPINION_CHECK, originals, OUTCOME, RELATION, statusOf, TABLES, utc, utcDay, utcTime } from "../lib/workbenchView.ts";
+import { availability, behind, describe, EVENTS, GROUPS, IMPACT, itemsOf, kindOf, limits, mapOf, offset, originals, OUTCOME, RELATION, statusOf, TABLES, utc, utcDay, utcTime } from "../lib/workbenchView.ts";
 
 const py = (f) => fs.readFileSync(new URL(`../backend/app/intelligence/${f}.py`, import.meta.url), "utf8");
 const words = (s) => [...s.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
@@ -79,12 +79,4 @@ test("the map takes calls and labels as they are, and an unknown service is not 
   assert.deepEqual(m.nodes.map((n) => [n.service, n.status, n.tone]), [["pay", "trouble", "cause"], ["shop", "no-data", "unknown"]]);
   assert.deepEqual([m.edges[0].from, m.edges[0].to, m.edges[0].errors, m.edges[0].evidence], ["shop", "pay", 2, ["D1"]]);
   assert.deepEqual(behind(a, "pay"), ["C1", "L1", "Q1", "R1"]);
-});
-
-test("every word of a second opinion has a word on the page", () => {
-  const o = fs.readFileSync(new URL("../backend/app/opinion.py", import.meta.url), "utf8");
-  const results = [...o.matchAll(/"result": ("[a-z-]+")(?: if \w+ else ("[a-z-]+"))?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean).map((x) => x.slice(1, -1));
-  assert.deepEqual([...new Set(results)].sort(), Object.keys(AGREEMENT).sort());
-  for (const f of [...words(o.match(/^FAILURES = .*$/m)[0]), "other"]) assert.ok(FAILURE[f], f);
-  for (const s of words(o.match(/status = "unsupported".*$/m)[0]).filter((x) => x !== "other")) assert.ok(OPINION_CHECK[s], s);
 });

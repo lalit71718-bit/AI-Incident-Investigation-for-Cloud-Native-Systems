@@ -28,15 +28,14 @@ All start with `/api`. The website passes them on, except the telemetry intake, 
 | `POST /incidents` | Report an incident, with `telemetryScope` or pasted text | investigate |
 | `GET /investigate` | Samples and incidents of the company | read |
 | `POST /investigate` | Start an investigation: `incidentId` | investigate |
-| `GET /incidents/{incident}/runs`, `/runs/{run}` | Saved investigations with their evidence and the opinions of Gemini | read |
-| `POST /incidents/{incident}/runs/{run}/opinion` | Ask Gemini for a [second opinion](GEMINI_SECOND_OPINION.md) on the saved evidence. A failed request is saved too and answers 200 with `state: "failed"`; 409 without a key or evidence, 429 at a limit | investigate |
+| `GET /incidents/{incident}/runs`, `/runs/{run}` | Saved investigations with their evidence | read |
 | `GET /incidents/{incident}/related`, `/related/{other}` | Related incidents, comparison of two | read |
 | `POST /incidents/{incident}/related/{other}` | Accept, reject or reopen a suggestion | decide |
 | `GET /decisions` | Decisions and audit entries of an incident | read |
 | `POST /decisions` | Confirm, correct, reject, acknowledge; approve or block a dry-run text | decide |
 | `POST /recovery` | Recovery check for **pasted** text | decide |
 | `GET /audit/export` | Audit log of an incident as `csv` or `json` | read |
-| `POST /webhooks/alertmanager` | Alerts of Prometheus Alertmanager. With a connection key: an incident of that company with its stored telemetry. With `AEGIS_WEBHOOK_TOKEN`: the Original workspace, without stored telemetry | connection key or that token |
+| `POST /webhooks/alertmanager` | Alerts of Prometheus Alertmanager. With a connection key: an incident of that company with its stored telemetry, or a part of the incident that the automatic detection has open for the same environment. With `AEGIS_WEBHOOK_TOKEN`: the Original workspace, without stored telemetry | connection key or that token |
 
 Fields, answers and limits: [TELEMETRY_INVESTIGATIONS.md](TELEMETRY_INVESTIGATIONS.md#use).
 
@@ -65,6 +64,11 @@ Rules and answers to senders: [TELEMETRY.md](TELEMETRY.md).
 | `POST /monitoring/alerts/test` | A test to Slack and to the person who asks | manage |
 | `POST /monitoring/slack/start`, `/monitoring/slack/finish` | Connect Slack: the address of Slack's page, and the answer (`code`, `state`) | manage |
 | `PATCH /monitoring/me` | `muted`: no alert emails for me | read |
+| `PATCH /monitoring/detection` | Automatic detection on or off (`watch`) for one `environment` and `source` | manage |
+| `POST /monitoring/github`, `DELETE /monitoring/github/{id}` | Prepare a GitHub repository (the answer holds the address and, once, the secret) or remove it | manage |
+| `POST /webhooks/github/{id}` | For GitHub: `push` and `ping` | signature |
+| `GET /incidents/{incident}/agent`, `POST /incidents/{incident}/agent` | The newest report of the [AI agent](AI_AGENT.md); ask for a new one (answer 202, it runs in the background) | read; investigate |
+| `GET /incidents/{incident}/changes` | Code changes around the beginning of an incident | read |
 | `POST /incidents/{incident}/ack` | "I'm on it". The first person counts | investigate |
 
 How it works and its limits: [MONITORING.md](MONITORING.md).

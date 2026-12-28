@@ -26,7 +26,7 @@ Set by `render.yaml` (`AEGIS_PUBLIC=1`), tested in `backend/tests/test_public.py
 |---|---|---|
 | Per-visitor rate limit on investigations | 6 per minute | one visitor cannot loop the model |
 | Global rate limit on investigations | 30 per minute | holds even if a visitor forges the forwarding header |
-| Daily Gemini cap (counted in the database) | 100 per UTC day | protects the free quota. Runs with pasted text and every request for a [second opinion](GEMINI_SECOND_OPINION.md) count, repeated ones too; after it, runs are offline and labelled "daily Gemini limit reached", and no second opinion can be asked |
+| Daily Gemini cap (counted in the database) | 100 per UTC day | protects the free quota. Runs with pasted text and every request of the [AI agent](AI_AGENT.md) count; after it, runs are offline and labelled "daily Gemini limit reached", and the agent writes no report |
 | Evaluation run disabled | on | it makes many model calls; run it locally |
 | Request body limit | 256 KB | no huge pastes |
 | Login required for every API call except health and sign-in | on (`AEGIS_REQUIRE_AUTH=1`) | strangers cannot use the model or write to the database without an account |

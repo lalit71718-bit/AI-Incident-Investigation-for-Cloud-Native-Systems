@@ -20,10 +20,11 @@ async function as(email, options = {}) {
   const page = await ctx.newPage();
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
-  page.open = async (id) => { await page.goto(`${WEB}/workbench`); await page.locator(`#incidents option[value="${id}"]`).waitFor({ state: "attached" }); await page.selectOption("#incidents select", id); };
+  page.at = (part = "remediation") => page.goto(`${WEB}/workbench${part && `/${part}`}?incident=${page.incident}`); // every part has its own page
+  page.open = async (id, part) => { page.incident = id; await page.at(part); await page.locator(`#incident-bar option[value="${id}"]`).waitFor({ state: "attached" }); };
   page.shot = (name, sel = box) => page.locator(sel).screenshot({ path: `${DIR}/${name}.png` });
   page.button = (name) => page.locator(box).getByRole("button", { name });
-  page.badge = (word) => page.getByTestId("request").first().locator(".badge", { hasText: new RegExp(word) }).first();
+  page.badge = (word) => page.getByTestId("request").first().locator(".state", { hasText: new RegExp(word) }).first();
   return page;
 }
 
@@ -37,24 +38,26 @@ try {
   await sleep(360);
   const made = await dev.context().request.post(`${WEB}/api/incidents`, { data: { title: "Customers cannot pay", alerts: "api-gateway: many orders fail", telemetryScope: { start, end: null, environment: "lab", source: "synthetic" } }, headers: { origin: WEB } });
   id = (await made.json()).incident.id;
-  await dev.open(id);
+  await dev.open(id, "investigation");
   await dev.getByRole("button", { name: "Run Investigation" }).click();
+  await dev.getByText("What was measured", { exact: true }).first().waitFor({ timeout: 60000 });
+  await dev.at("remediation");
   await dev.getByTestId("recommendation-restart-service").first().waitFor({ timeout: 60000 });
   ok("investigated: the restart of payment-service is recommended", (await dev.getByTestId("recommendation-restart-service").first().innerText()).includes("payment-service"));
-  await owner.open(id);
+  await owner.open(id, "approval");
   await owner.getByRole("button", { name: "Confirm Diagnosis" }).click();
   await owner.locator("#approvals").getByRole("link", { name: "Remediation" }).waitFor();
   await dev.open(id);
   await dev.getByRole("button", { name: /^Request approval: Restart one service/ }).first().click();
-  await dev.badge("PENDING APPROVAL").waitFor();
+  await dev.badge("Pending approval").waitFor();
   ok("the developer requested it and cannot approve", (await dev.button("Approve").count()) === 0);
   await dev.shot("40-live-pending");
   await owner.open(id);
   await owner.getByLabel("Reason (needed)").fill("One service fails, and a restart is short");
   await owner.button("Approve").click();
-  await owner.badge("APPROVED").waitFor();
+  await owner.badge("Approved").waitFor();
   await owner.button("Dry run").click();
-  await owner.getByText("DRY RUN: A SIMULATION").waitFor();
+  await owner.getByText("Dry run: a simulation").waitFor();
   ok("the dry run passed on live telemetry", (await owner.getByTestId("dry-run").innerText()).includes("All conditions are met."));
   await owner.button("Execute…").click();
   await owner.getByLabel(/^Type payment-service/).fill("payment");
@@ -62,11 +65,11 @@ try {
   await owner.getByLabel(/^Type payment-service/).fill("payment-service");
   await owner.shot("41-live-confirm");
   await owner.button("Execute now").click();
-  await dev.badge("EXECUTION IN PROGRESS|COMPLETED").waitFor();
+  await dev.badge("Execution in progress|Completed").waitFor();
   ok("the developer's page shows the execution by itself", true);
   await dev.shot("42-live-executing");
   } else { await dev.open(id); await owner.open(id); }
-  await owner.badge("COMPLETED").waitFor({ timeout: 90000 });
+  await owner.badge("Completed").waitFor({ timeout: 90000 });
   const e = await owner.getByTestId("execution").innerText();
   ok("executed, and not called a recovery", e.includes("Done.") && e.includes("This is not a recovery"));
   ok("the recovery check waits for the telemetry", await owner.button(/^Recovery check possible in/).isDisabled());
@@ -75,11 +78,11 @@ try {
   await owner.button("Check recovery").click();
   await owner.getByTestId("recovery").waitFor({ timeout: 60000 });
   const t = await owner.getByTestId("recovery").innerText();
-  ok("recovered, from telemetry", /✓\s*RECOVERED/.test(t));
+  ok("recovered, from telemetry", /✓\s*Recovered/.test(t));
   console.log(t.split("\n").slice(0, 6).join(" | "));
   await owner.shot("44-live-recovered");
   await owner.locator(`${box} summary`, { hasText: "History of all incidents" }).click();
-  await owner.locator(`${box} [aria-label="Execution history"] tbody tr`).first().waitFor();
+  await owner.locator(`${box} [aria-label^="Execution history"] tbody tr`).first().waitFor();
   await owner.shot("45-live-history");
   const phone = await as(set.DEMO_OWNER, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await phone.open(id);

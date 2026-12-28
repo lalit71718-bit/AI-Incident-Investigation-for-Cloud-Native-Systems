@@ -35,27 +35,8 @@ export type SavedRun = {
   run: RunInfo & { model?: string | null; steps?: { name: string; detail: string }[]; hypotheses?: unknown[]; note: string | null; decisions: { at: string; action: string; detail: string; actor: string }[] };
   snapshot: { engine: string; readAt: string; savedAt: string; bytes: number; sha256: string; checksumOk: boolean; content: Snapshot | null } | null;
   lateRecords: number | null;
-  opinions?: Opinion[]; // newest first
-  gemini?: { available: boolean; model: string; mostPerRun: number }; // both absent while the API is still an earlier version
   telemetry?: unknown[] | null; // the lines of a reported incident, which has no snapshot
 };
-
-// ---------- second opinion of Gemini ----------
-
-export type OpinionCause = { service: string; known: boolean; failure: string; confidence: "low" | "medium" | "high"; explanation: string; evidence: string[]; invented: string[]; figures: string[]; status: "supported" | "partly" | "unsupported" };
-export type Opinion = {
-  id: string; at: string; by: string; state: "answered" | "unusable" | "failed"; model: string; servedModel: string | null; tokensIn: number | null; tokensOut: number | null; tokensThinking: number | null; latencyMs: number; requests: number; retries: number;
-  sent: { items: number; available: number; characters: number }; error: string | null;
-  opinion: { answer: string; causes: OpinionCause[]; summary: string; evidence: string[]; invented: string[]; figures: string[]; doubts: { text: string; evidence: string[]; invented: string[]; figures: string[] }[]; nextCheck: string } | null;
-  agreement: { result: string; text: string; rules: { answer: string; causes: [service: string, failure: string][] } } | null;
-};
-/** The words of opinion.compare() in the backend. */
-export const AGREEMENT: Record<string, { label: string; good: boolean }> = {
-  same: { label: "✓ SAME ANSWER AS THE RULES", good: true }, "same-service": { label: "SAME SERVICE, OTHER FAILURE", good: true }, partly: { label: "PARTLY THE SAME", good: false }, different: { label: "≠ DIFFERENT FROM THE RULES", good: false },
-  "only-gemini": { label: "ONLY GEMINI NAMES A CAUSE", good: false }, "only-rules": { label: "GEMINI NAMES NO CAUSE", good: false }, "no-cause": { label: "NEITHER NAMES A CAUSE", good: false }, unsupported: { label: "✕ EVIDENCE DOES NOT HOLD", good: false },
-};
-export const OPINION_CHECK: Record<OpinionCause["status"], string> = { supported: "✓ CITED EVIDENCE EXISTS", partly: "! PARTLY SUPPORTED", unsupported: "✕ NO REAL EVIDENCE" };
-export const FAILURE: Record<string, string> = { errors: "answers with errors", slow: "is slow", "not reachable": "is not reachable", cpu: "needs too much CPU", memory: "runs out of memory", other: "has another kind of fault" };
 
 // ---------- evidence items ----------
 

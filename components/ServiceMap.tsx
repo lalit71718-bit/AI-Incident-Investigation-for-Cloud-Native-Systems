@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Tone } from "@/lib/workbenchView";
+import { Table } from "./workbench/ui";
 
 type Node = { service: string; status: "trouble" | "ok" | "no-data"; reasons: string[]; evidence: string[]; changed: boolean; role?: string; tone?: Tone }; // role and tone: the impact found in stored telemetry
 type Edge = { from: string; to: string; calls: number; errors: number; maxMs: number | null; evidence?: string[] };
@@ -13,7 +14,7 @@ const LOOK: Record<Tone, { fill: string; stroke: string; dash?: string; dark?: b
   cause: { fill: "var(--color-text-primary)", stroke: "var(--color-text-primary)", dark: true }, direct: { fill: "var(--color-error-muted)", stroke: "var(--color-text-error)" }, indirect: { fill: "var(--ui-bad-soft)", stroke: "var(--color-text-error)" }, possible: { fill: "var(--color-background-popover)", stroke: "var(--color-text-error)", dash: "5 4" },
   separate: { fill: "var(--color-background-popover)", stroke: "var(--color-text-primary)", dash: "2 3" }, ok: { fill: "var(--color-background-popover)", stroke: "var(--color-border-control)" }, unknown: { fill: "var(--color-on-accent)", stroke: "var(--color-icon-secondary)", dash: "5 4" },
 };
-const W = 156, H = 62, GAP_X = 46, GAP_Y = 30;
+const W = 168, H = 66, GAP_X = 58, GAP_Y = 34;
 
 // Columns run from callers (left) to the services they call (right). The pass limit keeps call cycles from looping forever.
 function layout(nodes: Node[], edges: Edge[]) {
@@ -53,23 +54,20 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
   const main = useMemo(() => drawn.find((n) => n.tone === "cause") ?? drawn.find((n) => map?.deepest.includes(n.service)), [drawn, map]);
   useEffect(() => { // on a phone the map is wider than the screen: start at the cause, not at the first caller
     const p = main && pos.get(main.service), el = box.current;
-    if (el && p && el.scrollWidth > el.clientWidth) el.scrollLeft = p.x + W / 2 - el.clientWidth / 2;
-  }, [main, pos]);
+    const drawing = el?.querySelector("svg");
+    if (el && p && drawing && el.scrollWidth > el.clientWidth) el.scrollLeft = ((p.x + W / 2) * drawing.getBoundingClientRect().width) / width - el.clientWidth / 2;
+  }, [main, pos, width]);
   const node = map?.nodes.find((n) => n.service === picked);
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="panel-header font-display text-xl">Service map</h2>
-        {map && map.source !== "none" && <span className="badge">{map.source === "measured" ? details ? "Calls proven by traces" : "Calls recorded with the incident" : "Calls inferred, incomplete"}</span>}
-      </div>
       {!hasResult && <p className="mt-2 text-sm text-ui-ink2">Run an investigation to see which services call each other and where the failures are.</p>}
       {hasResult && !map && <p className="mt-2 text-sm text-ui-ink2">The service map needs the AEGIS backend.</p>}
       {map && map.edges.length === 0 && <p className="mt-2 text-sm text-ui-ink2">This incident has no information about which service called which, so no map can be drawn.</p>}
       {map && map.edges.length > 0 && (
         <>
-          <p className="mt-2 text-sm">
-            {details ? <>The labels show what the stored requests prove. Failures travel from the called service back to its callers.</> : map.source === "inferred" ? (
+          <p className={details ? "hidden" : "text-[15px] leading-relaxed"}>
+            {details ? null : map.source === "inferred" ? (
               <>This incident was collected before service calls were recorded. These links come from request names only, so some are missing.</>
             ) : map.deepest.length > 0 ? (
               <>The trouble goes as deep as <b>{map.deepest.join(", ")}</b>: problems show there, but not in anything it calls. This is a hint, not a diagnosis.</>
@@ -77,10 +75,10 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
               <>No single end point of the trouble stands out.</>
             )}
           </p>
-          <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+          <div className="mt-4 grid gap-4">
           <div className="min-w-0">
-          <div ref={box} className="overflow-x-auto rounded-2xl border border-ui-line bg-ui-well p-3 [&_svg]:my-4" tabIndex={0} role="group" aria-label="Service map, scrolls sideways">
-            <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="mx-auto block" style={{ width: "100%", height: "auto", minWidth: Math.round(width * 0.8), maxWidth: Math.round(width * 1.15) }}>
+          <div ref={box} className="overflow-x-auto rounded-xl border border-ui-line bg-ui-well p-3 [&_svg]:my-4" tabIndex={0} role="group" aria-label="Service map, scrolls sideways">
+            <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="mx-auto block" style={{ width: "100%", height: "auto", minWidth: Math.round(width * 0.8), maxWidth: Math.round(width * 1.25) }}>
               <defs>
                 {[["ok", "var(--color-icon-secondary)"], ["bad", "var(--color-text-error)"]].map(([id, fill]) => (
                   <marker key={id} id={`arrow-${id}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8z" fill={fill} /></marker>
@@ -128,20 +126,19 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
               })}
             </svg>
           </div>
-          <p className="mt-2 text-xs text-ui-ink2">Arrows point from the caller to the service it calls. Thick red arrows had failed calls. Select a service for details.<span className="sm:hidden"> Move the map sideways to see every service.</span></p>
+          <p className="mt-2 text-[13px] text-ui-ink2">An arrow points from a service to the one it calls. Red arrows had failed calls.{map.source === "measured" ? details ? " Every call is proven by traces." : " The calls were recorded with the incident." : " The calls are inferred and incomplete."} Select a service for details.<span className="sm:hidden"> Move the map sideways to see every service.</span></p>
           </div>
           <div className="min-w-0">
           {!node && (
-            <div className="rounded-2xl border border-dashed border-ui-line2 p-4 text-sm">
-              <p className="font-display text-base">Ask a service</p>
-              <p className="mt-1 text-ui-ink2">Select a service in the map. What is known about it appears here, with the evidence behind it.</p>
-              {main && <button type="button" onClick={() => setPicked(main.service)} className="btn-secondary mt-3 text-sm">Why {main.service}?</button>}
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl border border-dashed border-ui-line2 px-5 py-4 text-[15px]">
+              <p className="min-w-0 leading-relaxed"><b>Ask a service.</b> <span className="text-ui-ink2">Select one in the map. What is known about it appears here, with the evidence behind it.</span></p>
+              {main && <button type="button" onClick={() => setPicked(main.service)} className="btn-secondary text-sm">Why {main.service}?</button>}
             </div>
           )}
-          {node && <div className="flex items-center justify-between gap-3 rounded-t-2xl border border-b-0 border-ui-line bg-ui-field px-4 pt-3"><span className="text-[13px] font-semibold text-ui-ink2">Selected service</span><button type="button" onClick={() => setPicked(null)} className="btn-quiet px-1 text-sm">Close</button></div>}
-          {node && details && <div className="rounded-b-2xl border border-t-0 border-ui-line bg-ui-field px-4 pb-4 text-sm leading-relaxed" role="status">{details(node.service)}</div>}
+          {node && <div className="flex items-center justify-between gap-3 rounded-t-xl border border-b-0 border-ui-line bg-ui-field px-5 pt-3"><span className="text-[13px] font-semibold text-ui-ink2">Selected service</span><button type="button" onClick={() => setPicked(null)} className="btn-quiet px-1 text-sm">Close</button></div>}
+          {node && details && <div className="rounded-b-xl border border-t-0 border-ui-line bg-ui-field px-5 pb-5 pt-1 text-[15px] leading-relaxed" role="status">{details(node.service)}</div>}
           {node && !details && (
-            <div className="rounded-b-2xl border border-t-0 border-ui-line bg-ui-field px-4 pb-4 text-sm leading-relaxed" role="status">
+            <div className="rounded-b-xl border border-t-0 border-ui-line bg-ui-field px-4 pb-4 text-sm leading-relaxed" role="status">
               <p className="font-bold">{node.service}{node.service === diagnosed ? " (the selected diagnosis)" : ""}</p>
               <p className="mt-1">{node.reasons.length ? `Signs of trouble: ${node.reasons.join(", ")}.` : node.status === "ok" ? "No sign of trouble in its telemetry." : "No telemetry was collected from this service."}</p>
               {node.evidence.length > 0 && (
@@ -153,14 +150,13 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
           )}
           </div>
           </div>
-          <details className="mt-3 text-xs">
-            <summary className="cursor-pointer font-semibold">All calls as a table</summary>
-            <div className="overflow-x-auto"><table className="font-mono-ui mt-2 w-full max-w-2xl text-left">
-              <thead><tr><th scope="col" className="p-1">Caller</th><th scope="col" className="p-1">Called</th><th scope="col" className="p-1">Calls</th><th scope="col" className="p-1">Failed</th><th scope="col" className="p-1">{cite ? "Evidence" : "Slowest"}</th></tr></thead>
-              <tbody>{map.edges.map((e) => <tr key={`${e.from}>${e.to}`}><td className="p-1">{e.from}</td><td className="p-1">{e.to}</td><td className="p-1">{e.calls}</td><td className="p-1">{e.errors}</td><td className="p-1">{cite ? cite(e.evidence ?? []) : e.maxMs == null ? "n/a" : `${e.maxMs} ms`}</td></tr>)}</tbody>
-            </table></div>
+          <details className="mt-5 border-t border-ui-line pt-4" open>
+            <summary className="w-fit cursor-pointer text-[15px] font-semibold">All calls</summary>
+            <div className="mt-3 overflow-hidden rounded-xl border border-ui-line"><Table label="All calls" head={["Caller", "Calls", "How often", "Failed", cite ? "Evidence" : "Slowest"]} min="36rem">
+              {map.edges.map((e) => <tr key={`${e.from}>${e.to}`}><th scope="row">{e.from}</th><td>{e.to}</td><td className="figure">{e.calls.toLocaleString("en")}</td><td className={`figure ${e.errors ? "font-semibold text-ui-bad" : ""}`}>{e.errors.toLocaleString("en")}{e.errors > 0 && e.calls > 0 && ` (${Math.round((e.errors / e.calls) * 100)}%)`}</td><td>{cite ? cite(e.evidence ?? []) : e.maxMs == null ? "Not known" : `${e.maxMs} ms`}</td></tr>)}
+            </Table></div>
           </details>
-          {loose.length > 0 && <p className="mt-2 text-xs text-ui-ink2">Not linked to any recorded call: {loose.map((n) => n.service).join(", ")}.</p>}
+          {loose.length > 0 && <p className="mt-3 text-sm text-ui-ink2">Not linked to any recorded call: {loose.map((n) => n.service).join(", ")}.</p>}
         </>
       )}
     </>

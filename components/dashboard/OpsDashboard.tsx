@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { hrefOf, type PageId } from "../workbench/pages";
 import { makeApi } from "@/lib/api";
 import type { HistoryRun, RemediationView } from "@/lib/remediation";
 import { ago, type Overview, type Series } from "@/lib/telemetryView";
@@ -24,17 +25,17 @@ const lasted = (ms: number) => { const s = Math.round(ms / 1000); return s < 90 
 
 /** Where an incident stands and what a person has to do next: read from the saved decisions, never guessed. */
 function stand(i: Incident, view: RemediationView | null, runs: number): Case {
-  const href = `/workbench?incident=${encodeURIComponent(i.id)}`, make = (state: string, tone: Tone, next: string | null, part = "", repairedAt: string | null = null): Case => ({ ...i, state, tone, next, href: href + part, view, repairedAt });
-  if (!i.scope && runs) return make("Investigated", "quiet", null); // reported as text: there is no repair to follow
+  const make = (state: string, tone: Tone, next: string | null, page: PageId = "incident", repairedAt: string | null = null): Case => ({ ...i, state, tone, next, href: `${hrefOf(page)}?incident=${encodeURIComponent(i.id)}`, view, repairedAt });
+  if (!i.scope && runs) return make("Investigated", "quiet", null, "investigation"); // reported as text: there is no repair to follow
   if (!view?.investigationId) return make("Not investigated", "bad", "Run the investigation");
   const last = view.requests.at(-1), check = last?.verifications.at(-1)?.verdict;
-  if (last?.state === "pending") return make("Waits for an approval", "warn", "Approve or reject the action", "#remediation");
-  if (last?.state === "approved") return make("Approved, not executed", "warn", "Execute the action", "#remediation");
-  if (last?.state === "executing") return make("Repair is running", "warn", null, "#remediation");
-  if (check === "recovered") return make("Recovered", "good", null, "#remediation", last?.execution?.endedAt ?? null);
-  if (last?.execution) return make(check ? "Not recovered" : "Recovery not checked", check ? "bad" : "warn", check ? "Choose another action" : "Check the recovery", "#remediation");
-  if (view.diagnosis === "confirmed" || view.diagnosis === "corrected") return make("Cause confirmed", "warn", "Choose an action", "#remediation");
-  return make("Cause needs a review", "warn", "Confirm, correct or reject the cause", "#approvals");
+  if (last?.state === "pending") return make("Waits for an approval", "warn", "Approve or reject the action", "remediation");
+  if (last?.state === "approved") return make("Approved, not executed", "warn", "Execute the action", "remediation");
+  if (last?.state === "executing") return make("Repair is running", "warn", null, "remediation");
+  if (check === "recovered") return make("Recovered", "good", null, "remediation", last?.execution?.endedAt ?? null);
+  if (last?.execution) return make(check ? "Not recovered" : "Recovery not checked", check ? "bad" : "warn", check ? "Choose another action" : "Check the recovery", "remediation");
+  if (view.diagnosis === "confirmed" || view.diagnosis === "corrected") return make("Cause confirmed", "warn", "Choose an action", "remediation");
+  return make("Cause needs a review", "warn", "Confirm, correct or reject the cause", "approval");
 }
 
 /** Requests per second of one service, answered and failed (server errors), from its own counters. */

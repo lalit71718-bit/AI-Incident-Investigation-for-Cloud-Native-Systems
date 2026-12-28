@@ -15,7 +15,7 @@ from test_remediation import MIN, SEC, ask, base, decide, dry, execute, investig
 from test_telemetry import fresh, two  # noqa: F401
 from test_tenancy import app  # noqa: F401
 
-from app import alerts, guard, opinion, webhook
+from app import ai_agent, alerts, detection, guard, webhook
 from app.remediation import executor, recommend
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lab"))
@@ -138,7 +138,7 @@ def test_an_investigation_from_before_this_version_still_has_recommendations(bad
     content = shot(a, investigated(a)["investigationId"])
     del content["releases"]
     assert [x["action"]["id"] for x in recommend.build(content)["recommendations"]] == ["restart-service", "rollback-release"]
-    assert not any(i["id"][0] == "V" for i in opinion.lines(content)[0])
+    assert ai_agent.Evidence(content, []).changes == []
 
 
 # ---------- approval, dry run, execution ----------
@@ -373,18 +373,20 @@ def test_the_pipeline_uses_no_shell_and_deletes_no_history():
     assert "shell=" not in text and "os.system" not in text and "filter-branch" not in text and '"origin", f"{new}:refs/heads/main"' in text and text.count('"--force"') == 1  # only its own branch
 
 
-# ---------- Gemini gets the change as evidence ----------
+# ---------- the AI agent gets the change as evidence ----------
 
-def test_gemini_sees_the_change_but_a_change_alone_proves_nothing(bad_release):
+def test_the_agent_sees_the_changed_lines_but_a_change_alone_proves_nothing(bad_release):
     a, _ = bad_release
     content = shot(a, investigated(a)["investigationId"])
-    items, _ = opinion.lines(content)
-    v = next(i for i in items if i["id"] == "V1")
-    assert 'version 1.1.0 went live at -20 s, before it was 1.0.0: "Print the bank name on the receipt"' in v["text"] and "+ bank = method.split" in v["text"] and "\n" not in v["text"] and "@@" not in v["text"]
-    assert 'A line with "release"' in opinion.prompt(content, items) and 'A line with "release"' not in opinion.prompt(content, [i for i in items if i["id"] != "V1"])
-    s = next(i["id"] for i in items if i["id"][0] == "S" and i["service"] == "payment-service" and "DURING" in i["text"])
-    say = lambda ids: opinion.read(json.dumps({"answer": "cause", "causes": [{"service": "payment-service", "failure": "errors", "confidence": "high", "explanation": "x", "evidence": ids}], "summary": "x", "evidence": ids}), content, items)["causes"][0]["status"]  # noqa: E731
-    assert say(["V1", s]) == "supported" and say(["V1"]) == "unsupported"
+    ev = ai_agent.Evidence(content, [])
+    ev.overview()
+    got = ev.use("code_changes", {})["items"][0]
+    assert got["id"] == "V1" and got["minutesBeforeTheStart"] == 0.3 and "+    bank = method.split" in got["changedLines"] and "@@" not in got["changedLines"] and "commit" not in got
+    s = next(i for i, r in ev.seen.items() if r["table"] == "observed" and r["service"] == "payment-service")
+    say = lambda ids: ai_agent.checked({"summary": "x", "causes": [{"service": "payment-service", "kind": "errors", "confidence": "high", "why": "The new version may be related.", "evidence": ids}]}, ev, [])  # noqa: E731
+    good, alone = say(["V1", s]), say(["V1"])
+    assert good["causes"][0]["supported"] and good["namesChange"] and "version 1.1.0 went live less than a minute before the start" in good["causes"][0]["evidence"][0]["text"]
+    assert not alone["causes"][0]["supported"] and alone["causes"][0]["confidence"] == "low"
 
 
 # ---------- the alert ----------
