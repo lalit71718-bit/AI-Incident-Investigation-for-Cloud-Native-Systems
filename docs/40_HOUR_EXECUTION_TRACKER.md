@@ -71,4 +71,4 @@ Implemented and tested on a development machine; nothing is deployed. The owner 
 
 ## Stages 2.3 and 4
 
-Not started. Stage 2.3 is deferred by decision of the owner. See [ROADMAP.md](ROADMAP.md).
+Stage 4 is not started. Stage 2.3 was deferred and then started on 28 December 2026 by decision of the owner: [AI_AGENT.md](AI_AGENT.md). See [ROADMAP.md](ROADMAP.md).

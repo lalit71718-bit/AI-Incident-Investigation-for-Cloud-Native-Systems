@@ -82,7 +82,7 @@ def test_a_malformed_body_is_refused_everywhere(c, test_db_url, name):
 def test_every_address_that_reads_a_body_is_in_the_list(c):
     """A new address has to use the shared check and be added above. Refusing a list shows that it reads JSON."""
     known = {(m, re.sub("INCIDENT|OTHER|accept|" + NOBODY, "*", u)) for m, u in ADDRESSES}
-    no_body = {"/api/webhooks/github/*", "/api/monitoring/github", "/api/monitoring/alerts/test", "/api/monitoring/slack/start", "/api/incidents/*/ack", "/api/orgs/invitations/*/resend", "/api/auth/logout", "/api/evaluate", "/api/telemetry/connections/*/key", "/api/incidents/*/remediation/*/dry-run", "/api/incidents/*/remediation/*/recovery"}
+    no_body = {"/api/webhooks/github/*", "/api/monitoring/github", "/api/monitoring/alerts/test", "/api/monitoring/slack/start", "/api/incidents/*/ack", "/api/incidents/*/agent", "/api/orgs/invitations/*/resend", "/api/auth/logout", "/api/evaluate", "/api/telemetry/connections/*/key", "/api/incidents/*/remediation/*/dry-run", "/api/incidents/*/remediation/*/recovery"}
     found = {(m, re.sub(r"\{\w+\}", "*", r.path)) for r in c.app.routes for m in getattr(r, "methods", None) or () if m in ("POST", "PUT", "PATCH") and r.path.startswith("/api/") and "/otlp/" not in r.path}
     # The GitHub webhook reads its body only after its signature was checked: test_changes.py
     assert found - {(m, u) for m, u in found if u in no_body} == known

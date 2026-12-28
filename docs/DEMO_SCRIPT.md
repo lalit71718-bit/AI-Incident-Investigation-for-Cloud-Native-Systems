@@ -131,7 +131,7 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 | 1 | 1 | Landing page | "When a cloud system breaks, engineers search logs by hand. An AI can guess fast, but it can also invent a cause. AEGIS shows proof for everything it says." |
 | 2 | 1 | Dashboard | "First we are honest: this page shows what is proven and what is not." |
 | 3 | 1 | Telemetry page | "This is our test shop with four services. It sends logs, metrics and traces all the time. The data is synthetic, and the page says so." |
-| 4 | 1 | As the developer, report the incident in the Workbench | "Payments in our shop have started to fail. A person reports it. AEGIS does not detect it by itself yet." |
+| 4 | 1 | As the developer, report the incident in the Workbench | "Payments in our shop have started to fail. AEGIS also notices this by itself; here a person reports it, so that you see every step." |
 | 5 | 2 | Run Investigation: observed facts, suspected cause, service map | "No AI model here, only fixed rules. Three services have errors, but the trouble starts in payment. The other two are only affected. The confidence is 'medium', because the incident is still going on. After it ends, AEGIS can say 'high'." |
 | 6 | 1 | Click a small label like R1, then the checksum | "Every sentence has proof. This is the original record. The checksum shows that nobody changed it." |
 | 7 | 1 | Owner: Confirm Diagnosis. Developer: Request approval, and show that there is no Approve button. Owner: write a reason, Approve | "AEGIS waits. The developer can ask, but not approve. Another person must confirm the cause and approve the repair." |

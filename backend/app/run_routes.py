@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import body, db, repo
+from . import ai_agent, body, db, repo
 from .core import redact_items
 from .intelligence import related, retrieval, snapshots
 from .intelligence.errors import RunError
@@ -180,6 +180,27 @@ async def decide_related(incident_id: str, other: str, request: Request, ctx: Ct
 
     try:
         return await run_in_threadpool(work)
+    except RunError as e:
+        return refusal(e)
+
+
+@router.get("/incidents/{incident_id}/agent")
+async def agent_report(incident_id: str, ctx: Ctx = Depends(require("read"))):
+    """The newest report of the AI agent about this incident."""
+    def work():
+        with db.read() as conn:
+            return ai_agent.state(conn, ctx.org_id, _incident(conn, ctx, incident_id))
+
+    return await run_in_threadpool(work)
+
+
+@router.post("/incidents/{incident_id}/agent")
+async def ask_agent(incident_id: str, ctx: Ctx = Depends(require("investigate"))):
+    """Starts it in the background; the page asks for the result."""
+    try:
+        if "\x00" in incident_id:
+            raise _bad("Not found.", 404)
+        return JSONResponse({"id": await run_in_threadpool(ai_agent.start, ctx.org_id, incident_id, ctx.email or repo.ACTOR)}, status_code=202)
     except RunError as e:
         return refusal(e)
 

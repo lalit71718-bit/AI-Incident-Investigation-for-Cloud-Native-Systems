@@ -12,6 +12,7 @@ import { EvidenceStorage } from "./EvidenceStorage";
 import { EvidencePanel } from "./EvidencePanel";
 import { CHECK_LABEL, SopPanel, type Check, type SopStep } from "./SopPanel";
 import { ServiceMap, type ServiceMapData } from "./ServiceMap";
+import { AiAgent } from "./AiAgent";
 import { CodeChanges } from "./CodeChanges";
 import { IncidentOverview, type Incident } from "./IncidentOverview";
 import { ImpactList, IncidentTimeline } from "./IncidentTimeline";
@@ -61,8 +62,8 @@ type Result = {
 };
 type Step = { name: string; detail: string };
 
-const nav = ["Incidents", "Overview", "Investigation", "Approvals", "Remediation", "Service map", "Timeline", "Evidence", "Related", "Evaluation"];
-const TELEMETRY_ONLY = new Set(["Remediation", "Timeline", "Related"]);
+const nav = ["Incidents", "Overview", "AI agent", "Investigation", "Approvals", "Remediation", "Service map", "Timeline", "Evidence", "Related", "Evaluation"];
+const TELEMETRY_ONLY = new Set(["AI agent", "Remediation", "Timeline", "Related"]);
 
 /** A saved run in the form of every other result, so that the page needs no second way to show it. */
 function resultOf(d: SavedRun): Result | null {
@@ -385,7 +386,7 @@ export function Workbench({ user = null, org = null, orgs = [], start }: { user?
             <button type="button" onClick={run} disabled={loading || !sel || !can("investigate")} className="btn-primary mt-5 text-sm disabled:opacity-60">
               {loading ? "Investigating…" : "Run Investigation"}
             </button>
-            {incident?.scope ? <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Stored telemetry is investigated with fixed rules. Nothing is sent to an AI model.</p> : geminiConfigured && (
+            {incident?.scope ? <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">This investigation uses fixed rules and sends nothing to an AI model. The AI agent below is separate.</p> : geminiConfigured && (
               <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Running sends this incident&apos;s redacted alerts and telemetry to Google Gemini on a free tier, where inputs may be used by Google to improve its products.</p>
             )}
             {error && <p role="alert" className="mt-3 text-sm font-semibold">{error}</p>}
@@ -400,6 +401,8 @@ export function Workbench({ user = null, org = null, orgs = [], start }: { user?
           <section id="overview" aria-label="Overview" className="panel min-w-0 p-6 xl:col-span-2">
             {incident ? <IncidentOverview incident={incident} company={org?.name ?? null} runs={runs} saved={saved} gate={gate} entries={entries} pasted={result && !incident.scope ? result.telemetry.length : null} busy={loading || opening} onRun={(id) => loadRuns(sel, id)} onIt={backend && incident.source === "submitted" && can("investigate") ? takeIt : undefined} changes={backend && incident.source === "submitted" ? <CodeChanges key={incident.id} api={api} id={incident.id} tick={runs?.[0]?.id ?? ""} /> : null} /> : <p className="text-sm">{error ? "No incident is loaded." : "Loading…"}</p>}
           </section>
+
+          {backend && incident?.scope && incident.source === "submitted" && <AiAgent key={incident.id} api={api} id={incident.id} newest={runs?.[0]?.id ?? ""} canAsk={can("investigate")} />}
 
           <section id="investigation" className="panel min-w-0 p-6 xl:col-span-2">
             <h2 className="panel-header font-display text-xl">Investigation</h2>

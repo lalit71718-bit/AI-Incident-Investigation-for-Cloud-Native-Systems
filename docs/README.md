@@ -10,6 +10,8 @@ Start with the [main README](../README.md). **Current** documents describe the a
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Diagrams: the way of an incident, the parts, the data, the evaluation |
 | [TELEMETRY.md](TELEMETRY.md) | How logs, metrics and traces arrive; limits; way back for migrations 008 and 009 |
 | [TELEMETRY_INVESTIGATIONS.md](TELEMETRY_INVESTIGATIONS.md) | Rule-based investigation: answers, impact, timeline, evidence, related incidents |
+| [AI_AGENT.md](AI_AGENT.md) | The AI agent: how it works, what it cannot do, results |
+| [MONITORING.md](MONITORING.md) | Live checks, automatic detection, code changes, alerts |
 | [STAGE_3_REMEDIATION.md](STAGE_3_REMEDIATION.md) | Recommendation, approval, dry run, execution, recovery check, report |
 | [API.md](API.md) | All addresses of the backend and who may use them |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Where AEGIS runs and how the services are set up |

@@ -3,7 +3,8 @@
     PYTHONPATH=backend:backend/tests backend/.venv/bin/python lab/benchmark/detect.py [--new] [--out FILE] [ids...]
 
 Needs the test database (docker compose up -d db) and makes its own throwaway database there; no message is sent. Without --new it replays the ten known
-scenarios, which existed while the rules were written. --new replays other shops, weaker faults and long healthy times. All of it is synthetic."""
+scenarios, which existed while the rules were written. --new replays other shops, weaker faults and long healthy times. All of it is synthetic.
+--agent also asks the AI agent (real requests to Gemini, needs GEMINI_API_KEY) about every incident, without telling it what the rules found."""
 import argparse
 import json
 import os
@@ -42,13 +43,30 @@ NEW = [
 ]
 
 
+ZOO = {"gate": {"basket-api": {"ledger": {"db:mongodb": {}}, "stamp-svc": {}}, "atlas": {"tiles": {}}}}
+MS = {"gate": 9, "basket-api": 14, "ledger": 11, "db:mongodb": 4, "stamp-svc": 30, "atlas": 18, "tiles": 40}
+_third = lambda name, faults: _new(name, 420, faults, tree=ZOO, own=MS)  # noqa: E731
+UNSEEN = [  # a third shop. U1 and U2 were seen once while the instructions of the AI agent were changed; U3 to U8 were not
+    _third("U1-ledger-errors", [("ledger", "errors", 420, {"share": 0.35})]),
+    _third("U2-tiles-slow", [("tiles", "slow", 420, {"extra_ms": 1200, "share": 0.6})]),
+    _third("U3-stamp-down", [("stamp-svc", "down", 420, {})]),
+    _third("U4-mongodb-down", [("db:mongodb", "down", 420, {})]),
+    _third("U5-atlas-memory", [("atlas", "memory", 420, {"level": 0.96})]),
+    _third("U6-basket-errors-and-tiles-slow", [("basket-api", "errors", 420, {"share": 0.3}), ("tiles", "slow", 420, {"extra_ms": 2500})]),
+    _third("U7-basket-slow", [("basket-api", "slow", 420, {"extra_ms": 900})]),
+    _third("U8-gate-errors", [("gate", "errors", 420, {"share": 0.25})]),
+]
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("ids", nargs="*")
     p.add_argument("--new", action="store_true")
+    p.add_argument("--unseen", action="store_true")
     p.add_argument("--out")
+    p.add_argument("--agent", action="store_true")
     a = p.parse_args()
-    todo = NEW if a.new else json.loads((HERE / "scenarios.json").read_text(encoding="utf-8"))["scenarios"]
+    todo = UNSEEN if a.unseen else NEW if a.new else json.loads((HERE / "scenarios.json").read_text(encoding="utf-8"))["scenarios"]
     todo = [s for s in todo if not a.ids or s["id"] in a.ids]
 
     import psycopg
@@ -57,10 +75,12 @@ def main() -> None:
     from render import render
     from throwaway import database
 
-    from app import alerts, config, db, detection, guard, main as web_app
+    from app import ai_agent, alerts, config, db, detection, guard, main as web_app
     from app.intelligence import retrieval, scope
 
-    build, rows = scope.build, []
+    build, rows, source = scope.build, [], "synthetic" if a.agent else "live"
+    detection._ask_agent = lambda s, tell: None  # asked below, after the detection was measured
+    os.environ["AEGIS_GEMINI_DAILY_CAP"] = "100000"
     os.environ |= {"AEGIS_REQUIRE_AUTH": "1", "AEGIS_TELEMETRY_MAX_RECORDS": "1000000", "AEGIS_TELEMETRY_MAX_MB": "3000", "AEGIS_TELEMETRY_TOTAL_MB": "4000"}
     guard.limiter.check = guard.limiter.check_all = guard.check_rate = lambda *a, **k: 0
     web_app.DATA_DIR = pathlib.Path("/nonexistent")
@@ -79,8 +99,8 @@ def main() -> None:
             web.post("/api/auth/signup", json={"name": "Replay", "email": "replay@example.com", "password": "only-for-this-replay"})
             for s in todo:
                 org = web.post("/api/orgs", json={"name": f"Replay {s['id']}"}).json()["org"]["id"]
-                h, k = {"x-aegis-org": org}, (org, "bench", "live")
-                key = web.post("/api/telemetry/connections", json={"name": "replay", "environment": "bench", "source": "live"}, headers=h).json()["key"]
+                h, k = {"x-aegis-org": org}, (org, "bench", source)
+                key = web.post("/api/telemetry/connections", json={"name": "replay", "environment": "bench", "source": source}, headers=h).json()["key"]
                 start = detection._now().replace(microsecond=0) - timedelta(seconds=s["incident_s"] + 90)
                 for signal, requests in render(s, int(start.timestamp()) * 10**9, "bench").items():
                     for r in requests:
@@ -104,6 +124,11 @@ def main() -> None:
                 causes = sorted({x.split(": ", 1)[1].split(" (")[0].replace("the database ", "db:") for _, lines in sent for x in lines if x.startswith("Suspected cause: ")})
                 rows.append({"id": s["id"], "faults": [f"{f['service']} {f['kind']}" for f in s["faults"]], "wanted": sorted(c["service"] for c in s["expected"]["causes"]), "opened_after_s": opened, "incidents": [f"{i['severity']}: {i['title']}" for i in mine], "causes": causes,
                              "messages": [m[0] for m in sent], "looks": looks, "slowest_look_s": round(slowest, 2)})
+                if a.agent and mine:
+                    ai_agent.start(org, mine[0]["id"], "benchmark")
+                    while (r := web.get(f"/api/incidents/{mine[0]['id']}/agent", headers=h).json()["last"])["state"] == "running":
+                        time.sleep(1)
+                    rows[-1]["agent"] = {"model": r["model"], "requests": r["requests"], "problem": r["problem"]} | (r["report"] or {})
                 print(json.dumps(rows[-1]), flush=True)
     if a.out:
         pathlib.Path(a.out).write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")

@@ -5,7 +5,7 @@
 - One environment has at most one open incident. A service that joins later is added to it; a separate second cause is told again.
 - "Normal" is the half hour before. While an incident is open, normal stays the time before it, so that a long fault does not become normal.
 - Which environments send data is remembered from the intake, so that a database without data is not asked and can sleep.
-- It never repairs anything. The cause it names is a suspicion from fixed rules, without an AI model."""
+- It never repairs anything. The cause it names is a suspicion from fixed rules, without an AI model; the AI agent (ai_agent.py) looks at the incident afterwards."""
 from __future__ import annotations
 
 import asyncio
@@ -19,7 +19,7 @@ from types import SimpleNamespace
 
 from starlette.concurrency import run_in_threadpool
 
-from . import alerts, changes, db, repo
+from . import ai_agent, alerts, changes, db, repo
 from .core import redact
 from .intelligence import anomalies, dependencies, retrieval, run as runs, scoring
 from .intelligence.errors import RunError
@@ -285,6 +285,17 @@ def _open(s: Stream, signs: list[Sign], causes: list[str], at: datetime) -> None
     lines = _investigate(s) + _changed(s)
     if severity in alerts.LOUD:
         alerts.later(alerts.send, s.org, s.incident, f"{severity.capitalize()}: {title}", alerts_lines(s, [*seen[:3], *lines, "Nobody is working on it yet. Open it and choose \"I'm on it\"."]))
+    _ask_agent(s, severity in alerts.LOUD)
+
+
+def _ask_agent(s: Stream, tell: bool) -> None:
+    """The AI agent answers later, in a second message. Without it nothing is missing: the alarm is already out."""
+    try:
+        ai_agent.start(s.org, s.incident, ACTOR, told=tell)
+    except RunError as e:
+        log.info("ai agent not started: %s", e.code)
+    except Exception as e:  # noqa: BLE001
+        log.warning("ai agent not started: %s", type(e).__name__)
 
 
 def alerts_lines(s: Stream, lines: list[str]) -> list[str]:

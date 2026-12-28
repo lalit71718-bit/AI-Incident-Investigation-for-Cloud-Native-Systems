@@ -42,25 +42,22 @@ def _delay(attempt: int, retry_after: str | None) -> float:
     return min(BASE_DELAY_S * 2**attempt, MAX_DELAY_S)
 
 
-def call_gemini(prompt: str, key: str, model: str, *, client: httpx.Client | None = None, sleep=time.sleep) -> GeminiReply:
+def post(body: dict, key: str, model: str, *, client: httpx.Client | None = None, sleep=time.sleep, attempts: int = MAX_ATTEMPTS, timeout: float = 60) -> tuple[dict, GeminiReply]:
+    """Sends one request, again after 429, 5xx or a network error. The answer as Google sent it, and what it cost."""
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     own = client is None
-    client = client or httpx.Client(timeout=60)
+    client = client or httpx.Client(timeout=timeout)
     retries, waited, statuses, calls = 0, 0.0, [], []
     try:
-        for attempt in range(MAX_ATTEMPTS):
+        for attempt in range(attempts):
             t0 = time.monotonic()
             ms = lambda: round((time.monotonic() - t0) * 1000)  # noqa: E731
             try:
-                res = client.post(
-                    url,
-                    headers={"x-goog-api-key": key},
-                    json={"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1}},
-                )
+                res = client.post(url, headers={"x-goog-api-key": key}, json=body)
             except httpx.TransportError as e:  # network error: treat like a temporary failure
                 statuses.append(0)
                 calls.append(from_rest(model, 0, ms()))
-                if attempt == MAX_ATTEMPTS - 1:
+                if attempt == attempts - 1:
                     raise GeminiError(f"Gemini request failed (network: {type(e).__name__})", 0, retries, waited, calls) from e
                 d = _delay(attempt, None)
                 sleep(d)
@@ -75,18 +72,12 @@ def call_gemini(prompt: str, key: str, model: str, *, client: httpx.Client | Non
                     e.calls = [*calls, from_rest(model, 200, took, None, res.headers)]
                     raise
                 calls.append(from_rest(model, 200, took, data, res.headers))
-                try:
-                    text = data["candidates"][0]["content"]["parts"][0]["text"]
-                except (KeyError, IndexError, TypeError):
-                    text = None
-                if not text:
-                    raise GeminiError("empty model response", 200, retries, calls=calls)
                 used = calls[-1]["tokens"]
-                return GeminiReply(text, used["input"], used["output"], retries, waited, statuses, calls)
+                return data, GeminiReply("", used["input"], used["output"], retries, waited, statuses, calls)
             statuses.append(res.status_code)
             calls.append(from_rest(model, res.status_code, ms(), None, res.headers))
             if res.status_code == 429 or res.status_code >= 500:
-                if attempt == MAX_ATTEMPTS - 1:
+                if attempt == attempts - 1:
                     raise GeminiError(f"Gemini request failed (HTTP {res.status_code}) after {retries} retries", res.status_code, retries, waited, calls)
                 d = _delay(attempt, res.headers.get("retry-after"))
                 sleep(d)
@@ -98,3 +89,14 @@ def call_gemini(prompt: str, key: str, model: str, *, client: httpx.Client | Non
     finally:
         if own:
             client.close()
+
+
+def call_gemini(prompt: str, key: str, model: str, *, client: httpx.Client | None = None, sleep=time.sleep) -> GeminiReply:
+    data, reply = post({"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1}}, key, model, client=client, sleep=sleep)
+    try:
+        reply.text = data["candidates"][0]["content"]["parts"][0]["text"]
+    except (KeyError, IndexError, TypeError):
+        pass
+    if not reply.text:
+        raise GeminiError("empty model response", 200, reply.retries, calls=reply.calls)
+    return reply

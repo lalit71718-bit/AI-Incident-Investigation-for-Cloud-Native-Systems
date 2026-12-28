@@ -27,6 +27,8 @@ AEGIS answers with three rules: **show the evidence for every claim, say so when
 | Accounts, companies, six roles, invitations by private link | 1 | Every company has its own separate workspace. Emails with the link are [optional](docs/DEPLOYMENT.md#invitation-emails-optional) |
 | Continuous intake of logs, metrics and traces (OpenTelemetry) | 2.1 | One connection key per sender; the Telemetry page shows health, logs, metrics and traces |
 | Investigation of stored telemetry with fixed rules | 2.2 | Suspected cause, service impact, timeline, recovery, related incidents. **No AI model** |
+| **AI agent** (Gemini): what happened, likely cause, next steps, missing data | 2.3 | A second opinion next to the rules; read-only; [synthetic data only](docs/AI_AGENT.md) |
+| Automatic detection in all services, live checks, alerts, code changes from GitHub | | [How it works and what it misses](docs/MONITORING.md) |
 | Saved evidence with a checksum | 2.2 | The database refuses to change or delete it |
 | Recommendation, approval, dry run, execution, recovery check, report | 3 | Execution only for a restart, only in the test shop |
 | Audit log that can only grow | 1 to 3 | With export as CSV or JSON |
@@ -70,7 +72,7 @@ flowchart TB
 | Backend | Python 3.12, FastAPI, psycopg 3 |
 | Database | PostgreSQL; tested on 16.16 and 18.7 |
 | Telemetry | OpenTelemetry (OTLP over HTTP), OpenTelemetry Collector |
-| AI, only for pasted text | Google Gemini, optional Google ADK agent |
+| AI | Google Gemini: the [AI agent](docs/AI_AGENT.md) and pasted text (there with an optional Google ADK agent) |
 | Test environment | Docker Compose: a four-service test shop, Collector, Jaeger |
 | Hosting | Vercel (website), Render (backend), Neon (database) |
 
@@ -101,9 +103,9 @@ Records are kept for 7 days, with exact limits per company. All rules and limits
 
 **Root cause and service impact.** A service whose failures are explained by a service it calls loses points. So AEGIS separates the suspected cause from services that are *directly* or *indirectly* affected, and draws this on the service map. Confidence is a word with reasons, never a probability.
 
-**The engine is deterministic.** It never calls Gemini or any other model: the same saved evidence always gives the same answer. Rules, limits and examples: [TELEMETRY_INVESTIGATIONS.md](docs/TELEMETRY_INVESTIGATIONS.md).
+**The rule engine is deterministic.** It never calls Gemini or any other model: the same saved evidence always gives the same answer. Rules, limits and examples: [TELEMETRY_INVESTIGATIONS.md](docs/TELEMETRY_INVESTIGATIONS.md).
 
-**Pasted text** goes the older way of Stage 1: redaction, one Gemini request (or offline rules), a check in plain code that every cited record exists, and a dry-run text at most. It is not the deferred Stage 2.3. AEGIS uses Gemini's free tier, where Google may use the content to improve its products, so paste only synthetic data.
+**Pasted text** goes the older way of Stage 1: redaction, one Gemini request (or offline rules), a check in plain code that every cited record exists, and a dry-run text at most. It is not the AI agent of Stage 2.3. AEGIS uses Gemini's free tier, where Google may use the content to improve its products, so paste only synthetic data.
 
 ## How a repair works
 
@@ -248,7 +250,7 @@ Copy `.env.example` to `.env` (git ignores it) and fill in only what you need. N
 | `DATABASE_URL` | Backend | PostgreSQL; the default is the local Docker database |
 | `AEGIS_REQUIRE_AUTH` | Backend | `1` requires a login. Always use it on a server |
 | `AEGIS_PUBLIC` | Backend | `1` turns on login and the limits for a public server, and turns off execution |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Backend | Only for pasted text. Without a key, offline rules answer |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Backend | For the AI agent and pasted text. Without a key, only the rules answer |
 | `AEGIS_AGENT` | Backend | `adk` uses the Google ADK agent for pasted text |
 | `AEGIS_WEBHOOK_TOKEN` | Backend | Turns on the Alertmanager webhook |
 | `AEGIS_TELEMETRY_*`, `AEGIS_SNAPSHOT_*` | Backend | Limits for telemetry and saved evidence |
@@ -302,7 +304,7 @@ GitHub Actions runs the secret scan, types, page logic, harness, build and backe
 | 1 | Core Platform | Built. In `main`, which the live site follows, since 28 December 2026 |
 | 2.1 | Better Data Collection | Passed on staging, 110 of 110 checks. In `main` |
 | 2.2 | Investigation Intelligence | Accepted, with the known limitation S05. In `main` |
-| 2.3 | AI Investigation | **Deferred.** Not implemented |
+| 2.3 | AI Investigation | **Started** on 28 December 2026: an AI agent as a second opinion, for synthetic data only. Not accepted yet |
 | 3 | Remediation and Recovery | **Accepted.** In `main`; execution works only with the local test shop |
 | 4 | Production Readiness | **Not started** |
 
