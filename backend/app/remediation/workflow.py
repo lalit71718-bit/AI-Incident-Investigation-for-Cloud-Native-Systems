@@ -77,7 +77,7 @@ def _request(r: dict, runs: list[dict], checks: list[dict], now: datetime) -> di
     dry, real = [x for x in runs if x["kind"] == "dry-run"], next((x for x in runs if x["kind"] == "execution"), None)
     execution = _run(real) if real else None
     if real and real["ended_at"]:
-        w = verify.after_window(real["ended_at"], ACTIONS[r["action_id"]].window_s if r["action_id"] in ACTIONS else 300)
+        w = verify.after_window(real["ended_at"], _window(r["action_id"]))
         execution |= {"watch": w.public() | {"checkFrom": (w.end + verify.ARRIVAL).isoformat()}, "canBeChecked": _touched(_run(real))}
     return {
         "id": str(r["id"]), "investigationId": str(r["investigation_id"]), "hypothesisIndex": r["hypothesis_index"], "action": r["action_id"], "target": r["target"], "environment": r["environment"], "risk": r["risk"],
@@ -264,6 +264,22 @@ def decide(ctx: Ctx, incident: dict, request_id: str, decision: str, reason, rev
 
 # ---------- conditions, dry run, execution ----------
 
+def _busy(conn, org_id: str, environment: str) -> str | None:
+    """Why another change would be too much now. Two changes shortly after each other make the effect of both impossible to judge."""
+    last = conn.execute("""SELECT x.ended_at, q.action_id FROM remediation_runs x JOIN remediation_requests q ON q.id=x.request_id AND q.org_id=x.org_id
+                           WHERE x.org_id=%s AND x.environment=%s AND x.kind='execution' AND (x.state<>'failed' OR x.result->>'attempted'='true') ORDER BY x.started_at DESC LIMIT 1""", (org_id, environment)).fetchone()
+    if not last:
+        return None
+    if not last["ended_at"]:
+        return "Another execution is running in this environment."
+    until = verify.after_window(last["ended_at"], _window(last["action_id"])).end
+    return f"The last execution is still being watched, until {until:%H:%M:%S} UTC. A second change now would make its effect impossible to judge." if until > datetime.now(timezone.utc) else None
+
+
+def _window(action_id: str) -> int:
+    return ACTIONS[action_id].window_s if action_id in ACTIONS else 300
+
+
 def _conditions(ctx: Ctx, incident: dict, r: dict) -> tuple[list[dict], executor.Shop | None]:
     """Everything that must be true right before an action. Only reads: the database, the telemetry and the state of the shop's services."""
     out: list[dict] = []
@@ -279,7 +295,7 @@ def _conditions(ctx: Ctx, incident: dict, r: dict) -> tuple[list[dict], executor
             add("cause", "A person confirmed the cause, and it comes from the newest investigation", True, item["cause"]["title"])
         except RunError as e:
             add("cause", "A person confirmed the cause, and it comes from the newest investigation", False, e.message)
-        last = conn.execute("SELECT state, ended_at, incident_id FROM remediation_runs WHERE org_id=%s AND environment=%s AND kind='execution' AND (state<>'failed' OR result->>'attempted'='true') ORDER BY started_at DESC LIMIT 1", (ctx.org_id, r["environment"])).fetchone()
+        busy = _busy(conn, ctx.org_id, r["environment"])
     allowed = action is not None and action.fits(r["target"])
     can = allowed and action.operation is not None and item["executable"]
     add("allowlist", "The action is on the list of actions that AEGIS may execute", can, f"{action.name}, operation \"{action.operation}\"" if can else item["whyNotExecutable"] or "This action is not on the list any more.")
@@ -302,12 +318,7 @@ def _conditions(ctx: Ctx, incident: dict, r: dict) -> tuple[list[dict], executor
                 window=w.public(), signals=seen)
         except RunError as e:
             add("trouble", "The telemetry of the last minutes still shows the trouble", False, e.message)
-    quiet, why = True, "No other change is running or being watched"
-    if last:
-        until = last["ended_at"] + verify.SETTLE + timedelta(seconds=action.window_s if action else 300) if last["ended_at"] else None
-        if until is None or until > datetime.now(timezone.utc):
-            quiet, why = False, "Another execution is running in this environment." if until is None else f"The last execution is still being watched, until {until:%H:%M:%S} UTC. A second change now would make its effect impossible to judge."
-    add("alone", "No other change runs in this environment, and the last one has been watched to its end", quiet, why)
+    add("alone", "No other change runs in this environment, and the last one has been watched to its end", not busy, busy or "No other change is running or being watched")
     return out, shop
 
 
@@ -384,6 +395,8 @@ def execute(ctx: Ctx, incident: dict, request_id: str, revision, confirm) -> dic
             conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"{ctx.org_id}|remediation|{r['environment']}",))
             r = _change(conn, ctx, incident["id"], request_id, revision)
             _may_run(conn, ctx, incident["id"], r)
+            if busy := _busy(conn, ctx.org_id, r["environment"]):  # again under the lock of the environment: somebody else may have been faster
+                raise _no("already_running", busy)
             _room(conn, ctx)
             conn.execute("UPDATE remediation_requests SET state='executing', revision=revision+1 WHERE id=%s AND org_id=%s", (r["id"], ctx.org_id))
             conn.execute("""INSERT INTO remediation_runs (id,request_id,org_id,incident_id,environment,kind,state,operator,operator_id,started_at,deadline_at,result) VALUES (%s,%s,%s,%s,%s,'execution','running',%s,%s,clock_timestamp(),clock_timestamp() + %s,%s)""",
