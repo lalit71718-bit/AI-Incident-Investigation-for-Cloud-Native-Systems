@@ -15,7 +15,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from . import auth, auth_routes, config, db, guard, org_routes, platform_status, repo, run_routes, telemetry_routes, webhook
+from . import auth, auth_routes, config, db, guard, org_routes, platform_status, remediation_routes, repo, run_routes, telemetry_routes, webhook
 from .core import (
     LIMITS, check_target, check_transition, compare_recovery, gate_state, parse_telemetry_text, redact, redact_items, validate_intake,
 )
@@ -50,6 +50,7 @@ app.include_router(auth_routes.router)
 app.include_router(org_routes.router)
 app.include_router(telemetry_routes.router)
 app.include_router(run_routes.router)
+app.include_router(remediation_routes.router)
 
 
 @app.exception_handler(AccessError)
