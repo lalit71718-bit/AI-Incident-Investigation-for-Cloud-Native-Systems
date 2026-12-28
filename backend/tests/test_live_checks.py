@@ -183,6 +183,23 @@ def test_slack_address_is_checked_and_never_shown_or_logged(app, net, caplog, te
     assert boss.get("/api/monitoring").json()["alerts"]["slack"] is False
 
 
+def test_every_company_has_its_own_slack_group(app, net):  # noqa: F811
+    one, two, none = person(app, "ana", "Blue Bakery"), person(app, "ben", "Rival"), person(app, "cat", "No Slack")
+    other = HOOK.replace("T0000", "T1111")
+    one.patch("/api/monitoring/alerts", json={"slackUrl": HOOK})
+    two.patch("/api/monitoring/alerts", json={"slackUrl": other})
+    seen = lambda: [(u, "Blue Bakery" in json.dumps(m), "Rival" in json.dumps(m)) for u, m in net.slack]  # noqa: E731
+    for boss in (one, two, none):
+        boss.post("/api/incidents", json={"title": "Slow", "alerts": "cart: slow", "severity": "critical"})
+    assert seen() == [(HOOK, True, False), (other, False, True)]
+    net.slack.clear()
+    two.patch("/api/monitoring/alerts", json={"slackUrl": None})
+    for boss in (one, two):
+        boss.post("/api/monitoring/alerts/test")
+    assert seen() == [(HOOK, True, False)]
+    assert join(app, one, "dev", "developer").patch("/api/monitoring/alerts", json={"slackUrl": other}).status_code == 403
+
+
 def test_a_test_alert_goes_only_to_who_asks(app, net):  # noqa: F811
     boss = person(app, "ana", "Blue Bakery")
     join(app, boss, "sam", "sre")

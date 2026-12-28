@@ -14,7 +14,7 @@ AEGIS opens the public addresses of a company as a visitor would. When one stops
 
 - Sent for critical and high incidents, whether a live check, a person or Alertmanager reported them.
 - **Email:** owners, admins, managers and SREs, at most 20 people per incident. The company can switch emails off; each person can stop their own. At most `AEGIS_ALERT_MAIL_PER_DAY` (150) for all companies, counted since the server started.
-- **Slack:** one channel per company through an incoming webhook. AEGIS can post there and read nothing. The address is a secret: it is never returned or logged, but it is stored in the database without encryption of its own.
+- **Slack:** one channel per company, made by its owner or admin and connected on the Monitoring page through an incoming webhook. A company's incidents go only to its own channel. AEGIS can post there and read nothing. The address is a secret: it is never returned or logged, but it is stored in the database without encryption of its own.
 - **I'm on it** in the Workbench shows who works on an incident, and tells Slack once.
 - An alert that fails is not sent again. The reason is in the server log.
 
