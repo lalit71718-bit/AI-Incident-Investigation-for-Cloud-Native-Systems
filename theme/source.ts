@@ -1,0 +1,57 @@
+import { defineTheme } from "@astryxdesign/core/theme";
+
+/**
+ * AEGIS on top of the Astryx design system: porcelain by day, ink by night, one orchid accent.
+ * Every value is a [light, dark] pair. After a change: npx astryx theme build theme/aegis.ts
+ */
+export const aegis = defineTheme({
+  name: "aegis",
+  typography: {
+    scale: { base: 14, ratio: 1.2 },
+    body: { family: "var(--font-sans)", fallbacks: "system-ui, sans-serif" },
+    heading: { family: "var(--font-sans)", fallbacks: "system-ui, sans-serif", weight: "semibold" },
+    code: { family: "var(--font-mono)", fallbacks: "ui-monospace, monospace" },
+  },
+  radius: { base: 4, multiplier: 1 },
+  motion: { tempo: 0.85, character: "crisp" },
+  tokens: {
+    "--color-background-body": ["#f3f2f0", "#120f14"],
+    "--color-background-surface": ["#fcfcfb", "#1a161d"],
+    "--color-background-card": ["#fcfcfb", "#1a161d"],
+    "--color-background-popover": ["#ffffff", "#231e27"],
+    "--color-background-muted": ["#eeecea", "#241f28"],
+    "--color-background-inverted": ["#17131a", "#f3f0f4"],
+    "--color-text-primary": ["#17131a", "#f3f0f4"],
+    "--color-text-secondary": ["#5a545e", "#aba3b0"],
+    "--color-text-disabled": ["#8f8993", "#6d6572"],
+    "--color-text-accent": ["#9b1580", "#f08fdc"],
+    "--color-icon-primary": ["#17131a", "#f3f0f4"],
+    "--color-icon-secondary": ["#6a636e", "#aba3b0"],
+    "--color-icon-accent": ["#9b1580", "#f08fdc"],
+    "--color-accent": ["#17131a", "#f3f0f4"],
+    "--color-on-accent": ["#fcfcfb", "#17131a"],
+    "--color-accent-muted": ["#17131a0d", "#f3f0f414"],
+    "--color-neutral": ["#17131a0f", "#f3f0f41c"],
+    "--color-overlay-hover": ["#17131a0a", "#f3f0f412"],
+    "--color-overlay-pressed": ["#17131a14", "#f3f0f41f"],
+    "--color-track": ["#17131a24", "#f3f0f433"],
+    "--color-skeleton": ["#e3e0e4", "#332d38"],
+    "--color-border": ["#17131a1c", "#f3f0f41f"],
+    "--color-border-emphasized": ["#17131a3d", "#f3f0f447"],
+    "--color-border-control": ["#8c858f", "#7d7583"],
+    "--color-success": ["#1d6b45", "#5fbf8d"],
+    "--color-text-success": ["#1d6b45", "#7fd3a6"],
+    "--color-warning": ["#a86a00", "#e3ad4a"],
+    "--color-text-warning": ["#7a5200", "#ecc06c"],
+    "--color-error": ["#b3261e", "#ff8a7d"],
+    "--color-text-error": ["#9a2318", "#ffa79c"],
+    "--color-success-muted": ["#dcefe4", "#1f3a2c"],
+    "--color-on-success-muted": ["#124a2f", "#a4e3c2"],
+    "--color-warning-muted": ["#f6e7c8", "#3d2f14"],
+    "--color-on-warning-muted": ["#5a3c00", "#f2cf8d"],
+    "--color-error-muted": ["#fae0dc", "#46201c"],
+    "--color-on-error-muted": ["#7a1a12", "#ffc2ba"],
+    "--focus-outline-color": ["#c22fa5", "#f08fdc"],
+    "--shadow-low": "0 1px 2px light-dark(#281c2814, #00000066)",
+  },
+});

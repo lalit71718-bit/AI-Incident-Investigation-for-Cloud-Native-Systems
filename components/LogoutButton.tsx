@@ -13,7 +13,7 @@ export function LogoutButton() {
     }
   }
   return (
-    <button type="button" onClick={logout} disabled={busy} className="btn-secondary !px-4 !py-2 text-xs disabled:opacity-60">
+    <button type="button" onClick={logout} disabled={busy} className="btn-secondary !px-4 !py-2 text-[13px] disabled:opacity-60">
       {busy ? "Signing out…" : "Sign out"}
     </button>
   );

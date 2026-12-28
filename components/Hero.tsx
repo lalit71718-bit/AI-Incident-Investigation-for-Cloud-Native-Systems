@@ -1,132 +1,115 @@
 "use client";
 
-import { useRef } from "react";
-import { HeroScene } from "./HeroScene";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { ShopModel, type Damage } from "./landing/ShopModel";
+import { ABOUT, ROLE_WORD, START, STEPS, WHY, type Proof, type ServiceId } from "./landing/story";
 
-function TopologyArt() {
-  const nodes: [number, number][] = [[30, 40], [90, 25], [150, 55], [60, 100], [125, 110], [175, 120], [100, 70]];
-  const edges = [[0, 6], [1, 6], [2, 6], [3, 6], [4, 6], [2, 5], [4, 5], [0, 3], [1, 2]];
-  return (
-    <svg viewBox="0 0 200 150" className="h-full w-full" aria-hidden="true">
-      <defs>
-        <radialGradient id="tg" cx="50%" cy="50%" r="60%">
-          <stop offset="0" stopColor="#3a1233" stopOpacity="0.9" />
-          <stop offset="1" stopColor="#0a0a0c" />
-        </radialGradient>
-      </defs>
-      <rect width="200" height="150" fill="url(#tg)" />
-      {edges.map(([a, b], i) => (
-        <line key={i} x1={nodes[a][0]} y1={nodes[a][1]} x2={nodes[b][0]} y2={nodes[b][1]} stroke="#e048c4" strokeOpacity="0.45" strokeWidth="0.8" />
-      ))}
-      {nodes.map(([x, y], i) => (
-        <g key={i}>
-          <circle cx={x} cy={y} r={i === 6 ? 9 : 5} fill="#0a0a0c" stroke="#e048c4" strokeWidth="1.2" />
-          {i === 6 && <circle cx={x} cy={y} r="3" fill="#e048c4" />}
-        </g>
-      ))}
-    </svg>
-  );
-}
+const ProofLine = ({ p }: { p: Proof }) => (
+  <li className="grid grid-cols-[6.6rem_minmax(0,1fr)] gap-x-3 border-t border-[rgba(5,5,5,0.12)] py-2 max-sm:grid-cols-1">
+    <span className="text-[13px] text-[rgba(5,5,5,0.68)]">{p.kind}</span>
+    <span className={`break-words text-[13px] leading-snug ${p.kind === "Log line" ? "font-mono-ui" : "font-semibold"}`}>{p.text}</span>
+  </li>
+);
 
-function TraceArt() {
-  const bars: [number, number, number][] = [[10, 0, 180], [28, 14, 120], [46, 30, 70], [64, 30, 100], [82, 62, 60], [100, 80, 90], [118, 92, 40]];
-  return (
-    <svg viewBox="0 0 200 150" className="h-full w-full" aria-hidden="true">
-      <rect width="200" height="150" fill="#0a0a0c" />
-      {bars.map(([y, x, w], i) => (
-        <rect key={i} x={10 + x} y={y} width={w} height="10" rx="3" fill={i === 5 ? "#e048c4" : "#5a2a52"} opacity={i === 5 ? 1 : 0.85} />
-      ))}
-      <line x1="10" y1="0" x2="10" y2="150" stroke="#e048c4" strokeOpacity="0.25" />
-      <line x1="100" y1="0" x2="100" y2="150" stroke="#e048c4" strokeOpacity="0.15" strokeDasharray="3 4" />
-    </svg>
-  );
-}
-
-function WaveArt() {
-  const pts = Array.from({ length: 41 }, (_, i) => {
-    const x = i * 5;
-    const spike = i > 24 && i < 30 ? 38 * Math.sin((i - 24) * 0.9) : 0;
-    const y = 78 + 14 * Math.sin(i * 0.55) + 6 * Math.sin(i * 1.7) - spike;
-    return `${x},${y.toFixed(1)}`;
-  }).join(" ");
-  return (
-    <svg viewBox="0 0 200 150" className="h-full w-full" aria-hidden="true">
-      <rect width="200" height="150" fill="#0a0a0c" />
-      {[30, 60, 90, 120].map((y) => (
-        <line key={y} x1="0" x2="200" y1={y} y2={y} stroke="#e048c4" strokeOpacity="0.1" />
-      ))}
-      <polyline points={pts} fill="none" stroke="#e048c4" strokeWidth="1.8" strokeLinejoin="round" />
-      <polyline points={`${pts} 200,150 0,150`} fill="#e048c4" fillOpacity="0.08" />
-    </svg>
-  );
-}
-
-const cards = [
-  { label: "Service topology", art: <TopologyArt />, tilt: -3 },
-  { label: "Distributed trace", art: <TraceArt />, tilt: 0 },
-  { label: "Telemetry window", art: <WaveArt />, tilt: 3 },
-];
-
+/** The walkthrough of one failed checkout. It only plays saved text: it sends no alert, asks no model and changes nothing. */
 export function Hero() {
-  const ref = useRef<HTMLElement>(null);
+  const [step, setStep] = useState(-1); // -1: not started
+  const [selected, setSelected] = useState<ServiceId | null>(null);
+  const [play, setPlay] = useState(0);
+  const title = useRef<HTMLHeadingElement>(null), stage = useRef<HTMLDivElement>(null);
+  const s = step >= 0 ? STEPS[step] : null;
+  const roles = s?.roles ?? START;
+  const damage: Damage = !s || step === 0 ? "none" : step === STEPS.length - 1 ? "mended" : "broken";
 
-  const onMove = (e: React.PointerEvent) => {
-    const el = ref.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--px", String(((e.clientX - r.left) / r.width - 0.5).toFixed(3)));
-    el.style.setProperty("--py", String(((e.clientY - r.top) / r.height - 0.5).toFixed(3)));
-  };
+  function go(to: number) {
+    setStep(to);
+    setSelected(STEPS[to].focus);
+    if (to === 1) setPlay((n) => n + 1); // the order travels when the telemetry is read
+  }
+  useEffect(() => {
+    if (step < 0) return;
+    title.current?.focus({ preventScroll: true });
+    // On a phone the model comes first, so that the change can be seen.
+    if (window.innerWidth < 1024) stage.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [step]);
+
+  function pick(id: ServiceId) {
+    setSelected((cur) => (cur === id ? null : id));
+  }
 
   return (
-    <section
-      id="top"
-      ref={ref}
-      data-nav-theme="light"
-      onPointerMove={onMove}
-      className="relative isolate flex min-h-[100svh] flex-col items-center justify-center overflow-hidden px-5 pb-16 pt-28 text-center"
-      style={{ ["--px" as string]: 0, ["--py" as string]: 0 }}
-    >
-      <HeroScene />
+    <section id="top" data-nav-theme="light" className="surface-cream relative overflow-hidden px-5 pb-10 pt-20 md:px-10 lg:pb-8">
+      <div id="walkthrough" className="mx-auto grid max-w-[1340px] scroll-mt-20 items-center gap-x-10 gap-y-6 lg:min-h-[calc(100svh-7rem)] lg:grid-cols-[minmax(0,26.5rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,30.5rem)_minmax(0,1fr)]">
+        <div className="min-w-0">
+          <h1 className={`font-display text-balance leading-[1.0] transition-[font-size] duration-200 ${s ? "text-[1.35rem] text-[rgba(5,5,5,0.68)]" : "text-[clamp(2.45rem,4.45vw,3.55rem)]"}`}>
+            Checkout failed. {!s && <br />}Where did it start?
+          </h1>
 
-      <p className="font-mono-ui absolute left-5 top-1/2 hidden -translate-y-1/2 text-[11px] tracking-[0.35em] text-[#050505] [writing-mode:vertical-rl] rotate-180 md:block">
-        LOCALIZE / VERIFY / GOVERN
-      </p>
+          {!s ? (
+            <>
+              <p className="mt-6 max-w-[26rem] text-[1.06rem] leading-relaxed text-[rgba(5,5,5,0.72)]">AEGIS helps on-call engineers trace a failure across services and check the evidence before acting.</p>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <button type="button" onClick={() => go(0)} className="btn-primary">Trace a failed checkout</button>
+                <Link href="/dashboard" className="btn-secondary">Open platform</Link>
+              </div>
+              <p className="mt-8 max-w-[25rem] text-sm leading-relaxed text-[rgba(5,5,5,0.68)]">The model is our own test shop on 28 December 2026. Five services, one of them broke first. Its customers are synthetic, its crash was real.</p>
+            </>
+          ) : (
+            <div className="mt-4">
+              <ol aria-label="Steps of the walkthrough" className="flex gap-1.5">
+                {STEPS.map((x, i) => (
+                  <li key={x.name} className="flex-1">
+                    <button type="button" onClick={() => go(i)} aria-current={i === step ? "step" : undefined} aria-label={`Step ${i + 1}: ${x.name}`} className="group flex h-11 w-full items-center">
+                      <span className={`block h-1.5 w-full rounded-full transition-colors ${i < step ? "bg-[#050505]" : i === step ? "bg-[#e048c4]" : "bg-[rgba(5,5,5,0.16)] group-hover:bg-[rgba(5,5,5,0.4)]"}`} />
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              <p className="text-sm font-semibold text-[rgba(5,5,5,0.68)]">Step {step + 1} of {STEPS.length}: {s.name}</p>
+              <h2 ref={title} tabIndex={-1} className="font-display mt-1.5 text-balance text-[clamp(1.7rem,2.9vw,2.35rem)] leading-[1.08] outline-none">{s.title}</h2>
+              <div aria-live="polite">
+                <p className="mt-3 text-[15px] leading-relaxed text-[rgba(5,5,5,0.78)]">{s.text}</p>
+                <ul className="mt-4">{s.proof.map((p) => <ProofLine key={p.text} p={p} />)}</ul>
+                <p className="border-t border-[rgba(5,5,5,0.12)] pt-3 text-sm leading-relaxed text-[rgba(5,5,5,0.68)]">{s.changed}</p>
+              </div>
+              <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                <button type="button" onClick={() => go(step - 1)} disabled={step === 0} className="btn-secondary !px-4">Back</button>
+                {step < STEPS.length - 1 ? <button type="button" onClick={() => go(step + 1)} className="btn-primary !px-5">Next: {STEPS[step + 1].name}</button> : <Link href="/dashboard" className="btn-primary !px-5">Open platform</Link>}
+                <button type="button" onClick={() => { go(0); }} className="btn-quiet">Replay</button>
+              </div>
+            </div>
+          )}
+        </div>
 
-      <div className="relative z-10 flex gap-3 md:gap-5">
-        {cards.map((c, i) => (
-          <div
-            key={c.label}
-            className="h-32 w-24 overflow-hidden rounded-2xl border border-[#e048c4]/40 bg-[#0a0a0c] shadow-[0_24px_60px_-20px_rgba(224,72,196,0.5)] transition-transform duration-300 hover:-translate-y-2 sm:h-44 sm:w-36 md:h-56 md:w-44"
-            style={{
-              transform: `translate(calc(var(--px) * ${(i - 1) * 14}px), calc(var(--py) * 8px)) rotate(${c.tilt}deg)`,
-            }}
-            title={c.label}
-          >
-            {c.art}
+        <div ref={stage} className={`min-w-0 scroll-mt-20 ${s ? "max-lg:order-first" : ""}`}>
+          <ShopModel roles={roles} damage={damage} selected={selected} play={play} onSelect={pick} />
+          <div className="mx-auto mt-1 max-w-[46rem]">
+            <div className="min-h-[8.4rem] border-t border-[rgba(5,5,5,0.16)] pt-3" role="status">
+              {selected ? (
+                <div className="grid gap-x-8 gap-y-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+                  <div>
+                    <p className="font-display text-base">{selected}<span className="ml-2 font-sans text-[13px] font-semibold tracking-normal text-[rgba(5,5,5,0.68)]">{ROLE_WORD[roles[selected]]}</span></p>
+                    <p className="mt-1 text-sm leading-relaxed text-[rgba(5,5,5,0.78)]">{ABOUT[selected].job} {step >= 1 || roles[selected] === "symptom" ? (step >= 1 ? ABOUT[selected].after : ABOUT[selected].before) : ABOUT[selected].before}</p>
+                  </div>
+                  <div>
+                    {step >= 2 && selected !== "payment-service" && <button type="button" onClick={() => setSelected("payment-service")} className="btn-quiet -mt-2.5 px-0 text-sm">Why payment?</button>}
+                    {step >= 2 && (selected === "payment-service" ? <p className="text-sm leading-relaxed text-[rgba(5,5,5,0.78)]">{WHY}</p> : ABOUT[selected].proof.length ? <ul>{ABOUT[selected].proof.map((p) => <ProofLine key={p.text} p={p} />)}</ul> : <p className="text-sm text-[rgba(5,5,5,0.68)]">There is no finding about this service in the saved example.</p>)}
+                    {step === 1 && <p className="text-sm text-[rgba(5,5,5,0.68)]">Three services report errors. The next step shows which of them fails by itself.</p>}
+                    {step < 1 && <p className="text-sm text-[rgba(5,5,5,0.68)]">Start the trace to see what the telemetry says.</p>}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-x-7 gap-y-2 text-sm text-[rgba(5,5,5,0.72)]">
+                  <span className="flex items-center gap-2"><svg width="34" height="12" aria-hidden="true"><path d="M2 6H30M24 1.5L31 6L24 10.5" fill="none" stroke="#6b6570" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>The order travels to the service that is called</span>
+                  <span className="flex items-center gap-2"><svg width="34" height="12" aria-hidden="true"><path d="M32 7L26 3L19 9L12 4L3 7" fill="none" stroke="#2a1726" strokeWidth="3" strokeLinejoin="round" /></svg>The failure comes back as a crack</span>
+                  <span>Select a service to ask about it.</span>
+                </div>
+              )}
+            </div>
+            <p className="mt-2 text-[13px] font-semibold text-[rgba(5,5,5,0.68)]">Example incident. Synthetic data. Nothing on this page is live or changes a system.</p>
           </div>
-        ))}
-      </div>
-
-      <h1 className="font-display relative z-10 mt-10 max-w-5xl text-[clamp(2.6rem,8.2vw,7.5rem)] uppercase leading-[0.92] text-[#050505]">
-        Incidents built to <span className="text-[#db3fbe]">resolve.</span>
-      </h1>
-
-      <p className="relative z-10 mt-6 max-w-2xl text-balance text-[clamp(0.95rem,1.4vw,1.15rem)] leading-relaxed text-[rgba(5,5,5,0.68)]">
-        Evidence-backed root-cause localization for cloud-native microservices, using Gemini over bounded, redacted
-        telemetry, with a plain-code citation check and mandatory human approval (prototype, dry-run only).
-      </p>
-
-      <div className="relative z-10 mt-9 flex flex-wrap items-center justify-center gap-5">
-        <a
-          href="#overview"
-          className="btn-primary text-sm"
-        >
-          Explore Investigation Flow ↗
-        </a>
-        <a href="#evaluation" className="text-sm font-semibold text-[#050505] underline-offset-8 transition hover:text-[#e048c4] hover:underline">
-          View Evaluation Benchmark
-        </a>
+        </div>
       </div>
     </section>
   );

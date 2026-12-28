@@ -26,7 +26,7 @@ export function EvalTable({ results, className = "" }: { results: EvalResults | 
     <div className={className}>
       <div className="overflow-hidden rounded-2xl border border-[rgba(5,5,5,0.09)]">
         <table className="font-mono-ui w-full text-left text-sm">
-          <thead className="bg-black/5 text-xs uppercase tracking-wider">
+          <thead className="bg-black/5 text-xs uppercase">
             <tr>
               <th scope="col" className="p-3">Metric</th>
               <th scope="col" className="p-3">Raw-log prompt</th>

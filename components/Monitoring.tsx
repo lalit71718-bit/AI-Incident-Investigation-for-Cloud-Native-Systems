@@ -8,10 +8,11 @@ import { SlackGroup, type SlackState } from "./SlackGroup";
 type Check = { id: string; name: string; url: string; state: "up" | "down" | "waiting"; since: string | null; incidentId: string | null; last: { at: string; ok: boolean; ms: number; said: string } | null };
 type Data = { checks: Check[]; canManage: boolean; maxChecks: number; alerts: SlackState & { email: boolean; emailReady: boolean; youGetThem: boolean; muted: boolean } };
 
-const field = "rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fffdf6] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#e048c4] disabled:opacity-60";
-const small = "!px-4 !py-2 text-xs disabled:opacity-60";
-const muted = "text-[rgba(5,5,5,0.68)]";
+const field = "min-h-11 rounded-xl border border-ui-line2 bg-ui-field px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ui-focus disabled:opacity-60";
+const small = "!px-4 !py-2 text-[13px] disabled:opacity-60";
+const muted = "text-ui-ink2";
 const time = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "medium" });
+const TONE = { up: "text-ui-good", down: "text-ui-bad", waiting: "text-ui-warn" };
 const LABEL = { up: "● Working", down: "✕ Not answering", waiting: "… First check soon" };
 
 export function Monitoring({ orgId }: { orgId: string }) {
@@ -51,23 +52,23 @@ export function Monitoring({ orgId }: { orgId: string }) {
   const alerts = (body: object, message: string) => act(async () => { await api.send("PATCH", "/api/monitoring/alerts", body); return message; });
 
   return (
-    <div className="space-y-6">
-      <div aria-live="polite">
-        {error && <p role="alert" className="panel border-[#e048c4] px-4 py-3 text-sm font-semibold">{error}</p>}
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+      <div aria-live="polite" className="empty:hidden lg:col-span-2">
+        {error && <p role="alert" className="panel border-ui-bad px-4 py-3 text-sm font-semibold text-ui-bad">{error}</p>}
         {done && !error && <p className="panel px-4 py-3 text-sm">{done}</p>}
       </div>
       {!data && !error && <p role="status" className="text-sm">Loading…</p>}
       {data && (
         <>
-          <section aria-labelledby="live" className="panel p-6">
+          <section aria-labelledby="live" className="panel p-6 lg:col-span-2">
             <h2 id="live" className="font-display text-xl">Live checks</h2>
-            <p className={`mt-1 text-sm ${muted}`}>Three failures in a row open an incident. Your code and passwords are not needed.</p>
+            <p className={`mt-1 text-sm ${muted}`}>Is it answering right now? Your code and passwords are not needed.</p>
             {data.checks.length ? (
-              <ul className="mt-3 divide-y divide-[rgba(5,5,5,0.09)]">
+              <ul className="mt-3 divide-y divide-ui-line">
                 {data.checks.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                     <span className="min-w-0 break-words">
-                      <span className={`badge mr-2 ${c.state === "down" ? "badge-ink" : ""}`}>{LABEL[c.state]}</span><b>{c.name}</b><br />
+                      <span className={`mr-3 font-bold ${TONE[c.state]}`}>{LABEL[c.state]}</span><b>{c.name}</b><br />
                       <span className={`break-all text-xs ${muted}`}>{c.url}</span><br />
                       <span className={`text-xs ${muted}`}>{c.last ? `Last check ${time(c.last.at)}: ${c.last.said}, ${c.last.ms} ms` : "Not checked since the server started."}</span>
                     </span>
@@ -92,6 +93,16 @@ export function Monitoring({ orgId }: { orgId: string }) {
               </form>
             )}
             <p className={`mt-3 text-xs ${muted}`}>Checks stop while the free AEGIS server sleeps. The time of the last check shows whether they are running.</p>
+          </section>
+
+          <section aria-labelledby="rules" className="panel p-6">
+            <h2 id="rules" className="font-display text-xl">When it alerts</h2>
+            <ol className="mt-3 border-b border-ui-line text-sm leading-relaxed">
+              {[["Every minute", "AEGIS opens each address once."], ["3 failures in a row", "AEGIS checks its own connection, then opens an incident and tells your team."], ["2 good answers in a row", "The trouble is over, and AEGIS says so."]].map(([when, what]) => (
+                <li key={when} className="grid gap-x-5 border-t border-ui-line py-3 sm:grid-cols-[11.5rem_minmax(0,1fr)]"><b>{when}</b><span>{what}</span></li>
+              ))}
+            </ol>
+            <p className={`mt-3 text-[13px] leading-relaxed ${muted}`}>Three failures, not one, so that a short hiccup wakes nobody. These rules are fixed for every company.</p>
           </section>
 
           <section aria-labelledby="alerts" className="panel p-6">

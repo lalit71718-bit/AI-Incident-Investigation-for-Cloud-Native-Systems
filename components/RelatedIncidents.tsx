@@ -6,14 +6,14 @@ import { RELATION, utc, type Compared, type Related, type RelatedList, type RelR
 import type { Incident } from "./IncidentOverview";
 import { Cite } from "./SavedEvidence";
 
-const muted = "text-[rgba(5,5,5,0.68)]";
-const small = "!px-4 !py-2 text-xs disabled:opacity-60";
+const muted = "text-ui-ink2";
+const small = "!px-4 !py-2 text-[13px] disabled:opacity-60";
 type Runs = Record<string, string | null> | undefined;
 
 function Why({ title, rows, runs, here }: { title: string; rows: RelReason[]; runs: Runs; here: string }) {
   return (
     <div className="min-w-0">
-      <h4 className="text-xs font-bold tracking-widest">{title}</h4>
+      <h4 className="text-xs font-bold">{title}</h4>
       {!rows.length && <p className={`mt-1 text-sm ${muted}`}>Nothing found in the saved evidence.</p>}
       <ul className="mt-1 space-y-2 text-sm">{rows.map((r, i) => (
         <li key={i} className="break-words">{r.points ? <span className="font-mono-ui mr-1.5 text-xs font-semibold">+{r.points}</span> : null}{r.text}
@@ -31,11 +31,11 @@ function Badge({ relation }: { relation: string }) {
 function Card({ r, here, canDecide, busy, onAct, onOpen }: { r: Related; here: string; canDecide: boolean; busy: boolean; onAct: (r: Related, action: string, note: string) => void; onOpen: (id: string) => void }) {
   const [note, setNote] = useState("");
   return (
-    <li className="rounded-2xl border border-[rgba(5,5,5,0.15)] p-4">
-      <div className="flex flex-wrap items-center gap-2"><Badge relation={r.relation} /><span className="text-xs font-semibold">{r.points} of 100 likeness points</span>{r.rejectedBefore > 0 && r.state === "suggested" && <span className="badge !tracking-wide">NEW EVIDENCE AFTER A REJECTION</span>}</div>
+    <li className="border-t border-ui-line pt-4">
+      <div className="flex flex-wrap items-center gap-2"><Badge relation={r.relation} /><span className="text-xs font-semibold">{r.points} of 100 likeness points</span>{r.rejectedBefore > 0 && r.state === "suggested" && <span className="badge !tracking-wide">New evidence after a rejection</span>}</div>
       <p className="mt-2 break-words text-sm font-bold">{r.incident.title} <span className={`block text-xs font-normal ${muted}`}>{utc(r.incident.start)} to {r.incident.end ? utc(r.incident.end) : "now"} · {r.incident.id}</span></p>
       <p className="mt-1 text-sm">{r.meaning}</p>
-      {r.warnings.map((w) => <p key={w} role="note" className="mt-2 rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-xs font-semibold">Outdated: {w}</p>)}
+      {r.warnings.map((w) => <p key={w} role="note" className="mt-2 rounded-xl bg-ui-well px-3 py-2 text-xs font-semibold">Outdated: {w}</p>)}
       <details className="mt-3" open={r.state === "suggested"}><summary className="cursor-pointer text-xs font-semibold">Reasons and evidence</summary>
         <div className="mt-3 grid gap-4 md:grid-cols-2"><Why title="WHAT IS THE SAME" rows={r.same} runs={r.investigations} here={here} /><Why title="WHAT IS DIFFERENT" rows={r.different} runs={r.investigations} here={here} /></div>
         <p className={`mt-3 text-xs ${muted}`}>{r.note}</p>
@@ -43,7 +43,7 @@ function Card({ r, here, canDecide, busy, onAct, onOpen }: { r: Related; here: s
       {r.decidedBy && <p className="mt-3 text-sm"><b>{r.state === "accepted" ? "Accepted" : "Rejected"}</b> by {r.decidedBy}, {utc(r.decidedAt)}.</p>}
       <div className="mt-3 flex flex-wrap items-end gap-2">
         {canDecide && r.state === "suggested" && <>
-          <label className="min-w-[12rem] flex-1 text-xs font-semibold">Note (optional)<input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="mt-1 w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fffdf6] px-3 py-2 text-sm font-normal outline-none focus:ring-2 focus:ring-[#e048c4]" /></label>
+          <label className="min-w-[12rem] flex-1 text-xs font-semibold">Note (optional)<input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="mt-1 w-full min-h-11 rounded-xl border border-ui-line2 bg-ui-field px-3 py-2 text-sm font-normal outline-none focus:ring-2 focus:ring-ui-focus" /></label>
           <button type="button" disabled={busy} onClick={() => onAct(r, "accept", note)} aria-label={`Accept the relationship with ${r.incident.title}`} className={`btn-primary ${small}`}>Accept</button>
           <button type="button" disabled={busy} onClick={() => onAct(r, "reject", note)} aria-label={`Reject the relationship with ${r.incident.title}`} className={`btn-ink ${small}`}>Reject</button>
         </>}
@@ -104,7 +104,7 @@ export function RelatedIncidents({ api, incident, others, canDecide, role, tick,
       {error && <p role="alert" className="mt-3 text-sm font-semibold">{error}</p>}
       {done && <p role="status" className="mt-3 text-sm font-semibold">{done}</p>}
       {!data && !error && <p role="status" className="mt-3 text-sm">Loading…</p>}
-      {data?.repeatedPattern && <p role="note" className="mt-3 rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm">{data.repeatedPattern.text}</p>}
+      {data?.repeatedPattern && <p role="note" className="mt-3 rounded-xl bg-ui-well px-3 py-2 text-sm">{data.repeatedPattern.text}</p>}
       {lists.map(([title, rows, none]) => (rows.length > 0 || none) && (
         <section key={title} aria-label={title} className="mt-4">
           <h3 className="text-sm font-bold">{title} ({rows.length})</h3>
@@ -112,16 +112,16 @@ export function RelatedIncidents({ api, incident, others, canDecide, role, tick,
           {title === "Suggestions" && data!.moreSuggestions > 0 && <p className={`mt-2 text-xs ${muted}`}>{data!.moreSuggestions} weaker suggestion(s) follow when these are decided.</p>}
         </section>
       ))}
-      <section aria-label="Compare" className="mt-5 border-t border-[rgba(5,5,5,0.09)] pt-4">
+      <section aria-label="Compare" className="mt-5 border-t border-ui-line pt-4">
         <h3 className="text-sm font-bold">Compare with any other incident</h3>
         {others.length ? (
           <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); compare(); }}>
-            <label className="min-w-0 flex-1 text-xs font-semibold">Incident<select required value={other} onChange={(e) => { setOther(e.target.value); setCompared(null); }} className="mt-1 w-full min-w-0 rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fffdf6] px-3 py-2 text-sm font-normal outline-none focus:ring-2 focus:ring-[#e048c4]"><option value="" disabled>Choose</option>{others.map((o) => <option key={o.id} value={o.id}>{o.title} ({utc(o.scope!.start)})</option>)}</select></label>
+            <label className="min-w-0 flex-1 text-xs font-semibold">Incident<select required value={other} onChange={(e) => { setOther(e.target.value); setCompared(null); }} className="mt-1 w-full min-w-0 min-h-11 rounded-xl border border-ui-line2 bg-ui-field px-3 py-2 text-sm font-normal outline-none focus:ring-2 focus:ring-ui-focus"><option value="" disabled>Choose</option>{others.map((o) => <option key={o.id} value={o.id}>{o.title} ({utc(o.scope!.start)})</option>)}</select></label>
             <button type="submit" disabled={busy || !other} className={`btn-secondary ${small}`}>Compare</button>
           </form>
         ) : <p className={`mt-1 text-sm ${muted}`}>There is no other incident with stored telemetry.</p>}
         {compared && (
-          <div role="status" className="mt-3 rounded-2xl border border-[rgba(5,5,5,0.15)] p-4" data-testid="compared">
+          <div role="status" className="mt-3 border-t border-ui-line pt-4" data-testid="compared">
             {compared.comparable ? <>
               <div className="flex flex-wrap items-center gap-2"><Badge relation={compared.relation!} /><span className="text-xs font-semibold">{compared.points} of 100 likeness points</span></div>
               <p className="mt-2 text-sm">{compared.meaning}</p>

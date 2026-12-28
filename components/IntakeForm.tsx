@@ -6,11 +6,11 @@ import type { makeApi } from "@/lib/api";
 import type { Overview } from "@/lib/telemetryView";
 import { utc } from "@/lib/workbenchView";
 
-const field = "mt-1 w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-3 py-2 outline-none focus:ring-2 focus:ring-[#e048c4]";
+const field = "mt-1 w-full min-h-11 rounded-xl border border-ui-line2 bg-ui-field px-3 py-2 outline-none focus:ring-2 focus:ring-ui-focus";
 const EMPTY = { title: "", alerts: "", telemetryText: "", severity: "", target: "", start: "", end: "" };
 
 /** The entered local time as UTC, the way the rest of the page shows it. */
-const InUtc = ({ time }: { time: string }) => (time ? <span className="mt-1 block text-xs font-normal text-[rgba(5,5,5,0.68)]">= {utc(new Date(time).toISOString())}</span> : null);
+const InUtc = ({ time }: { time: string }) => (time ? <span className="mt-1 block text-xs font-normal text-ui-ink2">= {utc(new Date(time).toISOString())}</span> : null);
 
 /** A new incident, either about stored telemetry (time, environment, kind of data) or with pasted text. `stored`: the backend is there, so telemetry can be. */
 export function IntakeForm({ api, stored, onSaved }: { api: ReturnType<typeof makeApi>; stored: boolean; onSaved: (id: string) => Promise<void> }) {
@@ -75,7 +75,7 @@ export function IntakeForm({ api, stored, onSaved }: { api: ReturnType<typeof ma
         <label className="block font-medium">Telemetry (optional)
           <textarea rows={5} placeholder="10:02:14 [log] paymentservice: ERROR upstream timeout&#10;10:03 [metric] paymentservice: p95_latency_ms = 2890" value={form.telemetryText} onChange={set("telemetryText")} className={`${field} font-mono-ui text-xs`} />
         </label>
-        <p className="text-xs text-[rgba(5,5,5,0.68)]">Format: <code>[HH:MM:SS ][kind] service: text [= number]</code>, kind is log, metric, span or event. Secrets are redacted before analysis. What you save is stored in this demo&apos;s database, and when the model is used it is sent to Google Gemini on a free tier, where inputs may be used by Google to improve its products. Do not paste real, client or employer data.</p>
+        <p className="text-xs text-ui-ink2">Format: <code>[HH:MM:SS ][kind] service: text [= number]</code>, kind is log, metric, span or event. Secrets are redacted before analysis. What you save is stored in this demo&apos;s database, and when the model is used it is sent to Google Gemini on a free tier, where inputs may be used by Google to improve its products. Do not paste real, client or employer data.</p>
       </> : <>
         <label className="block font-medium">Environment and kind of data
           <select required value={form.target} onChange={set("target")} className={field}><option value="" disabled>{targets === null ? "Loading…" : "Choose"}</option>{targets?.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select>
@@ -85,7 +85,7 @@ export function IntakeForm({ api, stored, onSaved }: { api: ReturnType<typeof ma
           <label className="block font-medium">Began<input required type="datetime-local" step={1} value={form.start} onChange={set("start")} className={field} /><InUtc time={form.start} /></label>
           <label className="block font-medium">Ended<input type="datetime-local" step={1} value={form.end} onChange={set("end")} className={field} /><InUtc time={form.end} /></label>
         </div>
-        <p className="text-xs text-[rgba(5,5,5,0.68)]">Enter your local time; every other time on this page is UTC. 1 minute to 6 hours. Leave the end empty while the incident is still going on. Fixed rules compare this time with the time before. No AI model is used.</p>
+        <p className="text-xs text-ui-ink2">Enter your local time; every other time on this page is UTC. 1 minute to 6 hours. Leave the end empty while the incident is still going on. Fixed rules compare this time with the time before. No AI model is used.</p>
       </>}
       <button type="submit" disabled={busy} className="btn-primary !px-5 !py-2.5 text-sm disabled:opacity-60">Save alert</button>
       {msg && <p role={bad ? "alert" : "status"} className="text-xs font-semibold">{msg}</p>}

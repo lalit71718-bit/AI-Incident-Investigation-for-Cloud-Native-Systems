@@ -13,11 +13,11 @@ export default async function WelcomePage() {
   if (s.mode === "anon") redirect("/login");
   if (s.mode !== "user") redirect("/dashboard");
   return (
-    <CardPage badge={s.org ? "NEW COMPANY" : "LAST STEP"} title="Create your company" intro="Your company gets a private workspace. Only people you invite can see its incidents, reports and history.">
+    <CardPage badge={s.org ? "New company" : "Last step"} title="Create your company" intro="Your company gets a private workspace. Only people you invite can see its incidents, reports and history.">
       <CreateCompany />
       <p className="mt-5 text-xs text-[rgba(5,5,5,0.68)]">Joining a company that already uses AEGIS? Open the invitation link they sent you instead.</p>
       <div className="mt-5 flex flex-wrap items-center gap-4 text-xs">
-        {s.org ? <Link href="/dashboard" className="underline">← Back to {s.org.name}</Link> : <><span>Signed in as {s.user.email}</span><LogoutButton /></>}
+        {s.org ? <Link href="/dashboard" className="underline">Back to {s.org.name}</Link> : <><span>Signed in as {s.user.email}</span><LogoutButton /></>}
       </div>
     </CardPage>
   );

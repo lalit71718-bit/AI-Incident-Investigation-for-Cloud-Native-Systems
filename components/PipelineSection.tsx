@@ -39,44 +39,40 @@ const steps = [
 
 export function PipelineSection() {
   const [active, setActive] = useState(0);
+  const [sentinel, setSentinel] = useState(false); // the 3D figure loads only when somebody asks for it
   const s = steps[active];
 
   return (
-    <section id="safety" data-nav-theme="light" className="surface-alabaster px-5 py-24 md:px-10 md:py-32">
-      <div className="mx-auto grid max-w-[1300px] items-center gap-12 lg:grid-cols-2">
+    <section id="safety" data-nav-theme="light" className="surface-cream scroll-mt-16 px-5 py-20 md:px-10 md:py-28">
+      <div className="mx-auto grid max-w-[1340px] items-start gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div>
-          <p className="font-mono-ui mb-6 text-[11px] tracking-[0.3em] text-[#050505]/60">04 / PIPELINE</p>
-          <h2 className="font-display text-[clamp(2.2rem,5vw,4.4rem)] leading-[0.98]">Human-Governed AI Triage</h2>
-          <ul className="mt-8 space-y-3">
+          <h2 className="font-display max-w-2xl text-balance text-[clamp(1.9rem,3.6vw,3.1rem)] leading-[1.06]">Five steps, and the last one belongs to a person</h2>
+          <ul className="mt-8 border-t border-[rgba(5,5,5,0.16)]">
             {steps.map((st, i) => (
               <li key={st.name}>
                 <button
                   type="button"
                   onClick={() => setActive(i)}
                   aria-pressed={active === i}
-                  className={`flex w-full items-center gap-4 rounded-2xl border px-4 py-3 text-left transition ${
-                    active === i
-                      ? "border-[#050505] bg-[#050505] text-[#ece8dc] active-glow"
-                      : "border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] hover:border-[#e048c4]"
-                  }`}
+                  className={`flex w-full items-center gap-4 border-b border-[rgba(5,5,5,0.16)] px-1 py-3.5 text-left transition-colors ${active === i ? "text-[#050505]" : "text-[rgba(5,5,5,0.68)] hover:text-[#050505]"}`}
                 >
                   <span
-                    className={`font-mono-ui flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                      active === i ? "bg-[#e048c4] text-[#050505]" : "bg-[#e048c4]/40 text-[#050505]"
-                    }`}
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-bold ${active === i ? "bg-[#050505] text-[#fbfaf6]" : "border border-[rgba(5,5,5,0.3)]"}`}
                   >
                     {i < active ? "✓" : i + 1}
                   </span>
-                  <span className="font-semibold">{st.name}</span>
+                  <span className={`font-display ${active === i ? "text-xl" : "text-lg font-medium"}`}>{st.name}</span>
                 </button>
               </li>
             ))}
           </ul>
+        </div>
 
-          <div className="mt-6 rounded-2xl border border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] p-5" aria-live="polite">
+        <div className="lg:pt-2">
+          <div className="panel p-6" aria-live="polite">
             <p className="text-[15px] leading-relaxed text-black/75">{s.detail}</p>
-            <p className="font-mono-ui mt-3 rounded-lg bg-[#0a0a0c] px-3 py-2 text-[12px] text-[#ece8dc]"><span className="text-[#e048c4]">→</span> {s.out}</p>
-            <p className="mt-2 text-[11px] text-black/65">Illustrative preview of the flow, not live data.</p>
+            <p className="font-mono-ui mt-4 border-t border-[rgba(5,5,5,0.12)] pt-3 text-[13px]">{s.out}</p>
+            <p className="mt-2 text-[13px] text-black/65">Illustrative preview of the flow, not live data.</p>
           </div>
 
           <div className="mt-8 flex flex-wrap gap-4">
@@ -91,17 +87,18 @@ export function PipelineSection() {
               href="/dashboard"
               className="btn-primary text-sm"
             >
-              Launch Workbench ↗
+              Launch Workbench
             </Link>
           </div>
-        </div>
 
-        <div className="relative mx-auto aspect-[4/5] w-full max-w-[520px] overflow-hidden rounded-[36px]">
-          <div className="absolute inset-0 rounded-[36px] bg-gradient-to-b from-[#f7f5ee] to-[#ece8dc]" />
-          <Sentinel3D className="absolute inset-0" />
-          <span className="font-mono-ui absolute bottom-5 left-5 rounded-full bg-[#050505] px-3 py-1.5 text-[10px] tracking-[0.2em] text-[#e048c4]">
-            SENTINEL · READ-ONLY BY DEFAULT
-          </span>
+          {!sentinel ? (
+            <button type="button" onClick={() => setSentinel(true)} className="btn-quiet mt-4 px-0 text-sm">Show the Sentinel, the 3D figure of AEGIS</button>
+          ) : (
+            <div className="panel relative mt-6 aspect-[4/3] w-full overflow-hidden">
+              <Sentinel3D className="absolute inset-0" />
+              <button type="button" onClick={() => setSentinel(false)} className="btn-secondary absolute bottom-4 left-4 px-3.5 py-2 text-sm">Hide the Sentinel</button>
+            </div>
+          )}
         </div>
       </div>
     </section>

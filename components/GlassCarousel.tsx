@@ -28,7 +28,7 @@ const makeCards = (results: EvalResults | null): Card[] => [
         </p>
         <div className="overflow-hidden rounded-2xl border border-black/10">
           <table className="w-full text-left text-sm">
-            <thead className="bg-black/5 text-xs uppercase tracking-wider">
+            <thead className="bg-black/5 text-xs uppercase">
               <tr>
                 <th className="p-3">Fault type</th>
                 <th className="p-3">Example</th>
@@ -136,6 +136,7 @@ export function GlassCarousel({ results }: { results: EvalResults | null }) {
   const cards = makeCards(results);
   const scroller = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<Card | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const dragging = useRef({ active: false, startX: 0, startLeft: 0, moved: 0 });
 
   const scrollBy = useCallback((dir: number) => {
@@ -153,6 +154,7 @@ export function GlassCarousel({ results }: { results: EvalResults | null }) {
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
+      opener.current?.focus(); // the card that opened it gets the focus back
     };
   }, [open]);
 
@@ -172,14 +174,6 @@ export function GlassCarousel({ results }: { results: EvalResults | null }) {
 
   return (
     <div className="relative">
-      {/* SVG filter used for the edge refraction on the glass cards */}
-      <svg width="0" height="0" className="absolute" aria-hidden="true">
-        <filter id="glass-refract">
-          <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="2" result="n" />
-          <feDisplacementMap in="SourceGraphic" in2="n" scale="6" />
-        </filter>
-      </svg>
-
       <div
         ref={scroller}
         role="region"
@@ -193,23 +187,20 @@ export function GlassCarousel({ results }: { results: EvalResults | null }) {
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerLeave={endDrag}
-        className="no-scrollbar -mx-5 flex cursor-grab snap-x snap-mandatory gap-6 overflow-x-auto px-5 pb-10 pt-6 outline-none active:cursor-grabbing md:-mx-10 md:px-10"
+        className="no-scrollbar -mx-5 flex cursor-grab snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-6 pt-2 outline-none active:cursor-grabbing md:-mx-10 md:px-10"
       >
         {cards.map((c) => (
           <button
             key={c.id}
             type="button"
-            onClick={() => Math.abs(dragging.current.moved) < 6 && setOpen(c)}
-            className="glass-card group flex min-h-[380px] w-[82vw] shrink-0 snap-center flex-col justify-between p-7 text-left sm:w-[400px]"
+            onClick={(e) => { if (Math.abs(dragging.current.moved) >= 6) return; opener.current = e.currentTarget; setOpen(c); }}
+            className="panel group flex min-h-[230px] w-[78vw] shrink-0 snap-center flex-col justify-between p-6 text-left transition-colors hover:border-[#050505] sm:w-[330px]"
           >
             <div>
-              <span className="font-mono-ui text-[11px] font-bold tracking-[0.2em] text-black/60">{c.tag}</span>
-              <h3 className="font-display mt-5 text-[clamp(1.6rem,2.4vw,2.2rem)] leading-tight">{c.title}</h3>
-              <p className="mt-4 text-[15px] leading-relaxed text-black/70">{c.teaser}</p>
+              <h3 className="font-display text-xl leading-snug">{c.title}</h3>
+              <p className="mt-2.5 text-[15px] leading-relaxed text-black/70">{c.teaser}</p>
             </div>
-            <span className="font-mono-ui mt-8 inline-flex items-center gap-2 text-xs font-bold tracking-[0.14em]">
-              OPEN DETAIL <span className="transition group-hover:translate-x-1">→</span>
-            </span>
+            <span className="mt-6 text-sm font-bold underline decoration-[rgba(5,5,5,0.35)] underline-offset-4 group-hover:decoration-[#e048c4]">Open detail</span>
           </button>
         ))}
       </div>
@@ -219,7 +210,7 @@ export function GlassCarousel({ results }: { results: EvalResults | null }) {
           type="button"
           onClick={() => scrollBy(-1)}
           aria-label="Previous card"
-          className="flex h-12 w-12 items-center justify-center rounded-full border border-[#050505]/30 bg-[#f7f5ee] text-lg transition hover:bg-[#e048c4]"
+          className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#050505]/40 bg-[#fbfaf6] text-lg transition-colors hover:border-[#050505]"
         >
           ←
         </button>
@@ -227,11 +218,10 @@ export function GlassCarousel({ results }: { results: EvalResults | null }) {
           type="button"
           onClick={() => scrollBy(1)}
           aria-label="Next card"
-          className="flex h-12 w-12 items-center justify-center rounded-full border border-[#050505]/30 bg-[#f7f5ee] text-lg transition hover:bg-[#e048c4]"
+          className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#050505]/40 bg-[#fbfaf6] text-lg transition-colors hover:border-[#050505]"
         >
           →
         </button>
-        <span className="font-mono-ui ml-2 text-[11px] tracking-[0.2em] text-black/65">DRAG · ARROWS · KEYBOARD</span>
       </div>
 
       {open && (
@@ -239,24 +229,23 @@ export function GlassCarousel({ results }: { results: EvalResults | null }) {
           role="dialog"
           aria-modal="true"
           aria-label={open.title}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#050505]/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#050505]/60 p-4"
           onClick={() => setOpen(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-[28px] border border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] p-7 text-[#050505] shadow-2xl md:p-10"
+            className="relative max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-[20px] border border-[rgba(5,5,5,0.09)] bg-[#fbfaf6] p-7 text-[#050505] shadow-2xl md:p-10"
           >
             <button
               type="button"
               onClick={() => setOpen(null)}
               aria-label="Close"
               autoFocus
-              className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full bg-black/5 text-lg transition hover:bg-[#e048c4]"
+              className="absolute right-5 top-5 flex h-11 w-11 items-center justify-center rounded-xl bg-black/5 text-lg transition-colors hover:bg-black/10"
             >
               ✕
             </button>
-            <span className="font-mono-ui text-[11px] font-bold tracking-[0.2em] text-black/55">{open.tag}</span>
-            <h3 className="font-display mt-3 mb-6 pr-12 text-3xl leading-tight">{open.title}</h3>
+            <h3 className="font-display mb-6 pr-12 text-3xl leading-tight">{open.title}</h3>
             <div className="text-[15px] leading-relaxed text-black/80">{open.detail}</div>
           </div>
         </div>

@@ -6,7 +6,7 @@ import { filterItems, NO_FILTER, type EvidenceFilter, type ViewItem } from "@/li
 export type Citation = { id: string; service?: string; verified: boolean; reason?: string; item?: ViewItem };
 
 const field =
-  "rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-[#e048c4]";
+  "rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fbfaf6] px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-[#e048c4]";
 
 /** Telemetry viewer with filters, plus drill-down from a citation (or any line) to the full redacted record. */
 export function EvidencePanel({ items, citations, sourceLabel }: { items: ViewItem[]; citations: Citation[]; sourceLabel: string }) {
@@ -80,7 +80,7 @@ export function EvidencePanel({ items, citations, sourceLabel }: { items: ViewIt
               >
                 <span className="opacity-70">{t.ts}</span> <span className="opacity-80">[{t.kind}:{t.id}]</span> {t.service} · {t.text}
                 {t.value !== undefined && <> = {t.value}</>}
-                {cited.has(t.id) && <span className="ml-2 text-[10px] tracking-widest">◀ CITED</span>}
+                {cited.has(t.id) && <span className="ml-2 text-[10px]">◀ CITED</span>}
               </button>
             </li>
           ))}

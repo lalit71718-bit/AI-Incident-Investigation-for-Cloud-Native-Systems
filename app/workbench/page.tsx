@@ -1,3 +1,4 @@
+import { AppFrame } from "@/components/app/AppFrame";
 import { Workbench } from "@/components/Workbench";
 import { getSession, requireCompany } from "@/lib/session";
 
@@ -8,5 +9,6 @@ export default async function WorkbenchPage({ searchParams }: { searchParams: Pr
   const [s, { incident }] = await Promise.all([getSession(), searchParams]);
   const start = typeof incident === "string" ? incident : undefined; // from the link in an alert
   requireCompany(s, start && `/workbench?incident=${start}`);
-  return s.mode === "user" ? <Workbench key={s.org?.id} user={s.user} org={s.org} orgs={s.orgs} start={start} /> : <Workbench start={start} />;
+  return s.mode === "user" ? <AppFrame active="workbench" user={s.user} org={s.org} orgs={s.orgs}><Workbench key={s.org?.id} user={s.user} org={s.org} orgs={s.orgs} start={start} /></AppFrame>
+    : <AppFrame active="workbench" user={null}><Workbench start={start} /></AppFrame>;
 }
