@@ -2,6 +2,21 @@
 
 First [set up the demo computer](#set-up-the-demo-computer), then [the story for the final](#the-story-for-the-final-one-bad-release), the older [mentor demo in 10 minutes](#mentor-demo-in-10-minutes), and then every feature by itself: how to check it, what to say, and what not to claim. A feature is added here only after it works in the platform.
 
+## Where everything is
+
+The menu is on the left; on a phone, it opens with the menu button. Every part of an incident has its own page, and the bar **Incident** at the top says which incident all of them show. At the bottom of each page, **Back** and **Next** lead through them in the right order.
+
+| Group in the menu | Pages |
+|---|---|
+| (top) | **Dashboard**, with two tabs: *Operations* (what is going on now) and *Platform confidence* (how far AEGIS itself is proven) |
+| Understand | **Incident**, **Service map**, **Timeline** |
+| Find the cause | **Investigation**, **Proof**, **AI agent** |
+| Decide and repair | **Your decision**, **Repair** |
+| Learn | **Similar incidents**, **Audit log**, **Accuracy test** |
+| Platform | **Telemetry**, **Monitoring**, **Company** |
+
+The button **Find the cause** is only on the pages Incident and Investigation. Timeline, AI agent, Repair and Similar incidents need data from the app: for a sample or pasted text they stay empty and say so. Pick light or dark with the moon or sun at the bottom of the menu, before the show. Pictures 08 and 15 to 18 in this document show the older look with the same content.
+
 ## Set up the demo computer
 
 For macOS and Linux. Do this the day before, with an internet connection: the first start downloads a lot.
@@ -15,8 +30,6 @@ git clone https://github.com/lalit71718-bit/AI-Incident-Investigation-for-Cloud-
 cd aegis
 bash harness/demo/demo.sh setup
 ```
-
-For the release story before it is merged: `git checkout feature/sdlc-loop`.
 
 **3. Start AEGIS and the test shop**
 
@@ -59,15 +72,15 @@ It shows when the fault began. Report the incident **6 minutes later**: "Began" 
 
 **6. The repair in the browser**
 
-| Who | Do |
-|---|---|
-| Developer | Report the incident and **Find the cause** |
-| Either | Read the report of the **AI agent** (needs the key), and compare |
-| Owner | **Yes, this is the cause** |
-| Developer | Section Repair: **Request approval**. This person has no button to approve |
-| Owner | Write a reason, **Approve**, then **Dry run** |
-| Owner | **Repair now…**, type `payment-service`, **Yes, repair it** |
-| Either | After 5 minutes: **Check if it works again**, then **Report (Markdown)** |
+| Who | Page | Do |
+|---|---|---|
+| Developer | Incident | **Report a problem yourself**, save it, then **Find the cause** |
+| Either | AI agent | Read the report (needs the key), and compare |
+| Owner | Your decision | **Yes, this is the cause** |
+| Developer | Repair | **Request approval**. This person has no button to approve |
+| Owner | Repair | Write a reason, **Approve**, then **Dry run** |
+| Owner | Repair | **Repair now…**, type `payment-service`, **Yes, repair it** |
+| Either | Repair | After 5 minutes: **Check if it works again**, then **Report (Markdown)** |
 
 Between two runs, wait **25 minutes** with normal orders. `bash harness/demo/demo.sh fault-end` ends a fault without a restart. The other three results (partially recovered, not recovered, insufficient evidence): [lab/README.md](../lab/README.md#remediation-demo).
 
@@ -79,7 +92,7 @@ Between two runs, wait **25 minutes** with normal orders. `bash harness/demo/dem
 bash harness/demo/demo.sh phone
 ```
 
-Sign in on the phone and look at Dashboard, Workbench, Telemetry and Company. Nothing may stick out at the side, and every button must react.
+Sign in on the phone and open the menu, then look at Dashboard, Incident, Investigation, Repair, Telemetry and Company. Nothing may stick out at the side, and every button must react.
 
 **7. Stop everything.** Accounts and incidents are kept:
 
@@ -140,13 +153,13 @@ One failure, one question, one decision, one checked recovery. What each part do
 |---|---|---|---|
 | 1 | 0:00 | Terminal: `demo.sh release` | "This is our online shop. A developer changes one thing: the receipt shows the bank name. The pipeline tests it, builds it and puts it live. Everything is green." |
 | 2 | 0:40 | The window with the orders: UPI fails, and the alert | "But UPI has no bank name, so every UPI payment crashes. Nobody tested that. The alert rule sees that more than 5% of the orders fail and tells AEGIS." |
-| 3 | 1:10 | Workbench: the incident that the alert opened. About a minute later AEGIS has investigated it by itself | "The alert only knows that customers cannot order. Our question is: which service started it, and what changed there?" |
-| 4 | 1:30 | Suspected cause, then **What changed**, open the changed lines | "Three services have errors. AEGIS follows the calls and finds the one where it starts: payment. And here is the release that went live seconds before, with the line that breaks." |
-| 5 | 2:15 | The report of the **AI agent** | "An AI agent has read the same evidence. We do not tell it our answer. It writes what happened and what to do next. Our code checks what it cites." |
-| 6 | 3:00 | Owner: **Yes, this is the cause**. Developer: **Request approval** at *Take the new version back* | "The developer can ask, but not approve. There is no button for it." |
-| 7 | 3:30 | Owner: reason, **Approve**, **Dry run**, **Repair now…** | "A person reads the change and says yes. The dry run checks all conditions first. Now AEGIS takes the change back in Git, with a new commit. The same pipeline tests it and puts it live." |
+| 3 | 1:10 | Page **Incident**: the one that the alert opened. Pick it in the bar at the top. About a minute later AEGIS has investigated it by itself | "The alert only knows that customers cannot order. Our question is: which service started it, and what changed there?" |
+| 4 | 1:30 | Page **Investigation**: the dark box with the likely cause, then **What changed just before**, open **Changed lines** | "Three services have errors. AEGIS follows the calls and finds the one where it starts: payment. And here is the release that went live seconds before, with the line that breaks." |
+| 5 | 2:15 | Page **AI agent**: what it found, and "Does a second check agree?" | "An AI agent has read the same evidence. We do not tell it our answer. It writes what happened and what to do next. Our code checks what it cites." |
+| 6 | 3:00 | Owner, page **Your decision**: **Yes, this is the cause**. Developer, page **Repair**: **Request approval** at *Take the new version back* | "The developer can ask, but not approve. There is no button for it." |
+| 7 | 3:30 | Owner, page **Repair**: reason, **Approve**, **Dry run**, **Repair now…** | "A person reads the change and says yes. The dry run checks all conditions first. Now AEGIS takes the change back in Git, with a new commit. The same pipeline tests it and puts it live." |
 | 8 | 4:15 | Terminal: `demo.sh history` | "Nothing is deleted. The history shows the change and the correction. This closes the software cycle." |
-| 9 | 4:45 | The finished incident from before: **Recovered**, before and after | "Deployed is not repaired. After five minutes of new orders, AEGIS compares and proves it." |
+| 9 | 4:45 | Page **Repair** of the finished incident from before: **Recovered**, with the figures before and after | "Deployed is not repaired. After five minutes of new orders, AEGIS compares and proves it." |
 | 10 | 5:15 | Terminal: `demo.sh compare` | "And here is the comparison: the truth from Git, AEGIS, its AI agent, and two simple guesses that only count errors." |
 
 **The first live run, 28 December 2026** (Linux, the real images of the shop, 25 minutes of orders before; Indian time):
@@ -169,8 +182,8 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 
 | Problem | Do |
 |---|---|
-| No incident after a minute | Report it by hand: *Report a problem yourself*, "Stored in AEGIS", began one minute ago, environment `lab` |
-| "Insufficient evidence" | Wait 30 seconds and run the investigation again: it needs some failed orders. Say: "AEGIS does not guess" |
+| No incident after a minute | Report it by hand. Page **Incident**, *Report a problem yourself*, "Stored in AEGIS", began one minute ago, environment `lab` |
+| "Insufficient evidence" | Wait 30 seconds and press **Find the cause** again: it needs some failed orders. Say: "AEGIS does not guess" |
 | The AI agent gives no report | Say: "That is why it is only the second opinion", and go on |
 | The dry run says that a condition is missing | Read it aloud. This is the safety working. Then show the finished run |
 | Anything else | Show the finished run, then the screenshots |
@@ -186,20 +199,20 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 | The day before | `setup` with an internet connection. Do the whole demo once. Take a screenshot of every step, as a plan B |
 | 80 minutes before | `start`, `shop`, `orders` ([steps 3 and 4](#set-up-the-demo-computer)) |
 | 55 minutes before | First `fault`, and one complete repair ([steps 5 and 6](#set-up-the-demo-computer)). Leave its finished result open in a tab: this is step 9 |
-| 10 minutes before | Sign in as owner and as developer in two browsers. Open the Dashboard, the Telemetry page and the Workbench. Close everything else |
+| 10 minutes before | Sign in as owner and as developer in two browsers. Open the Dashboard (tab *Platform confidence*), the Telemetry page and the page Incident. Close everything else |
 | 6 minutes before step 4 | Second `fault`. It must be at least 25 minutes after the first repair ended |
 
 | Step | Minutes | Show | Say |
 |---|---|---|---|
 | 1 | 1 | Landing page | "When a cloud system breaks, engineers search logs by hand. An AI can guess fast, but it can also invent a cause. AEGIS shows proof for everything it says." |
-| 2 | 1 | Dashboard | "First we are honest: this page shows what is proven and what is not." |
+| 2 | 1 | Dashboard, tab **Platform confidence** | "First we are honest: this page shows what is proven and what is not." |
 | 3 | 1 | Telemetry page | "This is our test shop with four services. It sends logs, metrics and traces all the time. The data is synthetic, and the page says so." |
-| 4 | 1 | As the developer, report the incident in the Workbench | "Payments in our shop have started to fail. AEGIS also notices this by itself; here a person reports it, so that you see every step." |
-| 5 | 2 | Find the cause: what AEGIS saw, likely cause, map | "No AI model here, only fixed rules. Three services have errors, but the trouble starts in payment. The other two are only affected. The confidence is 'medium', because the incident is still going on. After it ends, AEGIS can say 'high'." |
-| 6 | 1 | Click a small label like R1, then the checksum | "Every sentence has proof. This is the original record. The checksum shows that nobody changed it." |
-| 7 | 1 | Owner: Yes, this is the cause. Developer: Request approval, and show that there is no Approve button. Owner: write a reason, Approve | "AEGIS waits. The developer can ask, but not approve. Another person must confirm the cause and approve the repair." |
-| 8 | 1 | Dry run, Repair now…, type `payment-service`. Then the finished recovery check of the run from before | "The dry run changes nothing. Then one service restarts, only in our test shop. A restart is not proof, so AEGIS checks new telemetry." |
-| 9 | 1 | Report, then the limits | "What is missing: real company data and Stage 4. Automatic detection was tested with synthetic data only. We would like your advice on what to do first." |
+| 4 | 1 | As the developer, page **Incident**: **Report a problem yourself** | "Payments in our shop have started to fail. AEGIS also notices this by itself; here a person reports it, so that you see every step." |
+| 5 | 2 | **Find the cause**. Page **Investigation**: likely cause and what AEGIS saw. Then page **Service map** | "No AI model here, only fixed rules. Three services have errors, but the trouble starts in payment. The other two are only affected. The confidence is 'medium', because the incident is still going on. After it ends, AEGIS can say 'high'." |
+| 6 | 1 | Click a small label like `C1`, then the original data. Page **Proof**: the checksum | "Every sentence has proof. This is the original record. The checksum shows that nobody changed it." |
+| 7 | 1 | Owner, page **Your decision**: **Yes, this is the cause**. Developer, page **Repair**: **Request approval**, and show that there is no Approve button. Owner, page **Repair**: write a reason, **Approve** | "AEGIS waits. The developer can ask, but not approve. Another person must confirm the cause and approve the repair." |
+| 8 | 1 | Page **Repair**: **Dry run**, **Repair now…**, type `payment-service`, **Yes, repair it**. Then the finished recovery check of the run from before | "The dry run changes nothing. Then one service restarts, only in our test shop. A restart is not proof, so AEGIS checks new telemetry." |
+| 9 | 1 | **Report (Markdown)** at the bottom of the page Repair, then the limits | "What is missing: real company data and Stage 4. Automatic detection was tested with synthetic data only. We would like your advice on what to do first." |
 
 **The recovery check needs 5 minutes of new orders after the restart, and the whole repair about 13 minutes.** That is why one full repair runs before the mentor arrives. If there is time at the end, press **Check if it works again** in the new one too.
 
@@ -216,22 +229,24 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 
 ## Feature 1: service map
 
-![Service map](screenshots/05-service-map.png)
+![Service map: black is the likely cause, red has trouble because of it](screenshots/05-service-map.png)
 
 **What it does.** Shows which service called which, where calls failed, and the last service in the chain that shows trouble.
 
 **Check it**
-1. Open the workbench, choose *Checkout latency spike* and click **Find the cause**.
-2. Scroll to **Service map**. `frontend` and `checkoutservice` are pink, `paymentservice` is black and marked "Deepest trouble · changed".
-3. Click `paymentservice`. The evidence behind its status is listed below the map.
-4. Choose *Cart service restarts* and run again. `cartservice` should be the black box.
+1. Page **Incident**: choose *Checkout latency spike* under "Samples" in the bar at the top, and click **Find the cause**.
+2. Open **Service map** in the menu. `frontend` and `checkoutservice` are light red, `paymentservice` is black and marked "Deepest trouble · changed".
+3. Click `paymentservice`. The evidence behind its status is listed next to or below the map.
+4. Choose *Cart service restarts*, go back to **Incident** or **Investigation** and click **Find the cause** again. On the map, `cartservice` should be the black box.
+
+With data from the app, as in the picture, the black box says "Likely cause" and the others "Has trouble because of it".
 
 **Show it to the judges (about 40 seconds)**
 
 | Do | Say |
 |---|---|
 | Point at the alerts | "The alerts blame checkout and the frontend." |
-| Follow the pink arrows from left to right | "Failures travel from service to service. AEGIS follows the failed calls: frontend, checkout, payment." |
+| Follow the red arrows from left to right | "Failures travel from service to service. AEGIS follows the failed calls: frontend, checkout, payment." |
 | Click the black box | "Payment is where the trouble stops. Here is the evidence, and its configuration was changed just before." |
 
 **Likely questions**
@@ -248,10 +263,10 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 **What it does.** Every incident goes through the same seven checks: alerts, changes, service calls, metrics, requests, logs, then "cause or victim?". Plain code runs them. The first six findings go to Gemini with the telemetry. The seventh tests Gemini's answers against the service map. If its first answer looks like a victim or shows no trouble, Gemini is asked once to reconsider, and the page says what happened.
 
 **Check it**
-1. Run *Checkout latency spike*. Under the answers, **Standard checks** lists seven steps.
+1. Run *Checkout latency spike*. On the page **Investigation**, under the answers, **Standard checks** lists seven steps.
 2. Step 2 names the changed payment timeout. Step 3 says the trouble goes as deep as `paymentservice`.
-3. The payment answer is labelled **FITS AS A CAUSE**. If Gemini also lists checkout, that answer is labelled **LIKELY A VICTIM**. Gemini may word or choose its answers differently each time.
-4. Choose any `[collected]` incident. Step 3 says that service calls were not recorded, and the answers are marked **UNCLEAR**. AEGIS says what it does not know.
+3. The payment answer is labelled **Fits as a cause**. If Gemini also lists checkout, that answer is labelled **Likely a victim**. Gemini may word or choose its answers differently each time.
+4. Choose any `[collected]` incident. Step 3 says that service calls were not recorded, and the answers are marked **Cause or victim: unclear**. AEGIS says what it does not know.
 
 **Show it to the judges (about 45 seconds)**
 
@@ -284,9 +299,9 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 
 **Check it** (use two browsers, or one normal and one private window)
 1. Window 1: create an account and the company *Acme Foods*. Window 2: another account and *Bolt Rides*.
-2. Window 1, **Workbench**: submit an alert and investigate it. Window 2: the alert is not in the list.
+2. Window 1, page **Incident**: **Report a problem yourself**, "I paste text", then **Find the cause**. Window 2: the alert is not in the list.
 3. Window 1, **Company**: invite a third address as Developer, copy the link and open it in a new private window. Sign up with that address and accept.
-4. As the developer, investigate the alert. There is no confirm or approve button.
+4. As the developer, investigate the alert. On **Your decision** there is no button to confirm or approve.
 
 **Show it to the judges (about 60 seconds).** Have both windows ready.
 
@@ -294,7 +309,7 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 |---|---|
 | Show the alert in Acme, then the Bolt window without it | "Two companies, one platform. Bolt cannot see that this incident exists." |
 | Show the developer's screen without approve buttons | "A developer can investigate, but only an SRE or a manager can approve a fix." |
-| Point at the diary (audit log) | "Every decision has a name on it, and entries can only be added, not edited." |
+| Open the page **Audit log** | "Every decision has a name on it, and entries can only be added, not edited." |
 
 **Likely questions**
 - *How do you know it is isolated?* Automated tests try to read and change Company A's data as Company B. Another test fails if anyone adds an endpoint without the company check. We removed the protection on purpose in six places, and the tests caught every one.
@@ -308,24 +323,24 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 
 ## Feature 4: investigation of stored telemetry (Stage 2.2)
 
-![Suspected cause](screenshots/09-suspected-cause.png)
+![Likely cause, with the points and the proof](screenshots/09-suspected-cause.png)
 
 **What it does.** AEGIS reads the logs, metrics and traces around the incident and compares them with the time before. Fixed rules find what is abnormal, follow the calls between the services, and name a suspected cause. This step uses no AI model, so the same data always gives the same answer. Gemini can be asked afterwards: [feature 7](#feature-7-the-ai-agent).
 
 **Check it**
-1. **Workbench**, *Report a problem yourself*, "Stored in AEGIS". Fill in the time. The form uses **your local time**; all other times on the page are **UTC**.
+1. Page **Incident**, *Report a problem yourself*, "Stored in AEGIS". Fill in the time. The form uses **your local time**; all other times on the page are **UTC**.
 2. **Find the cause**. It takes a few seconds.
-3. Look at the four boxes: observed facts, suspected cause, confirmed by a person, acknowledged faults.
-4. Open **Service map**: suspected cause in black, affected services in pink.
-5. Click a small label such as `R1`. The saved evidence opens, and from there the original record.
+3. Page **Investigation**: "What AEGIS saw" (facts), "Which service is it?" (points for and against), and three boxes: "Likely cause", "What a person says", "Seen by the team".
+4. Page **Service map**: likely cause in black, affected services in red.
+5. Click a small label such as `C1`. The saved evidence opens, and from there the original record. Page **Proof** lists all of it, with the checksum.
 
 **Show it to the judges (about 60 seconds)**
 
 | Do | Say |
 |---|---|
-| Point at the first two boxes | "Facts and guesses are never mixed. Left is measured. Right is a suspicion." |
-| Point at the map of your services | "The gateway and the order service also have errors. But they only suffer, because payment fails." |
-| Open one label and the checksum | "You can check every sentence yourself." |
+| Page **Investigation**: point at "What AEGIS saw", then at "Likely cause" | "Facts and guesses are never mixed. This is measured. That is a suspicion." |
+| Page **Service map** | "The gateway and the order service also have errors. But they only suffer, because payment fails." |
+| Open one label, then the checksum on the page **Proof** | "You can check every sentence yourself." |
 
 **Likely questions**
 - *Why no AI here?* A rule gives the same answer every time, and everybody can check it. Gemini judges the same evidence afterwards, as a second opinion.
@@ -367,8 +382,8 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 | Do | Say |
 |---|---|
 | Developer's window: the request without an Approve button | "A developer can ask for a repair, but not approve it." |
-| Dry run: "A simulation, nothing was changed" and the five conditions | "First only a simulation. If one condition is missing, AEGIS does not go on." |
-| After the restart: "This is not a recovery" | "The restart worked. But that is not a repair yet." |
+| "Dry run: only practice, nothing was changed" and the five conditions | "First only a simulation. If one condition is missing, AEGIS does not go on." |
+| After the restart: "This does not mean that it works again: only new data can show that." | "The restart worked. But that is not a repair yet." |
 | Recovery check: failed requests before and after | "Now new telemetry decides. Before, 60 percent of the payments failed. After it, none." |
 
 **Likely questions**
@@ -392,7 +407,7 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 | Step 2 | "This is like a health check. The app tells AEGIS how it is doing: messages, numbers, and the path of each request." |
 | The commands | "The engineer copies these commands. They do not change their code, and we never enter their system." |
 | "Connected" | "The page sees by itself that data arrives, and which parts of the app it found." |
-| The pink line on the other pages | "We say honestly what AEGIS cannot see yet." |
+| The line at the top of the other pages | "We say honestly what AEGIS cannot see yet." |
 
 **Do not claim** that every problem is found, or that it was tested at a real company.
 
@@ -401,19 +416,19 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 **What it does.** After an incident was opened, Gemini reads the saved evidence with read-only tools and writes what happened, the likely cause, what to do next and which data is missing. It is not told what the rules found. Code checks the services, the evidence and the numbers. All details: [AI_AGENT.md](AI_AGENT.md).
 
 **Check it** (needs a [key](#set-up-the-demo-computer) and a connection marked "synthetic")
-1. Open an incident with stored telemetry and look at **AI agent: what happened and what to do**. When there is no report, press **Ask the AI agent**.
-2. Read whether the fixed rules name the same cause.
-3. Open **Evidence**. These lines are written by code from the stored numbers.
-4. Look for "Needs approval" at the steps that change the system.
+1. Pick an incident with stored telemetry and open the page **AI agent**. When there is no report, press **Ask the AI agent**.
+2. Read "Does a second check agree?". "Both agree" means that the fixed rules found the same place.
+3. Read **The proof**, and open "Show the exact records". These lines are written by code from the stored numbers.
+4. Look for "Needs approval by a person first" at the steps that change the system.
 
 **Show it to the judges (about 60 seconds)**
 
 | Do | Say |
 |---|---|
-| Point at the first sentences | "This is written for a person who was just woken up." |
-| Point at "The fixed rules name the same cause" | "The agent does not know our answer. Otherwise it would only repeat it." |
-| Open the evidence | "Our code has checked that this evidence is real." |
-| Point at "Needs approval" | "It cannot do anything itself. Only a person can decide." |
+| Point at "The problem most likely starts in …" | "This is written for a person who was just woken up." |
+| Point at "Both agree" (or read aloud what is there) | "The agent does not know our answer. Otherwise it would only repeat it." |
+| Point at **The proof** | "Our code has checked that this evidence is real." |
+| Point at "Needs approval by a person first" | "It cannot do anything itself. Only a person can decide." |
 
 **Likely questions**
 - *Which model?* The page shows the model of Google that really answered.
