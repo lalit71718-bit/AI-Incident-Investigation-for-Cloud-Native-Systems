@@ -4,8 +4,9 @@ import { getSession, requireCompany } from "@/lib/session";
 export const metadata = { title: "Workbench | AEGIS" };
 export const dynamic = "force-dynamic";
 
-export default async function WorkbenchPage() {
-  const s = await getSession();
-  requireCompany(s);
-  return s.mode === "user" ? <Workbench key={s.org?.id} user={s.user} org={s.org} orgs={s.orgs} /> : <Workbench />;
+export default async function WorkbenchPage({ searchParams }: { searchParams: Promise<{ incident?: string | string[] }> }) {
+  const [s, { incident }] = await Promise.all([getSession(), searchParams]);
+  const start = typeof incident === "string" ? incident : undefined; // from the link in an alert
+  requireCompany(s, start && `/workbench?incident=${start}`);
+  return s.mode === "user" ? <Workbench key={s.org?.id} user={s.user} org={s.org} orgs={s.orgs} start={start} /> : <Workbench start={start} />;
 }

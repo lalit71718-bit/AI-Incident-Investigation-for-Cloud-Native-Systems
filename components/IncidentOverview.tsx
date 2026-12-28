@@ -6,7 +6,7 @@ import { Cite } from "./SavedEvidence";
 import { SourceBadge } from "./Telemetry";
 
 const muted = "text-[rgba(5,5,5,0.68)]";
-export type Incident = { id: string; title: string; window: string; alerts: string[]; source: "fixture" | "collected" | "submitted"; severity?: Severity | null; createdAt?: string; scope?: Scope };
+export type Incident = { id: string; title: string; window: string; alerts: string[]; source: "fixture" | "collected" | "submitted"; severity?: Severity | null; createdAt?: string; scope?: Scope; ack?: { by: string; at: string } | null };
 const SIGNALS = [["logs", "Logs"], ["metrics", "Metrics"], ["traces", "Traces"]] as const;
 
 function Fact({ name, children }: { name: string; children: React.ReactNode }) {
@@ -14,8 +14,8 @@ function Fact({ name, children }: { name: string; children: React.ReactNode }) {
 }
 
 /** What is known about the incident itself, before any judgement about its cause. */
-export function IncidentOverview({ incident, company, runs, saved, gate, entries, pasted, onRun, busy }: {
-  incident: Incident; company: string | null; runs: RunInfo[] | null; saved: SavedRun | null; gate: GateState; entries: AuditEntry[]; pasted: number | null; onRun: (id: string) => void; busy: boolean;
+export function IncidentOverview({ incident, company, runs, saved, gate, entries, pasted, onRun, onIt, busy }: {
+  incident: Incident; company: string | null; runs: RunInfo[] | null; saved: SavedRun | null; gate: GateState; entries: AuditEntry[]; pasted: number | null; onRun: (id: string) => void; onIt?: () => void; busy: boolean;
 }) {
   const s = saved?.snapshot?.content ?? null;
   const back = s?.result.analysis.timeline.recovery;
@@ -27,6 +27,8 @@ export function IncidentOverview({ incident, company, runs, saved, gate, entries
         {incident.scope && <SourceBadge s={incident.scope.source} />}
       </div>
       <p className="mt-2 break-words text-base font-bold">{incident.title}</p>
+      {incident.ack ? <p className="mt-2 break-words text-sm"><span className="badge mr-2">In work</span>{incident.ack.by} is on it since {utc(incident.ack.at)}.</p>
+        : onIt && <p className="mt-2 text-sm"><button type="button" onClick={onIt} className="btn-primary !px-4 !py-2 text-xs">I&apos;m on it</button> <span className={`text-xs ${muted}`}>Shows your team that you work on this.</span></p>}
       {incident.scope && incident.scope.source !== "live" && <p role="note" className="mt-2 rounded-xl border border-dashed border-[rgba(5,5,5,0.5)] px-3 py-2 text-xs"><b>{incident.scope.source === "synthetic" ? "Synthetic data." : "Historical test data."}</b> It was made for demonstration and tests. It is not live infrastructure.</p>}
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3">
         <Fact name="Company">{incident.source === "submitted" ? company ?? "Local workspace" : "Built-in sample"}</Fact>
