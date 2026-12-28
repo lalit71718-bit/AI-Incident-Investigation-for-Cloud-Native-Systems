@@ -149,6 +149,20 @@ One failure, one question, one decision, one checked recovery. What each part do
 | 9 | 4:45 | The finished incident from before: **Recovered**, before and after | "Deployed is not repaired. After five minutes of new orders, AEGIS compares and proves it." |
 | 10 | 5:15 | Terminal: `demo.sh compare` | "And here is the comparison: the truth from Git, AEGIS, Gemini, and two simple guesses that only count errors." |
 
+**The first live run, 28 December 2026** (Linux, the real images of the shop, 25 minutes of orders before; Indian time):
+
+| Time | Result |
+|---|---|
+| 22:20:12 | Version 1.1.0 is pushed. Test, build and deploy are green |
+| 22:20:14 | It is live, and the first UPI payment fails |
+| 22:20:50 | Alert: 32% of the orders of the last minute failed. The incident opens by itself |
+| 22:23:16 | Investigated in 1.1 seconds: `payment-service`, and the release that went live just before |
+| 22:23:20 | The owner has approved. The dry run says that all six conditions are met |
+| 22:23:35 | The change is taken back in Git, tested, built and live, 9 seconds after the order |
+| 22:29:18 | **Recovered:** 141 of 346 payments failed before, 0 of 559 after |
+
+This run found one mistake: AEGIS wrote "failed" for the execution, although the version was back, because the pipeline used another name for the new start time. It was corrected, and a second run passed ([`harness/browser/story.mjs`](../harness/browser/story.mjs)). For the second run, the telemetry of the first failure was deleted from the test database, so that no 25 minutes of waiting were needed. Gemini was a stand-in in both. On a Mac, the story was not tried yet.
+
 **If something goes wrong**
 
 | Problem | Do |
