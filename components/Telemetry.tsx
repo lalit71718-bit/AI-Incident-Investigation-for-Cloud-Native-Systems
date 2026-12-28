@@ -376,7 +376,7 @@ function Connections({ api, o, intake, onChange }: { api: Api; o: Overview; inta
       </section>
       <section className="panel p-6" aria-labelledby="how">
         <h2 id="how" className="font-display text-xl">Connect an OpenTelemetry Collector</h2>
-        <p className="mt-1 text-sm">As soon as data arrives, AEGIS watches these services by itself. See <a href="/monitoring" className="font-semibold underline">Monitoring</a>.</p>
+        <p className="mt-1 text-sm">As soon as data arrives, AEGIS watches these services by itself. See <a href="/monitoring" className="font-semibold underline">Monitoring</a>. Ready commands for every language: <a href="/start" className="font-semibold underline">Set-up</a>.</p>
         <p className={`mt-1 text-sm ${muted}`}>Add this exporter to your logs, metrics and traces pipelines, and give the Collector the key as the environment variable AEGIS_CONNECTION_KEY.</p>
         <pre className="telemetry-viewer mt-3 overflow-x-auto p-4 text-xs">{config}</pre>
       </section>
