@@ -131,6 +131,33 @@ def test_a_record_that_disappears_before_saving_is_marked(world, monkeypatch):  
     assert len(gone) == 1 and set(gone[0]) == {"id", "recordId", "deletedBeforeSaving"}
 
 
+# ---------- a part that went quiet, because the only service that used it is down ----------
+
+@pytest.mark.parametrize("quiet_part,below", [("db:postgresql", ("db:postgresql", 5, False, [])), ("db:redis", ok("session", ("db:redis", 3, False, [])))])
+@pytest.mark.parametrize("before", ["earlier", "lead"])
+def test_a_part_that_only_a_stopped_service_used_is_not_known_and_cites_the_calls_before(world, quiet_part, below, before):  # noqa: F811
+    a = world
+    a.traffic.requests(a.before if before == "earlier" else a.start - 3 * MIN, 40, ok("order", ("call:payment", 5, False, [ok("payment", below)])))
+    a.traffic.requests(a.start, 20, bad("order", ("call:payment", 5, True, [], {"exception__type": "ConnectError"}))).write()
+    a.iid = reported(a, a.start, a.end)
+    r = run(a, a.iid)
+    assert r.status_code == 200, r.text
+    x, = (s for s in r.json()["analysis"]["services"] if s["service"] == quiet_part)
+    assert (x["status"], x["requests"]) == ("not known", 0)
+    content = a.get(f"/api/incidents/{a.iid}/runs/{r.json()['investigationId']}").json()["snapshot"]["content"]
+    items = {i["id"]: i for v in content.values() if isinstance(v, list) for i in v if isinstance(i, dict) and "id" in i}
+    cited = [items[i] for i in x["evidence"]]
+    assert cited and all(i["window"] == before and quiet_part in (i.get("of"), i.get("target"), i.get("service")) for i in cited)
+
+
+def test_a_statement_without_any_evidence_is_still_refused(world, monkeypatch):  # noqa: F811
+    a = world
+    a.traffic.requests(a.before, 20, SHOP).requests(a.start, 20, SHOP).write()
+    a.iid = reported(a, a.start, a.end)
+    monkeypatch.setattr(citations.Book, "service", lambda self, o: [])
+    assert run(a, a.iid).status_code == 500 and rows(a, "SELECT 1 FROM investigation_snapshots WHERE org_id=%s", a.org) == []
+
+
 def test_never_more_than_150_originals(world):  # noqa: F811
     a = world
     for k in range(60):
