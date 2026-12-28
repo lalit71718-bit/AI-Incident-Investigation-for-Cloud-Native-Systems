@@ -79,6 +79,23 @@ bash harness/demo/demo.sh stop
 
 The same steps without the script: [local installation](../README.md#local-installation) and [remediation demo](../lab/README.md#remediation-demo).
 
+**The whole repair, tried on 28 December 2026 with Stage 3 and this script.** On Linux, from start to report, with two people in two browsers (`harness/browser/live.mjs`), after 25 minutes of orders. The Collector was a stand-in and Jaeger an empty page, because their images could not be downloaded there. On a Mac this version was not tried yet.
+
+| Time (UTC) | Result |
+|---|---|
+| 13:43:03 | The fault begins: 60% of the payments fail |
+| 13:49:05 | Investigated: `payment-service`; the restart is recommended |
+| 13:49:07 | The developer asks for it, and has no button to approve |
+| 13:49:11 | The owner has approved it. The dry run says that all five conditions are met |
+| 13:49:22 | `payment-service` was restarted. The page says "This is not a recovery" |
+| 13:55:00 | **Recovered:** 331 of 552 requests failed before the restart, 0 of 554 after it |
+
+| Approval, dry run and the last question | The checked recovery |
+|---|---|
+| ![Dry run with five conditions, and the name to type](screenshots/17-repair-approval.png) | ![Recovery with the figures before and after](screenshots/18-repair-recovered.png) |
+
+An installation with Stage 2.2 was also updated: all accounts, incidents and telemetry stayed.
+
 **Tried on 28 December 2026 with Stage 2.2.** On a Mac with Apple silicon, with an earlier version of this script and a fault of two minutes, the original images and 27 minutes of orders before the fault (Indian time; the page shows UTC):
 
 | Time | Result |
@@ -91,7 +108,7 @@ Afterwards the cause was confirmed and the dry run approved on the Mac. The page
 
 While an incident goes on, AEGIS never says more than "medium", because data may still arrive. "High" is possible 2 minutes after the end time at the earliest. The rules compare with the 15 minutes that end 10 minutes before the fault, so 25 minutes of orders fill this time completely. With 10 minutes or less there is nothing to compare with, and the confidence stays "medium" also afterwards.
 
-The same steps also worked on Linux, from a fresh copy: 110 failed orders, and AEGIS counted 110. There the Collector was a stand-in and Jaeger was left out, because their images could not be downloaded.
+The same steps also worked on Linux, from a fresh copy: 110 failed orders, and AEGIS counted 110.
 
 ![The run on the Mac: the suspected cause, and the recovery in the timeline](screenshots/16-mac-run.png)
 
