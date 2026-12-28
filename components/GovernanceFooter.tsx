@@ -9,7 +9,7 @@ const feedbackUrl = process.env.NEXT_PUBLIC_FEEDBACK_URL || "";
 
 const boundaries = [
   "Team-owned test clusters only. No client or employer production logs.",
-  "No cluster credentials: actions are dry-run text. API keys stay server-side.",
+  "No cluster credentials: actions run only in our own test shop, after an approval. API keys stay server-side.",
   "Secrets are redacted before anything reaches the model.",
   "Diagnoses stay hypotheses until a human confirms them.",
   "A prototype, not autonomous operations and not production-ready.",
@@ -44,37 +44,36 @@ export function GovernanceFooter() {
   }
 
   const field =
-    "w-full rounded-2xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-4 py-3 text-[15px] outline-none transition focus:border-[#050505] focus:ring-2 focus:ring-[#e048c4]";
+    "w-full rounded-2xl border border-[rgba(5,5,5,0.15)] bg-[#fbfaf6] px-4 py-3 text-[15px] outline-none transition focus:border-[#050505] focus:ring-2 focus:ring-[#e048c4]";
 
   return (
     <>
-      <section id="contact" data-nav-theme="light" className="surface-cream px-5 py-24 md:px-10 md:py-32">
-        <div className="mx-auto grid max-w-[1300px] gap-14 lg:grid-cols-2">
+      <section id="contact" data-nav-theme="light" className="surface-alabaster scroll-mt-16 border-t border-[rgba(5,5,5,0.1)] px-5 py-20 md:px-10 md:py-28">
+        <div className="mx-auto grid max-w-[1340px] gap-14 lg:grid-cols-2">
           <div>
-            <p className="font-mono-ui mb-6 text-[11px] tracking-[0.3em] text-[#050505]/60">05 / GOVERNANCE</p>
-            <h2 className="font-display text-[clamp(2.4rem,5.4vw,4.8rem)] leading-[0.98]">Inspect the Benchmark.</h2>
+            <h2 className="font-display text-balance text-[clamp(1.9rem,3.6vw,3.1rem)] leading-[1.06]">The limits we set ourselves</h2>
             <p className="mt-6 max-w-md text-[15px] leading-relaxed text-[rgba(5,5,5,0.68)]">
               Scope is deliberately narrow so the evaluation can be repeated by anyone with a laptop.
             </p>
             <ul className="mt-8 space-y-3">
               {boundaries.map((b) => (
                 <li key={b} className="flex gap-3 text-[15px] leading-snug">
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#e048c4] text-xs font-bold text-[#050505]">✓</span>
+                  <span aria-hidden="true" className="mt-2.5 h-0.5 w-4 shrink-0 bg-[#e048c4]" />
                   {b}
                 </li>
               ))}
             </ul>
             <div className="mt-9 flex flex-wrap gap-4">
               <a href={repoUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary text-sm">
-                GitHub Repository ↗
+                GitHub repository
               </a>
               <Link href="/dashboard" className="btn-primary text-sm">
-                Launch Live Workbench ↗
+                Launch the Workbench
               </Link>
             </div>
           </div>
 
-          <form onSubmit={onSubmit} className="space-y-4 rounded-[28px] border border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] p-6 md:p-8">
+          <form onSubmit={onSubmit} className="space-y-4 panel p-6 md:p-8">
             <h3 className="font-display text-2xl">Scenario or practitioner feedback</h3>
             <label className="block text-sm font-medium">
               Name
@@ -93,7 +92,7 @@ export function GovernanceFooter() {
               disabled={status === "sending"}
               className="btn-primary text-sm disabled:opacity-60"
             >
-              {status === "sending" ? "Sending…" : "Send feedback ↗"}
+              {status === "sending" ? "Sending…" : "Send feedback"}
             </button>
             <p role="status" className="min-h-5 text-sm text-[rgba(5,5,5,0.68)]">
               {status === "sent" && "Thanks, your feedback was sent."}
@@ -105,7 +104,7 @@ export function GovernanceFooter() {
       </section>
 
       <footer data-nav-theme="dark" className="bg-[#050505] px-5 py-14 text-[#ece8dc] md:px-10">
-        <div className="mx-auto flex max-w-[1300px] flex-col gap-10 md:flex-row md:items-end md:justify-between">
+        <div className="mx-auto flex max-w-[1340px] flex-col gap-10 md:flex-row md:items-end md:justify-between">
           <div className="max-w-md">
             <Logo className="h-9" tone="cream" />
             <p className="mt-4 text-sm leading-relaxed text-[#ece8dc]/65">
@@ -113,10 +112,10 @@ export function GovernanceFooter() {
               team 404BRAIN. Gemini output is treated as a proposal, never as certified fact.
             </p>
           </div>
-          <nav aria-label="Footer" className="font-mono-ui flex flex-wrap gap-x-8 gap-y-3 text-xs tracking-[0.14em] text-[#ece8dc]/75">
-            <a href="#architecture" className="transition hover:text-[#e048c4]">DOCUMENTATION</a>
-            <a href="#evaluation" className="transition hover:text-[#e048c4]">EVALUATION SCRIPT</a>
-            <Link href="/dashboard" className="transition hover:text-[#e048c4]">DEMO WALKTHROUGH</Link>
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-8 gap-y-3 text-sm font-semibold text-[#ece8dc]/80">
+            <a href="#architecture" className="transition hover:text-white">Documentation</a>
+            <a href="#evaluation" className="transition hover:text-white">Evaluation script</a>
+            <Link href="/dashboard" className="transition hover:text-white">Demo walkthrough</Link>
           </nav>
         </div>
       </footer>

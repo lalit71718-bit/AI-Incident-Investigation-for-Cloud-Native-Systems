@@ -9,7 +9,7 @@ import { Received, TraceView } from "./Telemetry";
 
 type Api = ReturnType<typeof makeApi>;
 type Target = { incidentId: string; runId: string; id: string };
-const muted = "text-[rgba(5,5,5,0.68)]";
+const muted = "text-ui-ink2";
 const small = "!px-3 !py-1.5 text-xs";
 const GONE = "This record is no longer stored: telemetry is deleted after a few days. What the investigation used is still in the saved evidence, with the checksum of the original.";
 
@@ -39,7 +39,7 @@ export function Cite({ ids, run, label = "Evidence" }: { ids: string[]; run?: { 
     <span className="inline-flex flex-wrap items-center gap-1 align-middle" role="group" aria-label={label}>
       {shown.map((id) => (
         <button key={id} type="button" onClick={() => open({ ...to, id })} title={kindOf(id)} aria-label={`Open evidence ${id}, ${kindOf(id)}`}
-          className="font-mono-ui min-h-6 min-w-6 rounded-md border border-[rgba(5,5,5,0.35)] bg-[#fffdf6] px-1.5 text-[11px] font-semibold leading-5 text-[#050505] hover:bg-[rgba(224,72,196,0.14)]">{id}</button>
+          className="font-mono-ui min-h-6 min-w-6 rounded-md border border-ui-line2 bg-ui-panel px-1.5 text-[11px] font-semibold leading-5 text-ui-ink hover:bg-ui-hover">{id}</button>
       ))}
       {one.length > 4 && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="min-h-6 px-1 text-[11px] font-semibold underline">{all ? "fewer" : `+${one.length - 4} more`}</button>}
     </span>
@@ -69,7 +69,7 @@ function ItemDialog({ api, target, saved, onClose }: { api: Api; target: Target;
   const sha = item && (item.sha256 ?? (item.ref as { sha256?: string } | undefined)?.sha256);
   const total = (item?.ref as { records?: number } | undefined)?.records;
   return (
-    <dialog ref={box} onClose={onClose} onClick={(e) => { if (e.target === box.current) box.current?.close(); }} aria-labelledby="item-title" className="panel m-auto max-h-[88vh] w-[min(900px,calc(100vw-1.5rem))] overflow-auto p-0 backdrop:bg-[rgba(5,5,5,0.45)]">
+    <dialog ref={box} onClose={onClose} onClick={(e) => { if (e.target === box.current) box.current?.close(); }} aria-labelledby="item-title" className="panel m-auto max-h-[88vh] w-[min(900px,calc(100vw-1.5rem))] overflow-auto p-0 backdrop:bg-ui-track">
       <div className="p-5 text-sm md:p-6">
         <div className="flex items-start justify-between gap-3">
           <h2 id="item-title" className="font-display text-lg">{view.record !== undefined ? `Original record ${view.record}` : view.trace ? "Trace" : `${kindOf(target.id)} ${target.id}`}</h2>
@@ -95,8 +95,8 @@ function ItemDialog({ api, target, saved, onClose }: { api: Api; target: Target;
                   {typeof sha === "string" && <div className="contents"><dt className={muted}>SHA-256 of the original</dt><dd className="font-mono-ui break-all text-xs">{sha}</dd></div>}
                 </dl>
                 {(from.records.length > 0 || from.traces.length > 0) && (
-                  <div className="mt-4 rounded-2xl border border-[rgba(5,5,5,0.09)] p-3">
-                    <p className="text-xs font-bold tracking-widest">ORIGINAL TELEMETRY</p>
+                  <div className="mt-4 rounded-xl bg-ui-well p-4">
+                    <p className="text-xs font-bold">Original telemetry</p>
                     {typeof total === "number" && total > from.records.length && <p className={`mt-1 text-xs ${muted}`}>{from.records.length} examples of {total.toLocaleString("en")} records. The checksum covers the numbers of all of them.</p>}
                     <div className="mt-2 flex flex-wrap gap-2">
                       {from.records.map((r) => <button key={r} type="button" onClick={() => setView({ record: r })} className={`btn-secondary ${small}`}>Record {r}</button>)}
@@ -133,7 +133,7 @@ export function SavedEvidence({ saved, cited, about }: { saved: SavedRun; cited:
   if (!shot) return <p className="mt-2 text-sm">This investigation has no saved evidence.</p>;
   return (
     <>
-      <div className={`mt-3 rounded-2xl border p-4 text-sm ${shot.checksumOk ? "border-[rgba(5,5,5,0.09)]" : "border-[#e048c4]"}`}>
+      <div className={`mt-3 rounded-2xl border p-4 text-sm ${shot.checksumOk ? "border-ui-line" : "border-ui-focus"}`}>
         <p role={shot.checksumOk ? undefined : "alert"} className="font-bold">{shot.checksumOk ? "✓ Checksum correct: this evidence was not changed since it was saved." : "✕ Checksum wrong: the saved evidence was changed or damaged. It is not shown and must not be used."}</p>
         <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[9rem_minmax(0,1fr)]">
           <dt className={muted}>SHA-256</dt><dd className="font-mono-ui break-all">{shot.sha256}</dd>
@@ -147,17 +147,17 @@ export function SavedEvidence({ saved, cited, about }: { saved: SavedRun; cited:
         <>
           <div role="group" aria-label="Kind of evidence" className="mt-4 flex flex-wrap gap-1.5">
             {[...(cited.length ? [{ key: "*", label: `Behind the cause${about ? `: ${about}` : ""}`, rows: cited }] : []), ...tabs].map((t) => (
-              <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => pick(t.key)} className={`rounded-full border px-3 py-1.5 text-xs font-bold ${tab === t.key ? "border-[#050505] bg-[#050505] text-[#ece8dc]" : "border-[rgba(5,5,5,0.15)] hover:bg-[rgba(224,72,196,0.14)]"}`}>{t.label} ({t.rows.length})</button>
+              <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => pick(t.key)} className={`rounded-full border px-3 py-1.5 text-xs font-bold ${tab === t.key ? "border-ui-ink bg-ui-inv text-ui-oninv" : "border-ui-line hover:bg-ui-hover"}`}>{t.label} ({t.rows.length})</button>
             ))}
           </div>
           <label className="mt-3 block text-xs font-semibold">Service{" "}
-            <select value={service} onChange={(e) => { setService(e.target.value); setMany(FIRST); }} className="ml-1 rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fffdf6] px-3 py-1.5 font-normal outline-none focus:ring-2 focus:ring-[#e048c4]"><option value="">All</option>{services.map((s) => <option key={s}>{s}</option>)}</select>
+            <select value={service} onChange={(e) => { setService(e.target.value); setMany(FIRST); }} className="ml-1 rounded-xl border border-ui-line bg-ui-panel px-3 py-1.5 font-normal outline-none focus:ring-2 focus:ring-ui-focus"><option value="">All</option>{services.map((s) => <option key={s}>{s}</option>)}</select>
             <span role="status" className={`ml-3 font-normal ${muted}`}>{rows.length} item(s)</span>
           </label>
           <div className="mt-3 overflow-x-auto" tabIndex={0} role="group" aria-label="Saved evidence, scrolls sideways">
             <table className="w-full min-w-[720px] text-left text-xs">
               <thead className={muted}><tr><th scope="col" className="py-2 pr-3">Item</th><th scope="col" className="pr-3">What it shows</th><th scope="col" className="pr-3">Service</th><th scope="col" className="pr-3">Time window</th><th scope="col">Time</th></tr></thead>
-              <tbody className="divide-y divide-[rgba(5,5,5,0.09)]">{rows.slice(0, many).map((i) => (
+              <tbody className="divide-y divide-ui-line">{rows.slice(0, many).map((i) => (
                 <tr key={i.id}><td className="py-2 pr-3"><Cite ids={[i.id]} /></td><td className="max-w-[26rem] break-words pr-3">{describe(i)}</td><td className="pr-3">{of(i)}</td><td className="pr-3">{typeof i.window === "string" ? i.window : ""}</td><td className="font-mono-ui whitespace-nowrap">{when(i)}</td></tr>
               ))}</tbody>
             </table>

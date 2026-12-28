@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Logo } from "./Logo";
-import { LogoutButton } from "./LogoutButton";
-import { OrgSwitcher } from "./OrgSwitcher";
+import { AppFrame } from "./app/AppFrame";
+import { DashboardViews } from "./dashboard/DashboardViews";
+import { OpsDashboard } from "./dashboard/OpsDashboard";
 import type { Org, OrgRef } from "@/lib/session";
 
 export type Level = "verified" | "tested" | "partial" | "not-established";
@@ -21,207 +21,153 @@ export type Platform = {
 
 const REPO = process.env.NEXT_PUBLIC_REPO_URL || "https://github.com/lalit71718-bit/AI-Incident-Investigation-for-Cloud-Native-Systems";
 
-// Evidence level of one area. The shape of the badge tells the level even without colour.
-function LevelBadge({ level, label }: { level: string; label: string }) {
-  const style: Record<string, string> = {
-    verified: "bg-[#e048c4] text-[#050505] border-[#e048c4]",
-    tested: "bg-[#050505] text-[#ece8dc] border-[#050505]",
-    partial: "bg-[rgba(224,72,196,0.14)] text-[#050505] border-[rgba(224,72,196,0.5)]",
-    low: "bg-[rgba(224,72,196,0.14)] text-[#050505] border-[rgba(224,72,196,0.5)]",
-    moderate: "bg-[rgba(224,72,196,0.14)] text-[#050505] border-[rgba(224,72,196,0.5)]",
-    "meets-target": "bg-[#050505] text-[#ece8dc] border-[#050505]",
-    "not-established": "bg-transparent text-[#050505] border-dashed border-[rgba(5,5,5,0.5)]",
-  };
-  const mark: Record<string, string> = { verified: "✓ ", tested: "● ", partial: "◐ ", "not-established": "○ " };
-  return <span className={`inline-flex max-w-full items-center rounded-full border px-3 py-1 text-[11px] font-bold tracking-[0.1em] ${style[level] ?? style.partial}`}>{(mark[level] ?? "◐ ") + label.toUpperCase()}</span>;
-}
-
-const SCALE = [
-  { key: "not-established", label: "Not established" },
-  { key: "low", label: "Low" },
-  { key: "moderate", label: "Moderate" },
-  { key: "meets-target", label: "Meets target" },
-];
-
 type Company = { org?: Org | null; orgs?: OrgRef[] };
 
-export function AppHeader({ active, user, org = null, orgs = [] }: { active: "dashboard" | "workbench" | "telemetry" | "monitoring" | "company"; user: { name: string; email: string } | null } & Company) {
-  const link = (on: boolean) => `rounded-full px-3 py-2 text-xs font-bold transition sm:px-4 ${on ? "bg-[#050505] text-[#ece8dc]" : "text-[rgba(5,5,5,0.68)] hover:bg-[rgba(224,72,196,0.14)]"}`;
+const soft = "text-ui-ink2";
+const rule = "border-ui-line";
+
+/** One line of the comparison: every bar starts at zero, and the target is a mark on the same scale. */
+function Bar({ name, share, text, strong = false }: { name: string; share: number; text: string; strong?: boolean }) {
   return (
-    <header className="border-b border-[rgba(5,5,5,0.09)] bg-[#f7f5ee]">
-      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 py-3.5 md:px-8">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
-          <Link href="/" aria-label="AEGIS landing page"><Logo /></Link>
-          <nav aria-label="Platform" className="flex flex-wrap gap-1">
-            <Link href="/dashboard" className={link(active === "dashboard")} aria-current={active === "dashboard" ? "page" : undefined}>Dashboard</Link>
-            <Link href="/workbench" className={link(active === "workbench")} aria-current={active === "workbench" ? "page" : undefined}>Workbench</Link>
-            <Link href="/telemetry" className={link(active === "telemetry")} aria-current={active === "telemetry" ? "page" : undefined}>Telemetry</Link>
-            {org && <Link href="/monitoring" className={link(active === "monitoring")} aria-current={active === "monitoring" ? "page" : undefined}>Monitoring</Link>}
-            {org && <Link href="/company" className={link(active === "company")} aria-current={active === "company" ? "page" : undefined}>Company</Link>}
-          </nav>
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <OrgSwitcher org={org} orgs={orgs} />
-          {user && <span className="hidden text-xs text-[rgba(5,5,5,0.68)] lg:inline" title={user.email}>Signed in as <strong>{user.name}</strong></span>}
-          {user && <LogoutButton />}
-        </div>
-      </div>
-    </header>
+    <>
+      <dt className={`text-[15px] ${strong ? "font-bold" : ""}`}>{name}</dt>
+      <dd className="flex min-w-0 items-center gap-3">
+        <span aria-hidden="true" className="relative h-4 min-w-0 flex-1 bg-ui-hover"><span className={`absolute inset-y-0 left-0 rounded-r-[2px] ${strong ? "bg-ui-inv" : "bg-ui-ink2"}`} style={{ width: `${share}%` }} /></span>
+        <span className="figure w-14 shrink-0 text-right text-[15px] font-bold">{text}</span>
+      </dd>
+    </>
   );
 }
 
-function Tile({ label, value, sub }: { label: string; value: string; sub: string }) {
+type Row = Platform["accuracy"]["rows"][number];
+
+/** What AEGIS answered for every fault that the team caused itself. The right answer is marked where it stands, and a miss stays a miss. */
+function Ledger({ rows }: { rows: Row[] }) {
+  const places = ["First answer", "Second", "Third"];
   return (
-    <div className="panel p-5">
-      <p className="font-mono-ui text-[11px] font-bold tracking-[0.14em] text-[rgba(5,5,5,0.68)]">{label}</p>
-      <p className="font-display mt-2 text-3xl">{value}</p>
-      <p className="mt-1 text-xs text-[rgba(5,5,5,0.68)]">{sub}</p>
-    </div>
+    <table className="w-full text-left text-[15px]">
+      <caption className="sr-only">Every scored fault: the true cause, the first three answers of AEGIS, and the result</caption>
+      <thead className={`text-[13px] ${soft} max-md:sr-only`}>
+        <tr>{["Fault", "True cause", ...places, "Result"].map((h) => <th key={h} scope="col" className={`whitespace-nowrap border-b ${rule} py-2 pr-3 font-semibold last:pr-0`}>{h}</th>)}</tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.faultId} className={`border-b ${rule} max-md:grid max-md:grid-cols-[3.5rem_minmax(0,1fr)_auto] max-md:gap-x-2 max-md:py-2.5`}>
+            <th scope="row" className="py-1.5 pr-3 font-bold max-md:py-0">{r.faultId}</th>
+            <td className="py-1.5 pr-3 font-semibold max-md:py-0"><span className="md:hidden">Cause: </span>{r.truth}</td>
+            {places.map((place, i) => {
+              const name = r.aegis[i], right = name === r.truth;
+              return (
+                <td key={place} className="py-1.5 pr-3 max-md:col-start-2 max-md:row-start-[var(--row)] max-md:py-0 max-md:text-sm" style={{ "--row": i + 2 } as React.CSSProperties}>
+                  <span className="md:hidden">{i + 1}. </span>
+                  <span className={right ? "inline-block md:-ml-2 rounded-lg bg-ui-inv px-2 py-0.5 font-bold text-ui-oninv" : soft}>{name ?? "No answer"}{right && <span className="sr-only"> (right)</span>}</span>
+                </td>
+              );
+            })}
+            <td className="whitespace-nowrap py-1.5 font-bold max-md:col-start-3 max-md:row-start-1 max-md:py-0">{r.aegisRank ? <span className="text-ui-good">✓ Found</span> : <span className="text-ui-bad">✕ Missed</span>}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
+
+const ORDER = ["verified", "tested", "partial", "not-established"];
 
 export function PlatformDashboard({ user, platform, notice, org, orgs }: Company & { user: { name: string; email: string } | null; platform: Platform | null; notice?: string }) {
-  const first = user?.name?.split(" ")[0];
-  return (
-    <div className="surface-cream min-h-screen text-[#050505]">
-      <AppHeader active="dashboard" user={user} org={org} orgs={orgs} />
-      <main className="mx-auto max-w-[1200px] space-y-6 px-5 py-8 md:px-8">
-        <section className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <span className="badge badge-ink">DASHBOARD</span>
-            <h1 className="font-display mt-3 text-3xl md:text-4xl">{first ? `Welcome, ${first}.` : "Welcome."}</h1>
-            <p className="mt-2 max-w-2xl text-sm text-[rgba(5,5,5,0.68)]">
-              This page shows how far the platform can be trusted today, based on evidence, not on claims. Then open the workbench to investigate an incident.
-            </p>
-          </div>
-          <Link href="/workbench" className="btn-primary text-sm">Open the workbench →</Link>
-        </section>
-
-        {notice && <p role="status" className="panel px-4 py-3 text-sm">{notice}</p>}
-
-        {platform && (
-          <>
-            <section aria-labelledby="conf" className="panel p-6 md:p-8">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="max-w-2xl">
-                  <h2 id="conf" className="font-display text-2xl">Platform confidence</h2>
-                  <p className="mt-2 text-sm font-semibold">{platform.headline}</p>
+  const a = platform?.accuracy, share = (n: number) => (a?.scored ? Math.round((n / a.scored) * 100) : 0);
+  const groups = platform ? [...ORDER, ...platform.assessments.map((x) => x.level)].filter((l, i, all) => all.indexOf(l) === i)
+    .map((level) => ({ level, areas: platform.assessments.filter((x) => x.level === level) })).filter((g) => g.areas.length) : [];
+  const open = a ? a.planned - a.scored : 0;
+  const trust = (
+    <div>
+      <p className={`mb-4 max-w-[75ch] text-[15px] leading-relaxed ${soft}`}>We broke a running system on purpose and wrote down every answer. The misses are listed too.</p>
+      {platform && a ? (
+        <>
+            <section aria-labelledby="conf" className={`panel grid ${a.scored ? "xl:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]" : ""}`}>
+              <div className="min-w-0 p-6 md:p-8">
+                <h2 id="conf" className="font-display text-xl">Platform confidence</h2>
+                {a.scored ? (
+                  <>
+                    <p className="figure font-display mt-5 text-[4.75rem] leading-none tracking-[-0.04em]">{a.top3}<span className="text-[2.25rem] tracking-[-0.02em]"> of {a.scored}</span></p>
+                    <p className="mt-3 max-w-[34ch] text-base font-semibold leading-snug">faults had their true cause among the first three answers. The accuracy is {a.label.toLowerCase()}.</p>
+                    <dl className="mt-7 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3" aria-label="Share of faults with the true cause among the first three answers">
+                      <Bar name="AEGIS" share={share(a.top3)} text={`${share(a.top3)}%`} strong />
+                      <Bar name="Baseline" share={share(a.baselineTop3)} text={`${share(a.baselineTop3)}%`} />
+                      <Bar name="Our target" share={a.targetTop3Percent} text={`${a.targetTop3Percent}%`} />
+                    </dl>
+                    <p className={`mt-3 text-sm leading-relaxed ${soft}`}>The baseline is the same AI model with the raw log pasted in. We set the target in advance{share(a.top3) < a.targetTop3Percent ? ", and it is not reached" : ""}.</p>
+                  </>
+                ) : <p className="mt-4 max-w-[60ch] text-base"><b>No measured results yet.</b> {a.detail}</p>}
+                <details className="mt-6 text-sm">
+                  <summary className="min-h-11 cursor-pointer content-center font-semibold">How this level is decided</summary>
+                  <div className={`space-y-2 leading-relaxed ${soft}`}>
+                    <p>{platform.headline}</p>
+                    <p>The levels are: not established, low, moderate, meets target. {a.rule} The {a.targetTop3Percent}% figure is a target that we set in advance, not a result. Source of the scored faults: {a.source}.</p>
+                  </div>
+                </details>
+              </div>
+              {a.rows.length > 0 && (
+                <div className={`min-w-0 border-t ${rule} p-6 md:p-8 xl:border-l xl:border-t-0`}>
+                  <h3 className="font-display mb-3 text-xl">What we broke, and what AEGIS answered</h3>
+                  <Ledger rows={a.rows} />
+                  {open > 0 && <p className={`mt-3 text-sm ${soft}`}>{open} of {a.planned} planned faults have no valid score yet and are not counted on this page (see docs/SCENARIOS.md).</p>}
                 </div>
-                <LevelBadge level={platform.accuracy.level} label={`Accuracy: ${platform.accuracy.label}`} />
-              </div>
+              )}
+            </section>
 
-              <div className="mt-6" role="img" aria-label={`Diagnosis accuracy confidence: ${platform.accuracy.label}`}>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {SCALE.map((s) => {
-                    const on = s.key === platform.accuracy.level;
-                    return (
-                      <div key={s.key}>
-                        <div className={`h-3 rounded-full ${on ? "bg-[#e048c4] shadow-[0_0_0_4px_rgba(224,72,196,0.14)]" : "bg-[rgba(5,5,5,0.12)]"}`} />
-                        <p className={`mt-2 text-center text-[11px] ${on ? "font-bold" : "text-[rgba(5,5,5,0.55)]"}`}>{s.label}</p>
-                      </div>
-                    );
-                  })}
+            <div className="mt-12 grid gap-x-14 gap-y-12 xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
+              <section aria-labelledby="areas" className="min-w-0">
+                <h2 id="areas" className="font-display text-2xl">What stands behind each part</h2>
+                <p className={`mt-1 max-w-[65ch] text-[15px] leading-relaxed ${soft}`}>These ratings are the team&apos;s own judgement, sorted by the kind of evidence.</p>
+                <div className={`mt-5 border-b ${rule}`}>
+                  {groups.map((g) => (
+                    <section key={g.level} aria-label={g.areas[0].levelLabel} className={`grid gap-x-8 gap-y-3 border-t ${rule} py-5 md:grid-cols-[11rem_minmax(0,1fr)]`}>
+                      <h3 className="text-[15px] font-bold leading-snug">{g.areas[0].level === "low" ? `Measured: ${g.areas[0].levelLabel.toLowerCase()}` : g.areas[0].levelLabel}</h3>
+                      <dl className="min-w-0 space-y-4">
+                        {g.areas.map((x) => (
+                          <div key={x.area}>
+                            <dt className="text-[15px] font-bold">{x.area}</dt>
+                            <dd className={`mt-0.5 max-w-[72ch] text-[15px] leading-relaxed ${soft}`}>{x.evidence} <a href={`${REPO}/blob/main/${x.doc}`} target="_blank" rel="noreferrer" className="break-words underline underline-offset-2">{x.doc}</a></dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </section>
+                  ))}
                 </div>
-              </div>
-              <p className="mt-5 text-sm">{platform.accuracy.detail}</p>
-              <details className="mt-3 text-xs text-[rgba(5,5,5,0.68)]">
-                <summary className="cursor-pointer font-semibold text-[#050505]">How this level is decided</summary>
-                <p className="mt-2">{platform.accuracy.rule} The {platform.accuracy.targetTop3Percent}% top-3 figure is a target we set in advance, not a result. Source of the scored faults: {platform.accuracy.source}.</p>
-              </details>
-            </section>
+              </section>
 
-            <section aria-label="Key numbers" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Tile
-                label="CLAIMS CHECKED"
-                value={platform.verification.rate === null ? "n/a" : `${Math.round(platform.verification.rate * 100)}%`}
-                sub={platform.verification.modelHypotheses ? `${platform.verification.fullyVerified} of ${platform.verification.modelHypotheses} model hypotheses had every citation verified (${platform.verification.scope})` : "No model-backed run stored on this deployment yet"}
-              />
-              <Tile
-                label="REAL FAULTS SCORED"
-                value={`${platform.accuracy.scored} of ${platform.accuracy.planned}`}
-                sub={`True cause in AEGIS top 3: ${platform.accuracy.top3} of ${platform.accuracy.scored}. Baseline: ${platform.accuracy.baselineTop3} of ${platform.accuracy.scored}.`}
-              />
-              <Tile
-                label="MODEL RUNS"
-                value={String(platform.runs.modelRuns)}
-                sub={`${platform.runs.total} investigations in total, ${platform.runs.failedRuns} fell back to offline rules, ${platform.runs.retries} retries`}
-              />
-              <Tile label="REQUIREMENTS DONE" value={`${platform.completion.percent}%`} sub={`Strict count as of ${platform.completion.asOf}: built and verified work only`} />
-            </section>
-
-            <section aria-labelledby="areas" className="panel p-6 md:p-8">
-              <h2 id="areas" className="font-display text-2xl">Confidence by area</h2>
-              <p className="mt-1 text-sm text-[rgba(5,5,5,0.68)]">Each area is rated by the kind of evidence behind it. These ratings are the team&apos;s own judgement, listed with their reasons.</p>
-              <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-[rgba(5,5,5,0.68)]">
-                {(Object.keys(platform.levels) as Level[]).map((k) => (
-                  <li key={k} className="flex items-center gap-2"><LevelBadge level={k} label={k === "not-established" ? "None" : k} /> {platform.levels[k]}</li>
-                ))}
-              </ul>
-              <div className="mt-5 overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-[rgba(5,5,5,0.15)] text-[11px] tracking-[0.12em] text-[rgba(5,5,5,0.68)]">
-                      <th scope="col" className="py-2 pr-4 font-bold">AREA</th>
-                      <th scope="col" className="py-2 pr-4 font-bold">LEVEL</th>
-                      <th scope="col" className="py-2 font-bold">EVIDENCE</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {platform.assessments.map((a) => (
-                      <tr key={a.area} className="border-b border-[rgba(5,5,5,0.09)] align-top">
-                        <th scope="row" className="py-3 pr-4 font-semibold">{a.area}</th>
-                        <td className="py-3 pr-4"><LevelBadge level={a.level} label={a.levelLabel} /></td>
-                        <td className="py-3 text-[rgba(5,5,5,0.78)]">
-                          {a.evidence}{" "}
-                          <a href={`${REPO}/blob/main/${a.doc}`} target="_blank" rel="noreferrer" className="whitespace-nowrap underline">{a.doc}</a>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            <section aria-labelledby="results" className="panel p-6 md:p-8">
-              <h2 id="results" className="font-display text-2xl">Real faults on record</h2>
-              <p className="mt-1 text-sm text-[rgba(5,5,5,0.68)]">Faults injected into the OpenTelemetry Demo, with the true cause known in advance. Misses are listed too.</p>
-              {platform.accuracy.rows.length === 0 && <p className="mt-4 text-sm">{platform.accuracy.detail}</p>}
-              <div className={platform.accuracy.rows.length === 0 ? "hidden" : "mt-4 overflow-x-auto"}>
-                <table className="w-full min-w-[560px] text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-[rgba(5,5,5,0.15)] text-[11px] tracking-[0.12em] text-[rgba(5,5,5,0.68)]">
-                      <th scope="col" className="py-2 pr-4 font-bold">FAULT</th>
-                      <th scope="col" className="py-2 pr-4 font-bold">TRUE CAUSE</th>
-                      <th scope="col" className="py-2 pr-4 font-bold">AEGIS TOP 3</th>
-                      <th scope="col" className="py-2 font-bold">OUTCOME</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {platform.accuracy.rows.map((r) => (
-                      <tr key={r.faultId} className="border-b border-[rgba(5,5,5,0.09)]">
-                        <th scope="row" className="py-3 pr-4 font-semibold">{r.faultId}</th>
-                        <td className="py-3 pr-4">{r.truth}</td>
-                        <td className="py-3 pr-4">{r.aegis.join(", ") || "-"}</td>
-                        <td className="py-3"><span className={`badge ${r.aegisRank && r.aegisRank <= 3 ? "" : "badge-ink"}`}>{r.aegisRank ? `HIT · RANK ${r.aegisRank}` : "MISS"}</span></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <p className="mt-3 text-xs text-[rgba(5,5,5,0.68)]">{platform.accuracy.planned - platform.accuracy.scored} of {platform.accuracy.planned} planned faults have no valid score yet and are not counted anywhere on this page (see docs/SCENARIOS.md).</p>
-            </section>
-          </>
-        )}
-
-        {!platform && !notice && (
-          <p role="status" className="panel px-4 py-3 text-sm">The confidence data could not be loaded. The free API may be waking up: reload in a minute.</p>
-        )}
-
-        <p className="pb-6 text-xs text-[rgba(5,5,5,0.68)]">
-          The prototype proposes dry-run actions only and is not autonomous or production-ready. Counts above come from this deployment&apos;s database;
-          the fault results come from {platform?.accuracy.source ?? "the repository"}. Requirements percentage rule: {platform?.completion.rule ?? "see docs/REQUIREMENTS_PROGRESS.md"}
-        </p>
-      </main>
+              <section aria-labelledby="counted" className="min-w-0">
+                <h2 id="counted" className="font-display text-2xl">Counted here</h2>
+                <p className={`mt-1 text-[15px] leading-relaxed ${soft}`}>From the database of this server.</p>
+                <dl className={`mt-5 border-b ${rule}`}>
+                  {([
+                    ["Investigations", String(platform.runs.total), `${platform.runs.modelRuns} with an AI model, ${platform.runs.failedRuns} fell back to offline rules, ${platform.runs.retries} retries`],
+                    ["Claims with every citation verified", platform.verification.rate === null ? "None yet" : `${Math.round(platform.verification.rate * 100)}%`, platform.verification.modelHypotheses ? `${platform.verification.fullyVerified} of ${platform.verification.modelHypotheses} model hypotheses (${platform.verification.scope})` : "It appears after the first investigation with an AI model"],
+                    ["Requirements done", `${platform.completion.percent}%`, `Strict count as of ${platform.completion.asOf}: built and verified work only`],
+                  ] as const).map(([name, value, note]) => (
+                    <div key={name} className={`grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-5 border-t ${rule} py-4`}>
+                      <dt className="text-[15px] font-bold">{name}</dt>
+                      <dd className="figure font-display text-xl">{value}</dd>
+                      <dd className={`col-span-2 mt-0.5 text-sm leading-relaxed ${soft}`}>{note}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            </div>
+        </>
+      ) : <p role="status" className="panel px-5 py-4">The confidence data could not be loaded. The free API may be waking up: reload in a minute.</p>}
+      <p className={`mt-10 max-w-[90ch] text-sm leading-relaxed ${soft}`}>
+        The prototype proposes actions and never acts by itself. It is not ready for production. The fault results come from {platform?.accuracy.source ?? "the repository"}. How the requirements are counted: {platform?.completion.rule ?? "see docs/REQUIREMENTS_PROGRESS.md"}
+      </p>
     </div>
+  );
+  return (
+    <AppFrame active="dashboard" user={user} org={org} orgs={orgs}>
+      <div className="mx-auto max-w-[1440px] px-4 pb-12 md:px-7">
+        {notice ? <><h1 className="font-display pb-4 pt-6 text-[1.75rem]">Dashboard</h1><p role="status" className="panel px-5 py-4 text-[15px]">{notice}</p><Link href="/workbench" className="btn-primary mt-4">Open the workbench</Link></>
+          : <DashboardViews operations={<OpsDashboard key={org?.id ?? "open"} orgId={org?.id ?? null} />} trust={trust} />}
+      </div>
+    </AppFrame>
   );
 }

@@ -76,22 +76,16 @@ const items = [
 
 export function FeatureGrid() {
   return (
-    <div className="mt-14 grid gap-5 md:grid-cols-2">
-      {items.map((it, idx) => (
-        <article
-          key={it.n}
-          className={`group relative flex min-h-[300px] flex-col justify-between overflow-hidden rounded-[24px] p-7 ${idx % 3 === 0 ? "bg-[#e048c4] text-[#050505]" : "bg-[#050505] text-[#ece8dc]"} transition duration-300 hover:-translate-y-2 hover:shadow-[0_30px_60px_-28px_rgba(5,5,5,0.6)] md:p-9`}
-        >
-          <div className="flex items-start justify-between gap-4">
-            <span className="font-mono-ui text-xs font-bold tracking-[0.2em]">{it.n}</span>
-            <div className="transition duration-300 group-hover:rotate-[-4deg] group-hover:scale-105">{it.art}</div>
-          </div>
+    <ul className="mt-12 grid border-t border-[rgba(5,5,5,0.16)] md:grid-cols-2">
+      {items.map((it, i) => (
+        <li key={it.n} className={`grid grid-cols-[5.5rem_minmax(0,1fr)] gap-5 border-b border-[rgba(5,5,5,0.16)] py-8 sm:grid-cols-[8rem_minmax(0,1fr)] ${i % 2 ? "md:border-l md:pl-9" : "md:pr-9"}`}>
+          <div className="[&_svg]:h-auto [&_svg]:w-full">{it.art}</div>
           <div>
-            <h3 className="font-display text-[clamp(1.4rem,2.2vw,2rem)] leading-tight">{it.title}</h3>
-            <p className="mt-3 max-w-md text-[15px] leading-relaxed opacity-80">{it.body}</p>
+            <h3 className="font-display text-xl leading-snug">{it.title}</h3>
+            <p className="mt-2 text-[15px] leading-relaxed text-[rgba(5,5,5,0.72)]">{it.body}</p>
           </div>
-        </article>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

@@ -47,7 +47,7 @@ export function Setup({ orgId }: { orgId: string }) {
   return (
     <div className="space-y-5">
       <div aria-live="polite">
-        {error && <p role="alert" className="panel border-[#e048c4] px-4 py-3 text-sm font-semibold">{error}</p>}
+        {error && <p role="alert" className="panel border-ui-bad px-4 py-3 text-sm font-semibold text-ui-bad">{error}</p>}
         {note && !error && <p className="panel px-4 py-3 text-sm">{note}</p>}
       </div>
       {!data ? !error && <p role="status" className="text-sm">Loading…</p> : (
@@ -57,8 +57,8 @@ export function Setup({ orgId }: { orgId: string }) {
             {data.checks.map((c) => <p key={c.id} className="mt-2 break-all text-sm"><b>{c.url}</b></p>)}
             {!data.checks.length && (
               <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); add(); }}>
-                <label className="max-w-full text-sm font-medium">Address of your website<br /><input required maxLength={300} inputMode="url" autoCapitalize="none" placeholder="shop.example.com" value={url} onChange={(e) => setUrl(e.target.value)} className="mt-1 w-80 max-w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fffdf6] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#e048c4]" /></label>
-                <button type="submit" disabled={busy} className="btn-primary !px-4 !py-2 text-xs disabled:opacity-60">Add</button>
+                <label className="max-w-full text-sm font-medium">Address of your website<br /><input required maxLength={300} inputMode="url" autoCapitalize="none" placeholder="shop.example.com" value={url} onChange={(e) => setUrl(e.target.value)} className="mt-1 w-80 max-w-full min-h-11 rounded-xl border border-ui-line2 bg-ui-field px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ui-focus" /></label>
+                <button type="submit" disabled={busy} className="btn-primary !px-4 !py-2 text-[13px] disabled:opacity-60">Add</button>
               </form>
             )}
           </Step>
@@ -67,7 +67,7 @@ export function Setup({ orgId }: { orgId: string }) {
           </Step>
           <Step n={3} title="Your engineers" done={false}>
             <p className="mt-1 text-sm">They get an email with the invitation{data.alerts.slackGroup ? " and the link to the Slack channel" : ""}.</p>
-            <Link href="/company#inv" className="btn-secondary mt-3 !px-4 !py-2 text-xs">Invite people</Link>
+            <Link href="/company#inv" className="btn-secondary mt-3 !px-4 !py-2 text-[13px]">Invite people</Link>
           </Step>
           <Link href="/dashboard" className="btn-ink !px-5 !py-2.5 text-sm">Go to the dashboard</Link>
         </>

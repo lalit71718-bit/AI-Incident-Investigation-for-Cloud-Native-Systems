@@ -5,8 +5,8 @@ import { makeApi } from "@/lib/api";
 
 export type SlackState = { slack: boolean; slackButton: boolean; slackGroup: { channel: string; team: string; link: string } | null };
 
-const small = "!px-4 !py-2 text-xs disabled:opacity-60";
-const muted = "text-[rgba(5,5,5,0.68)]";
+const small = "!px-4 !py-2 text-[13px] disabled:opacity-60";
+const muted = "text-ui-ink2";
 
 /** Connect, join or disconnect the company's Slack group. `back` is where the person continues after Slack. */
 export function SlackGroup({ orgId, slack, canManage, back, act, busy }: {
@@ -33,7 +33,7 @@ export function SlackGroup({ orgId, slack, canManage, back, act, busy }: {
         <li>Open <b>Incoming Webhooks</b>, switch it on and add a new webhook for that channel.</li>
         <li>Copy the webhook address and paste it here.</li>
       </ol>
-      <label className="max-w-full text-sm font-medium">Webhook address from Slack<br /><input required type="password" autoComplete="off" placeholder="https://hooks.slack.com/services/…" value={url} onChange={(e) => setUrl(e.target.value)} className="mt-1 w-96 max-w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fffdf6] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#e048c4]" /></label>
+      <label className="max-w-full text-sm font-medium">Webhook address from Slack<br /><input required type="password" autoComplete="off" placeholder="https://hooks.slack.com/services/…" value={url} onChange={(e) => setUrl(e.target.value)} className="mt-1 w-96 max-w-full min-h-11 rounded-xl border border-ui-line2 bg-ui-field px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ui-focus" /></label>
       <button type="submit" disabled={busy} className={`btn-secondary ${small}`}>Connect this address</button>
       <p className={`w-full text-xs ${muted}`}>Keep this address secret: whoever has it can post to your group. A normal invite link to Slack does not work here.</p>
     </form>

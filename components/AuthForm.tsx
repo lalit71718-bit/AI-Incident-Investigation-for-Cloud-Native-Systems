@@ -50,11 +50,11 @@ export function AuthForm() {
     }
   }
 
-  const field = "mt-1 w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-3 py-2.5 outline-none focus:ring-2 focus:ring-[#e048c4]";
+  const field = "mt-1 w-full min-h-11 rounded-xl border border-[rgba(5,5,5,0.4)] bg-white px-3 py-2.5 outline-none focus:ring-2 focus:ring-[#e048c4]";
 
   return (
     <form onSubmit={submit} className="space-y-4 text-sm" noValidate>
-      <div className="flex gap-2 rounded-full border border-[rgba(5,5,5,0.15)] p-1 text-xs font-bold" role="tablist" aria-label="Sign in or create an account">
+      <div className="flex gap-1 rounded-2xl border border-[rgba(5,5,5,0.2)] p-1 text-sm font-semibold" role="tablist" aria-label="Sign in or create an account">
         {(["login", "signup"] as Mode[]).map((m) => (
           <button
             key={m}
@@ -62,7 +62,7 @@ export function AuthForm() {
             role="tab"
             aria-selected={mode === m}
             onClick={() => { setMode(m); setError(null); }}
-            className={`flex-1 rounded-full px-4 py-2 transition ${mode === m ? "bg-[#050505] text-[#ece8dc]" : "text-[rgba(5,5,5,0.68)] hover:bg-[rgba(224,72,196,0.14)]"}`}
+            className={`min-h-11 flex-1 rounded-xl px-4 transition-colors ${mode === m ? "bg-[#050505] text-[#fbfaf6]" : "text-[rgba(5,5,5,0.68)] hover:bg-[rgba(5,5,5,0.06)]"}`}
           >
             {m === "login" ? "Sign in" : "Create account"}
           </button>
@@ -91,9 +91,9 @@ export function AuthForm() {
       </label>
 
       {server === "waking" && (
-        <p role="status" className="rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-xs">The server is waking up. This can take up to a minute; you can fill in the form now.</p>
+        <p role="status" className="rounded-xl bg-[#efece5] px-3 py-2 text-[13px]">The server is waking up. This can take up to a minute; you can fill in the form now.</p>
       )}
-      <p role="alert" aria-live="polite" className="min-h-5 text-xs font-semibold text-[#9b1c7f]">{error}</p>
+      <p role="alert" aria-live="polite" className="min-h-5 text-[13px] font-semibold text-[#9a2318]">{error}</p>
 
       <button type="submit" disabled={busy} className="btn-primary w-full justify-center disabled:opacity-60">
         {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}

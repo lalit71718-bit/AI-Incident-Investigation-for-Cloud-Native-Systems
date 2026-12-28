@@ -1,5 +1,6 @@
 import { CompanySettings } from "@/components/CompanySettings";
-import { AppHeader } from "@/components/PlatformDashboard";
+import { AppFrame } from "@/components/app/AppFrame";
+import { PageHead } from "@/components/app/Shell";
 import { redirect } from "next/navigation";
 import { getSession, requireCompany } from "@/lib/session";
 
@@ -11,13 +12,11 @@ export default async function CompanyPage() {
   requireCompany(s);
   if (s.mode !== "user" || !s.org) redirect("/dashboard");
   return (
-    <div className="surface-cream min-h-screen text-[#050505]">
-      <AppHeader active="company" user={s.user} org={s.org} orgs={s.orgs} />
-      <main className="mx-auto max-w-[900px] px-5 py-8 md:px-8">
-        <span className="badge badge-ink">COMPANY</span>
-        <h1 className="font-display mb-6 mt-3 break-words text-3xl md:text-4xl">{s.org.name}</h1>
+    <AppFrame active="company" user={s.user} org={s.org} orgs={s.orgs}>
+      <div className="mx-auto max-w-[1440px] px-4 pb-12 md:px-7"><div className="max-w-[56rem]">
+        <PageHead title="Company" text={<>People, roles and invitations of <b className="text-ui-ink">{s.org.name}</b>.</>} />
         <CompanySettings key={s.org.id} org={s.org} />
-      </main>
-    </div>
+      </div></div>
+    </AppFrame>
   );
 }
