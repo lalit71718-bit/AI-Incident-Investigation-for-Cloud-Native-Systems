@@ -343,6 +343,23 @@ const PARTS = {
         await p.context().close();
       }
     }
+    // A phone that opens a computer in the same Wi-Fi has no https, and then no clipboard. The page must say so.
+    const p = await as("owner", { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await p.addInitScript(() => Object.defineProperty(Navigator.prototype, "clipboard", { get: () => undefined }));
+    await p.goto(`${WEB}/telemetry`);
+    await p.getByRole("tab", { name: "Connections" }).or(p.getByRole("button", { name: "Connections" })).first().click();
+    await p.getByLabel("Name").fill(`Phone ${Date.now()}`);
+    await p.getByLabel("Environment").last().fill("lab");
+    await p.getByLabel("Kind of data").last().selectOption("synthetic");
+    await p.getByRole("button", { name: "Create connection" }).click();
+    await p.getByRole("button", { name: "Copy key" }).click();
+    ok("phone without clipboard: \"Copy key\" says that it could not copy", await p.getByText("Could not copy. Select the key and copy it.").isVisible() && !p.errors.length);
+    await p.goto(`${WEB}/company`);
+    await p.getByLabel("Email").fill(`phone-${Date.now()}@example.com`);
+    await p.getByRole("button", { name: "Create invitation link" }).click();
+    await p.getByRole("button", { name: "Copy link" }).click();
+    ok("phone without clipboard: \"Copy link\" says that it could not copy", await p.getByText("Could not copy. Select the link and copy it.").isVisible() && !p.errors.length);
+    await p.context().close();
   },
 
   /** The amount of saved evidence is set by the caller (see README). WANT says which level it must be. */
