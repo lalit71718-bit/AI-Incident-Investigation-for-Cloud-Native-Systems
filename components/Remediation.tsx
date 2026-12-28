@@ -75,14 +75,14 @@ function Execution({ run }: { run: Run }) {
 function Recovery({ check, older }: { check: Check; older: number }) {
   const c = check.content;
   if (!c || !check.verdict) return <p role="alert" className="mt-3 text-sm font-semibold">The checksum of this recovery check is wrong, so its result is not shown.</p>;
+  const periods = [["usual", "In normal times"], ["before", `Before, ${utcTime(c.windows.before.start)} to ${utcTime(c.windows.before.end)}`], ["after", `After, ${utcTime(c.windows.after.start)} to ${utcTime(c.windows.after.end)}`]] as const;
   return (
     <div className="mt-3 rounded-2xl border border-[rgba(5,5,5,0.35)] p-3" data-testid="recovery">
       <div className="flex flex-wrap items-center gap-2"><p className="text-xs font-bold tracking-widest">RECOVERY, FROM TELEMETRY</p><Badge state={check.verdict} /></div>
       <p className="mt-2 text-sm">{c.reason}</p>
-      <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Before and after">
-        <table className="w-full min-w-[34rem] text-left text-xs"><thead><tr className="border-b border-[rgba(5,5,5,0.15)]"><th scope="col" className="p-2">Service</th><th scope="col" className="p-2">In normal times</th><th scope="col" className="p-2">Before, {utcTime(c.windows.before.start)} to {utcTime(c.windows.before.end)}</th><th scope="col" className="p-2">After, {utcTime(c.windows.after.start)} to {utcTime(c.windows.after.end)}</th></tr></thead>
-          <tbody>{c.measured.map((m) => <tr key={m.service} className="border-b border-[rgba(5,5,5,0.09)] align-top"><th scope="row" className="p-2">{m.service}</th>{(["usual", "before", "after"] as const).map((w) => <td key={w} className="p-2">{figures(m[w])}</td>)}</tr>)}</tbody></table>
-      </div>
+      {/* On a phone the cells stand below each other, so that before and after are both visible without scrolling sideways. */}
+      <table aria-label="Before and after" className="mt-3 w-full text-left text-xs max-sm:block"><thead className="max-sm:sr-only"><tr className="border-b border-[rgba(5,5,5,0.15)]"><th scope="col" className="p-2">Service</th>{periods.map(([w, title]) => <th key={w} scope="col" className="p-2">{title}</th>)}</tr></thead>
+        <tbody className="max-sm:block">{c.measured.map((m) => <tr key={m.service} className="border-b border-[rgba(5,5,5,0.09)] align-top max-sm:block max-sm:py-2"><th scope="row" className="p-2 max-sm:block max-sm:p-1">{m.service}</th>{periods.map(([w, title]) => <td key={w} className="p-2 max-sm:block max-sm:p-1"><span aria-hidden="true" className="font-semibold sm:hidden">{title}: </span>{figures(m[w])}</td>)}</tr>)}</tbody></table>
       <ul className="mt-3 space-y-1 text-sm">{c.signals.map((s) => <li key={s.service + s.signal} className="break-words"><b>{s.service}, {s.label}: {s.state}.</b> <span className={muted}>Before: {s.before}. After: {s.after}.</span></li>)}{c.newTrouble.map((n) => <li key={n.service + n.text}><b>New trouble:</b> {n.service}: {n.text}</li>)}</ul>
       <details className="mt-2 text-xs"><summary className="cursor-pointer font-semibold">Stored records behind this, and limits</summary><ul className="font-mono-ui mt-2 space-y-1 [overflow-wrap:anywhere]">{c.evidence.map((e) => <li key={e.window + e.record}>{e.window}, {utc(e.at)}, {e.service}: {e.text} (record {e.record})</li>)}</ul><ul className="mt-2 list-disc space-y-1 pl-5">{c.limits.map((l) => <li key={l}>{l}</li>)}</ul></details>
       <p className={`mt-2 text-xs ${muted}`}>{check.checkedBy}, {utc(check.at)}{older > 0 && `. ${older} earlier check(s) are kept.`}</p>
