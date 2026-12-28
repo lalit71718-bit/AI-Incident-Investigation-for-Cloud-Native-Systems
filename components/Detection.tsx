@@ -20,14 +20,14 @@ export function DetectionPanel({ watched, canManage, send, act, busy }: { watche
   return (
     <section aria-labelledby="detection" className="panel p-6">
       <h2 id="detection" className="font-display text-xl">Is every part of your app healthy?</h2>
-      <p className={`mt-1 text-sm ${muted}`}>Once a minute AEGIS checks every part that sends data. It looks for errors, slow answers, crashes, full memory, a busy processor, and silence. It compares with the last half hour.</p>
+      <p className={`mt-1 text-sm ${muted}`}>Every minute AEGIS looks for errors, slow answers, crashes, full memory and silence, and compares with the last half hour.</p>
       {watched.length ? (
         <ul className="mt-3 divide-y divide-ui-line">
           {watched.map((w) => (
             <li key={`${w.environment} ${w.source}`} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
               <span className="min-w-0 break-words">
                 <span className={`badge mr-2 ${w.state === "trouble" ? "badge-ink" : ""}`}>{STATE[w.state] ?? w.state}</span><b>{w.environment}</b> <SourceBadge s={w.source} /><br />
-                <span className={`text-xs ${muted}`}>{w.last ? `Last look ${time(w.last)}` : "Not looked at since the server started."}</span>
+                {w.last && <span className={`text-xs ${muted}`}>Last look {time(w.last)}</span>}
               </span>
               <span className="flex flex-wrap gap-2">
                 {w.incidentId && <Link href={`/workbench?incident=${w.incidentId}`} className={`btn-primary ${small}`}>Open incident</Link>}
@@ -40,7 +40,7 @@ export function DetectionPanel({ watched, canManage, send, act, busy }: { watche
           ))}
         </ul>
       ) : <p className="mt-3 text-sm">Your app does not send data yet. {canManage ? <><Link href="/start" className="font-semibold underline">Connect your app</Link>. Then AEGIS starts to watch by itself.</> : "An owner or admin can connect it on the set-up page."}</p>}
-      <p className={`mt-3 text-xs ${muted}`}>AEGIS sees only what your app sends, and it can miss very small problems. It names the likely cause, a person has to check it. It never repairs anything by itself.</p>
+      <p className={`mt-3 text-xs ${muted}`}>AEGIS sees only what your app sends, and it can miss very small problems.</p>
     </section>
   );
 }
@@ -61,7 +61,7 @@ export function CodeSources({ sources, server, canManage, send, act, busy }: { s
   return (
     <section aria-labelledby="code" className="panel p-6">
       <h2 id="code" className="font-display text-xl">What did we change? (GitHub)</h2>
-      <p className={`mt-1 text-sm ${muted}`}>Many problems start after a change. AEGIS shows which change came just before the problem. It gets only the names of the changed files, who changed them and when. It cannot see or change your code.</p>
+      <p className={`mt-1 text-sm ${muted}`}>AEGIS shows which change came just before a problem. It gets only file names, people and times. It cannot see or change your code.</p>
       {sources.length > 0 && (
         <ul className="mt-3 divide-y divide-ui-line">
           {sources.map((s) => (

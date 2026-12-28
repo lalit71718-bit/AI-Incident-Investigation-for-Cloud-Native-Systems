@@ -69,6 +69,7 @@ export function CompanySettings({ org }: { org: Org }) {
   const label = (id: string) => data?.roles.find((r) => r.id === id)?.label ?? id;
   const mayChange = (role: string) => can("members:manage") && !!data?.roles.find((r) => r.id === role)?.canGive;
   const isOpen = (s = "pending") => s === "pending" || s === "expired";
+  const waiting = (data?.invitations ?? []).filter((i) => isOpen(i.status)); // the accepted ones are in the list of people
   function deliver(path: string, body: object, what: string, after?: () => void) {
     setSent(null);
     let note = "";
@@ -161,11 +162,11 @@ export function CompanySettings({ org }: { org: Org }) {
                   </div>
                 </div>
               )}
-              {data.invitations.length > 0 && (
+              {waiting.length > 0 && (
                 <>
-                  <h3 className="mt-6 text-sm font-bold">Invitations</h3>
+                  <h3 className="mt-6 text-sm font-bold">Open invitations</h3>
                   <ul className="mt-1 divide-y divide-ui-line text-sm">
-                    {data.invitations.map((i) => (
+                    {waiting.map((i) => (
                       <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                         <span className="min-w-0 break-words"><span className="badge mr-2">{STATUS[i.status ?? "pending"] ?? i.status}</span>{i.email} · {label(i.role)}{isOpen(i.status) && ` · ${i.status === "expired" ? "ended" : "until"} ${new Date(i.expiresAt).toLocaleDateString()}`}</span>
                         {isOpen(i.status) && (

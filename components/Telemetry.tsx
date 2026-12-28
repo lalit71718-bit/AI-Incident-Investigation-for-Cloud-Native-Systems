@@ -79,13 +79,13 @@ export function Telemetry({ orgId, intake }: { orgId?: string | null; intake: st
         </div>
       )}
 
-      {sources.size > 0 && !sources.has("live") && <p role="note" className="rounded-xl border border-ui-line bg-ui-panel px-4 py-2.5 text-sm"><b>No live infrastructure data.</b> Everything here is {[...sources].map((s) => (s === "synthetic" ? "synthetic demonstration data" : "historical test data")).join(" or ")}.</p>}
+      {sources.size > 0 && !sources.has("live") && <p role="note" className="rounded-xl border border-ui-line bg-ui-panel px-4 py-2.5 text-sm"><b>Test data.</b> It comes from a test app, not from real customers.</p>}
       {!view && <Status loading={loading} error={error} />}
       {view && error && <Status loading={false} error={error} />}
 
       {view && (
         <div role="tabpanel" id="telemetry-panel" aria-labelledby={`tab-${tab}`}>
-          {tab === "health" && <div className="mb-5"><EvidenceStorage api={api} tick={tick} /></div>}
+          {tab === "health" && <div className="mb-5 empty:hidden"><EvidenceStorage api={api} tick={tick} onlyWarning /></div>}
           {tab === "health" && <Health o={view} onConnect={() => setTab("connections")} />}
           {tab === "logs" && <Logs api={api} f={f} tick={tick} onTrace={openTrace} onOpen={setOpened} />}
           {tab === "metrics" && <Metrics api={api} f={f} tick={tick} />}
@@ -109,6 +109,7 @@ function Health({ o, onConnect }: { o: Overview; onConnect: () => void }) {
       <p className={`mx-auto mt-2 max-w-md text-sm ${muted}`}>Your app can send AEGIS its messages (logs), numbers (metrics) and the path of its requests (traces). The set-up page shows how.</p>
       <div className="mt-4 flex flex-wrap justify-center gap-2"><a href="/start" className={`btn-primary ${small}`}>Connect your app</a><button type="button" onClick={onConnect} className={`btn-secondary ${small}`}>Do it by hand</button></div></section>
   );
+  const measured = o.services.some((s) => s.up !== null);
   const text = { receiving: "Receiving", silent: "Silent for more than 5 minutes", waiting: "Waiting for first data", revoked: "Key revoked" };
   return (
     <div className="space-y-5">
@@ -128,21 +129,20 @@ function Health({ o, onConnect }: { o: Overview; onConnect: () => void }) {
       <section className="panel overflow-x-auto p-6" aria-labelledby="svc">
         <h2 id="svc" className="font-display text-xl">Services ({o.services.length})</h2>
         {o.services.length > 0 && <table className="mt-3 w-full min-w-[640px] text-left text-sm">
-          <thead className={`text-xs ${muted}`}><tr><th scope="col" className="py-2">Service</th><th scope="col">Environment</th><th scope="col">Health</th><th scope="col">Logs</th><th scope="col">Metric points</th><th scope="col">Spans</th></tr></thead>
+          <thead className={`text-xs ${muted}`}><tr><th scope="col" className="py-2">Service</th><th scope="col">Environment</th>{measured && <th scope="col">Health</th>}<th scope="col">Logs</th><th scope="col">Metric points</th><th scope="col">Spans</th></tr></thead>
           <tbody className="divide-y divide-ui-line">{o.services.map((s) => (
-            <tr key={s.connectionId + s.service}><th scope="row" className="py-2.5 pr-3">{s.service}</th><td>{by.get(s.connectionId)?.environment}</td><td>{s.up === null ? "Not measured" : s.up ? "● Up" : <b>✕ Down</b>}</td>
+            <tr key={s.connectionId + s.service}><th scope="row" className="py-2.5 pr-3">{s.service}</th><td>{by.get(s.connectionId)?.environment}</td>{measured && <td>{s.up === null ? "–" : s.up ? "● Up" : <b>✕ Down</b>}</td>}
               {(["log", "metric", "span"] as const).map((k) => { const x = s.kinds[k]; return <td key={k}>{x ? <>{x.stored.toLocaleString("en")}<span className={`block text-xs ${muted}`}>{ago(x.lastReceivedAt, now)}{x.duplicates > 0 && `, ${x.duplicates} repeated`}</span></> : <span className={muted}>none</span>}</td>; })}</tr>
           ))}</tbody></table>}
       </section>
-      <section className="panel p-6" aria-labelledby="fail">
+      {o.failures.length > 0 && <section className="panel p-6" aria-labelledby="fail">
         <h2 id="fail" className="font-display text-xl">Refused in the last 24 hours</h2>
-        {!o.failures.length && <p className={`mt-2 text-sm ${muted}`}>Nothing was refused.</p>}
         <ul className="mt-2 divide-y divide-ui-line text-sm">{o.failures.map((x) => (
           <li key={x.connectionId + x.kind + x.reason} className="py-2.5"><b>{x.count.toLocaleString("en")} ×</b> {REASONS[x.reason] ?? x.reason} <span className={muted}>({x.kind}, {by.get(x.connectionId)?.name}, {ago(x.lastAt, now)})</span>
             {x.example && <details className="mt-1 text-xs"><summary className="cursor-pointer font-semibold">Example</summary><pre className="telemetry-viewer mt-2 overflow-x-auto whitespace-pre-wrap break-all p-3">{x.example}</pre></details>}</li>
         ))}</ul>
-      </section>
-      <p className={`text-xs ${muted}`}>Stored: {o.usage.records.toLocaleString("en")} of {o.limits.records.toLocaleString("en")} records, {mb(o.usage.bytes)} of {mb(o.limits.bytes)}. Telemetry is deleted {o.limits.days} days after it arrived.</p>
+      </section>}
+      <p className={`text-xs ${muted}`}>Stored: {o.usage.records.toLocaleString("en")} of {o.limits.records.toLocaleString("en")} records, {mb(o.usage.bytes)} of {mb(o.limits.bytes)}. Deleted after {o.limits.days} days.</p>
     </div>
   );
 }

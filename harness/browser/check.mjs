@@ -50,27 +50,28 @@ const press = async (page, sel, name) => { await go(page, sel); await page.locat
 async function accessible(page, where) {
   const r = await page.evaluate((screen) => {
     const seen = (e) => e.checkVisibility() && e.getClientRects().length > 0;
+    const inside = (what) => [...document.querySelector("main, [role=main]").querySelectorAll(what)]; // the pages of the platform have role=main
     const name = (e) => (e.getAttribute("aria-label") || e.innerText || e.title || "").trim();
     const parse = (c) => (c.match(/[\d.]+/g) ?? []).map(Number);
     const lum = ([r, g, b]) => { const f = [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
     const over = (a, b) => { const k = a[3] ?? 1; return [0, 1, 2].map((i) => a[i] * k + b[i] * (1 - k)); };
     const ground = (e) => { const all = []; for (let x = e; x; x = x.parentElement) { const c = parse(getComputedStyle(x).backgroundColor); if (c.length && c[3] !== 0) { all.push(c); if ((c[3] ?? 1) === 1) break; } } return all.reverse().reduce((under, c) => over(c, under), [236, 232, 220]); };
     const weak = [];
-    for (const e of document.querySelectorAll("main *")) {
+    for (const e of inside("*")) {
       if (!seen(e) || e.closest("svg, [aria-hidden=true]") || ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || e.closest(":disabled")) continue;
       const s = getComputedStyle(e), bg = ground(e); let k = 1; for (let x = e; x; x = x.parentElement) k *= +getComputedStyle(x).opacity;
       const c = parse(s.color), fg = over([c[0], c[1], c[2], (c[3] ?? 1) * k], bg), [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x), ratio = (a + 0.05) / (b + 0.05);
       const large = parseFloat(s.fontSize) >= 24 || (parseFloat(s.fontSize) >= 18.66 && +s.fontWeight >= 700);
       if (ratio < (large ? 3 : 4.5)) weak.push(`${ratio.toFixed(2)} ${e.textContent.trim().slice(0, 40)}`);
     }
-    const heads = [...document.querySelectorAll("main h1, main h2, main h3, main h4, main h5")].filter(seen).map((h) => +h.tagName[1]);
+    const heads = [...inside("h1, h2, h3, h4, h5")].filter(seen).map((h) => +h.tagName[1]);
     return {
       unnamed: [...document.querySelectorAll("button, a, summary, [role=button]")].filter((e) => seen(e) && !name(e)).map((e) => e.outerHTML.slice(0, 160)),
       unlabelled: [...document.querySelectorAll("input, select, textarea")].filter((e) => seen(e) && !e.labels?.length && !e.getAttribute("aria-label")).length,
       ids: [...document.querySelectorAll("[id]")].map((e) => e.id).filter((x, i, a) => a.indexOf(x) !== i),
       jumps: heads.filter((h, i) => i && h - heads[i - 1] > 1).length,
-      tables: [...document.querySelectorAll("main table")].filter((t) => seen(t) && !t.querySelector("th")).length,
-      small: [...document.querySelectorAll("main button, main a, main select")].filter(seen).filter((e) => { const b = e.getBoundingClientRect(); return (b.height < 24 || b.width < 24) && getComputedStyle(e).display !== "inline"; }).map((e) => name(e).slice(0, 30)),
+      tables: [...inside("table")].filter((t) => seen(t) && !t.querySelector("th")).length,
+      small: [...inside("button, a, select")].filter(seen).filter((e) => { const b = e.getBoundingClientRect(); return !e.matches('a[href="#main"]:not(:focus)') /* hidden until a keyboard reaches it */ && (b.height < 24 || b.width < 24) && getComputedStyle(e).display !== "inline"; }).map((e) => name(e).slice(0, 30)),
       // not innerWidth: a phone makes that as wide as the content
       wide: document.documentElement.scrollWidth - screen, weak: [...new Set(weak)],
       over: [...document.querySelectorAll("body *")].filter((e) => { if (!seen(e) || e.getBoundingClientRect().right <= screen + 1) return false; for (let x = e.parentElement; x; x = x.parentElement) if (["auto", "scroll", "hidden"].includes(getComputedStyle(x).overflowX)) return false; return true; }).slice(0, 12).map((e) => `${e.tagName} ${Math.round(e.getBoundingClientRect().right)} ${String(e.className).slice(0, 70)}`),
@@ -165,7 +166,7 @@ const PARTS = {
     await go(p, "#incidents");
     const seen = [];
     for (;;) { seen.push(await p.locator("h1").innerText()); const next = p.getByRole("navigation", { name: "Previous and next page" }).getByRole("link", { name: /^Next/ }); if (!(await next.count())) break; const from = p.url(); await next.click(); await p.waitForURL((u) => u.href !== from && u.searchParams.has("incident")); }
-    ok(`"Next" leads through all pages: ${seen.join(", ")}`, seen.length === 11 && new Set(seen).size === 11);
+    ok(`"Next" leads through all pages: ${seen.join(", ")}`, seen.length === 10 && new Set(seen).size === 10);
     await p.getByRole("navigation").getByRole("link", { name: "Service map", exact: true }).first().click();
     await p.locator("#service-map").waitFor();
     ok("the sidebar opens a page, and the incident stays", (await p.locator("h1").innerText()) === "Service map" && new URL(p.url()).searchParams.get("incident") === (await p.locator("#incident-bar button[aria-haspopup]").getAttribute("data-value")));
@@ -525,12 +526,13 @@ const PARTS = {
   /** The other pages on small screens: nothing sticks out, and the browser reports no error. */
   async pages() {
     for (const [size, width, height] of [["phone", 390, 844], ["small phone", 320, 640], ["tablet", 820, 1180]]) {
-      for (const [path, word, who] of [["", "AEGIS", null], ["login", "Sign in", null], ["dashboard", "Can you trust AEGIS?", "owner"], ["telemetry", "Services (", "owner"], ["company", "People (", "owner"]]) {
+      for (const [path, word, who] of [["", "AEGIS", null], ["login", "Sign in", null], ["dashboard", "Can you trust AEGIS?", "owner"], ["telemetry", "Services (", "owner"], ["company", "People (", "owner"], ["monitoring", "Who gets the alarm?", "owner"], ["start", "Your team", "owner"]]) {
         const p = await as(who, { viewport: { width, height }, hasTouch: true, isMobile: width < 500 });
         await p.goto(`${WEB}/${path}`);
         await p.getByText(word).first().waitFor({ state: "attached" });
         await p.waitForTimeout(500);
-        const wide = await p.evaluate((screen) => document.documentElement.scrollWidth - screen, width);
+        // also what a parent cuts off: a box of the page may not end outside the screen
+        const wide = await p.evaluate((screen) => Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll(":is(main, [role=main]) .panel")].filter((e) => e.checkVisibility()).map((e) => Math.floor(e.getBoundingClientRect().right))) - screen, width);
         ok(`${size}: /${path} is not wider than the screen, no error in the browser`, wide <= 0 && !p.errors.length);
         if (wide > 0 || p.errors.length) console.log("    ", wide, p.errors);
         await p.context().close();

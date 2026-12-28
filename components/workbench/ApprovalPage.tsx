@@ -30,7 +30,7 @@ export function ApprovalPage() {
     <div id="approvals"><Empty title="This is an older result" action={<button type="button" onClick={() => loadRuns(sel)} className="btn-primary text-sm">Show the newest</button>}>You can decide only about the newest result.{decisionErr && <p role="alert" className="mt-3 font-semibold text-ui-ink">{decisionErr}</p>}</Empty></div>
   );
   if (!result) return (
-    <div id="approvals"><Empty title={opening || loading ? "Loading…" : "Nothing to decide yet"} action={!opening && !loading && <Go to={linkTo("investigation")}>Open “The cause”</Go>}>{!opening && !loading && "First press “Find the cause”."}{decisionErr && <p role="alert" className="mt-3 font-semibold text-ui-ink">{decisionErr}</p>}</Empty></div>
+    <div id="approvals"><Empty title={opening || loading ? "Loading…" : "Nothing to decide yet"} action={!opening && !loading && <Go to={linkTo("investigation")}>Open the investigation</Go>}>{!opening && !loading && "First press “Find the cause”."}{decisionErr && <p role="alert" className="mt-3 font-semibold text-ui-ink">{decisionErr}</p>}</Empty></div>
   );
   return (
     <div id="approvals" className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">

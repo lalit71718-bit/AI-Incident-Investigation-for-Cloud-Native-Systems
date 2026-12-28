@@ -1,122 +1,46 @@
-"use client";
-
-import { useState } from "react";
 import Link from "next/link";
 import { Logo } from "./Logo";
 
 const repoUrl = process.env.NEXT_PUBLIC_REPO_URL || "https://github.com/lalit71718-bit/AI-Incident-Investigation-for-Cloud-Native-Systems";
-const feedbackUrl = process.env.NEXT_PUBLIC_FEEDBACK_URL || "";
 
-const boundaries = [
-  "Team-owned test clusters only. No client or employer production logs.",
-  "No cluster credentials: actions run only in our own test shop, after an approval. API keys stay server-side.",
-  "Secrets are redacted before anything reaches the model.",
-  "Diagnoses stay hypotheses until a human confirms them.",
-  "A prototype, not autonomous operations and not production-ready.",
+const limits = [
+  "It is a prototype and not ready for real companies yet.",
+  "It was tested only with our own test systems, not with data of real customers.",
+  "It repairs only our own test shop, and only after a person has approved it.",
+  "In our tests with real faults, 3 of 10 times the true cause was among its first three answers. We want to improve this.",
 ];
 
 export function GovernanceFooter() {
-  const [status, setStatus] = useState<"idle" | "sending" | "saved" | "sent" | "error">("idle");
-
-  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const data = Object.fromEntries(new FormData(form).entries());
-    setStatus("sending");
-    try {
-      if (feedbackUrl) {
-        const res = await fetch(feedbackUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        });
-        if (!res.ok) throw new Error(String(res.status));
-        setStatus("sent");
-      } else {
-        const prev = JSON.parse(localStorage.getItem("aegis-feedback") || "[]");
-        localStorage.setItem("aegis-feedback", JSON.stringify([...prev, { ...data, at: new Date().toISOString() }]));
-        setStatus("saved");
-      }
-      form.reset();
-    } catch {
-      setStatus("error");
-    }
-  }
-
-  const field =
-    "w-full rounded-2xl border border-[rgba(5,5,5,0.15)] bg-[#fbfaf6] px-4 py-3 text-[15px] outline-none transition focus:border-[#050505] focus:ring-2 focus:ring-[#e048c4]";
-
   return (
     <>
-      <section id="contact" data-nav-theme="light" className="surface-alabaster scroll-mt-16 border-t border-[rgba(5,5,5,0.1)] px-5 py-20 md:px-10 md:py-28">
-        <div className="mx-auto grid max-w-[1340px] gap-14 lg:grid-cols-2">
+      <section id="tests" data-nav-theme="light" className="surface-alabaster scroll-mt-16 border-t border-[rgba(5,5,5,0.1)] px-5 py-20 md:px-10 md:py-28">
+        <div className="mx-auto grid max-w-[1340px] gap-x-16 gap-y-14 lg:grid-cols-2">
           <div>
-            <h2 className="font-display text-balance text-[clamp(1.9rem,3.6vw,3.1rem)] leading-[1.06]">The limits we set ourselves</h2>
-            <p className="mt-6 max-w-md text-[15px] leading-relaxed text-[rgba(5,5,5,0.68)]">
-              Scope is deliberately narrow so the evaluation can be repeated by anyone with a laptop.
-            </p>
-            <ul className="mt-8 space-y-3">
-              {boundaries.map((b) => (
-                <li key={b} className="flex gap-3 text-[15px] leading-snug">
+            <h2 className="font-display text-balance text-[clamp(1.9rem,3.6vw,3.1rem)] leading-[1.06]">How we test it</h2>
+            <p className="mt-6 max-w-lg text-[17px] leading-relaxed text-[rgba(5,5,5,0.72)]">We break a running test system on purpose. So we know the true cause, and compare it with the answer of AEGIS. Every result is on the dashboard, the wrong ones too.</p>
+            <div className="mt-9 flex flex-wrap gap-4">
+              <Link href="/dashboard#confidence" className="btn-primary text-sm">See the test results</Link>
+              <a href={repoUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary text-sm">GitHub repository</a>
+            </div>
+          </div>
+          <div>
+            <h2 className="font-display text-balance text-[clamp(1.9rem,3.6vw,3.1rem)] leading-[1.06]">What it cannot do yet</h2>
+            <ul className="mt-6 space-y-3">
+              {limits.map((b) => (
+                <li key={b} className="flex gap-3 text-[17px] leading-snug">
                   <span aria-hidden="true" className="mt-2.5 h-0.5 w-4 shrink-0 bg-[#e048c4]" />
                   {b}
                 </li>
               ))}
             </ul>
-            <div className="mt-9 flex flex-wrap gap-4">
-              <a href={repoUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary text-sm">
-                GitHub repository
-              </a>
-              <Link href="/dashboard" className="btn-primary text-sm">
-                Launch the Workbench
-              </Link>
-            </div>
           </div>
-
-          <form onSubmit={onSubmit} className="space-y-4 panel p-6 md:p-8">
-            <h3 className="font-display text-2xl">Scenario or practitioner feedback</h3>
-            <label className="block text-sm font-medium">
-              Name
-              <input name="name" required autoComplete="name" className={`${field} mt-1.5`} placeholder="Your name" />
-            </label>
-            <label className="block text-sm font-medium">
-              Role / Team
-              <input name="role" autoComplete="organization-title" className={`${field} mt-1.5`} placeholder="SRE, platform team, student…" />
-            </label>
-            <label className="block text-sm font-medium">
-              Scenario or feedback
-              <textarea name="message" required rows={5} className={`${field} mt-1.5 resize-none`} placeholder="Which incident type should we test, or what would you change?" />
-            </label>
-            <button
-              type="submit"
-              disabled={status === "sending"}
-              className="btn-primary text-sm disabled:opacity-60"
-            >
-              {status === "sending" ? "Sending…" : "Send feedback"}
-            </button>
-            <p role="status" className="min-h-5 text-sm text-[rgba(5,5,5,0.68)]">
-              {status === "sent" && "Thanks, your feedback was sent."}
-              {status === "saved" && "Saved in this browser. Set NEXT_PUBLIC_FEEDBACK_URL to deliver it to the team."}
-              {status === "error" && "Could not send. Please try again."}
-            </p>
-          </form>
         </div>
       </section>
 
-      <footer data-nav-theme="dark" className="bg-[#050505] px-5 py-14 text-[#ece8dc] md:px-10">
-        <div className="mx-auto flex max-w-[1340px] flex-col gap-10 md:flex-row md:items-end md:justify-between">
-          <div className="max-w-md">
-            <Logo className="h-9" tone="cream" />
-            <p className="mt-4 text-sm leading-relaxed text-[#ece8dc]/65">
-              Evidence-backed incident investigation for cloud-native systems. Built for the NTT DATA challenge at CODERED&apos;26 by
-              team 404BRAIN. Gemini output is treated as a proposal, never as certified fact.
-            </p>
-          </div>
-          <nav aria-label="Footer" className="flex flex-wrap gap-x-8 gap-y-3 text-sm font-semibold text-[#ece8dc]/80">
-            <a href="#architecture" className="transition hover:text-white">Documentation</a>
-            <a href="#evaluation" className="transition hover:text-white">Evaluation script</a>
-            <Link href="/dashboard" className="transition hover:text-white">Demo walkthrough</Link>
-          </nav>
+      <footer data-nav-theme="dark" className="bg-[#050505] px-5 py-12 text-[#ece8dc] md:px-10">
+        <div className="mx-auto flex max-w-[1340px] flex-col gap-6 md:flex-row md:items-center md:justify-between">
+          <Logo className="h-9" tone="cream" />
+          <p className="text-sm leading-relaxed text-[#ece8dc]/65">Built for the NTT DATA challenge at CODERED&apos;26 by team 404BRAIN.</p>
         </div>
       </footer>
     </>

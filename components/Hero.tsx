@@ -48,7 +48,7 @@ export function Hero() {
 
           {!s ? (
             <>
-              <p className="mt-6 max-w-[26rem] text-[1.06rem] leading-relaxed text-[rgba(5,5,5,0.72)]">AEGIS helps on-call engineers trace a failure across services and check the evidence before acting.</p>
+              <p className="mt-6 max-w-[26rem] text-[1.06rem] leading-relaxed text-[rgba(5,5,5,0.72)]">AEGIS shows engineers which service broke first, and the proof for it.</p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <button type="button" onClick={() => go(0)} className="btn-primary">Trace a failed checkout</button>
                 <Link href="/dashboard" className="btn-secondary">Open platform</Link>
@@ -107,7 +107,7 @@ export function Hero() {
                 </div>
               )}
             </div>
-            <p className="mt-2 text-[13px] font-semibold text-[rgba(5,5,5,0.68)]">Example incident. Synthetic data. Nothing on this page is live or changes a system.</p>
+            <p className="mt-2 text-[13px] font-semibold text-[rgba(5,5,5,0.68)]">An example with test data. Nothing on this page is live.</p>
           </div>
         </div>
       </div>

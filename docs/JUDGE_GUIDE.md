@@ -20,7 +20,7 @@ Every step has its own page in the menu on the left. The bar **Incident** at the
 
 | # | Do this | You should see | Requirement it shows |
 |---|---|---|---|
-| 1 | Open the **Dashboard**, tab **Platform confidence** | A confidence level for accuracy with the rule behind it, claims checked, real faults scored (misses included), and a rating with evidence for each area | We report what is and is not proven (R5, S1) |
+| 1 | Open the **Dashboard**, tab **Platform confidence** | A confidence level for accuracy with the rule behind it, real faults scored (misses included), and under **Details** the checked claims and a rating with evidence for each area | We report what is and is not proven (R5, S1) |
 | 2 | Click **Open the incidents**, pick *Checkout latency spike* in the bar **Incident**, click **Find the cause**, and open **Investigation** | Live steps, then the ranked causes. Below, "How AEGIS worked" names Gemini and its model, with the number of tokens | Real Gemini use inside the product, with bounded context (R2, C) |
 | 3 | Select the first cause, then open **Proof** | Cited metric, trace and log items, each marked VERIFIED or FLAGGED | Conclusions linked to specific evidence (R3, S2) |
 | 4 | Open **Your decision** and click **Yes, this is the cause**; note that the approval buttons appear only now; click **Approve the practice run** | The command is shown as a "Dry-run preview"; nothing is executed | Mandatory human approval, read-only by default (R4, S2) |
