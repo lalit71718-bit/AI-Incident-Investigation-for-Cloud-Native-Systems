@@ -65,6 +65,21 @@ def test_a_failed_email_keeps_the_invitation_and_no_secret_is_logged(app, box, m
     assert "email" in caplog.text and not any(x in caplog.text for x in (a["token"], b["token"], "test-key"))
 
 
+@pytest.mark.parametrize("key,answer,reason", [
+    ("xsmtpsib-abc", {"message": "Key not found"}, "is an SMTP key"),
+    ("xkeysib-abc", {"message": "We have detected you are using an unrecognised IP address 203.0.113.9"}, "IP address is not authorized"),
+    ("xkeysib-abc", {"message": "Key not found"}, "the key was not accepted"),
+    ("xkeysib-abc", ["odd"], "the key was not accepted"),
+    ("xkeysib-abc", None, "the key was not accepted"),
+])
+def test_the_log_says_why_the_service_refused(app, box, monkeypatch, caplog, key, answer, reason):  # noqa: F811
+    monkeypatch.setenv("AEGIS_MAIL_KEY", key)
+    monkeypatch.setattr(mail.httpx, "post", lambda *a, **k: httpx.Response(401, json=answer) if answer else httpx.Response(401, text="<html>"))
+    r = person(app, "ana", "Blue Bakery").post("/api/orgs/invitations", json=INVITE).json()
+    assert r["emailed"] is False and "401: " in caplog.text and reason in caplog.text
+    assert not any(x in caplog.text for x in (key, "203.0.113.9", "new@example.com", r["token"]))
+
+
 def test_company_name_is_text_and_cannot_advertise_a_website(app, box):  # noqa: F811
     boss = person(app, "ana", "<b>Bold</b> & {Co}")
     boss.post("/api/orgs/invitations", json=INVITE)

@@ -70,6 +70,21 @@ def invitation(company: str, role: str, role_label: str, invited_by: str, email:
     return f"{company} invites you to AEGIS as {role_label}", html
 
 
+def _why(r: httpx.Response, key: str) -> str:
+    """The reason for the log, in our own words: the service's answer could repeat an address or a key."""
+    if key.startswith("xsmtpsib-"):
+        return "AEGIS_MAIL_KEY is an SMTP key, an API key is needed"
+    try:
+        said = str(r.json().get("message", "")).lower()
+    except (ValueError, AttributeError):
+        said = ""
+    if re.search(r"\bip\b", said):
+        return "this server's IP address is not authorized in Brevo"
+    if r.status_code == 401:
+        return "the key was not accepted"
+    return "the sender address was not accepted" if "sender" in said else "no known reason"
+
+
 def send_invitation(company: str, role: str, role_label: str, invited_by: str, email: str, token: str, days: int) -> tuple[bool, str]:
     """(sent, what to tell the person who invites). Anyone can open an account, so the number of emails is limited."""
     s = _settings()
@@ -89,6 +104,6 @@ def send_invitation(company: str, role: str, role_label: str, invited_by: str, e
         log.warning("invitation email not sent: %s", type(e).__name__)
         return False, "The email could not be sent. Send the link yourself."
     if r.status_code not in (200, 201, 202):
-        log.warning("invitation email refused with status %s", r.status_code)
+        log.warning("invitation email refused with status %s: %s", r.status_code, _why(r, key))
         return False, "The email service refused the email. Send the link yourself."
     return True, f"Email sent to {email}."
