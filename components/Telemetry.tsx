@@ -14,7 +14,7 @@ const small = "!px-4 !py-2 text-[13px] disabled:opacity-60";
 const muted = "text-ui-ink2";
 const TABS = [["health", "Health"], ["logs", "Logs"], ["metrics", "Metrics"], ["traces", "Traces"], ["connections", "Connections"]] as const;
 type Tab = (typeof TABS)[number][0];
-const SOURCE: Record<Source, string> = { live: "LIVE", synthetic: "SYNTHETIC", historical: "Historical" };
+const SOURCE: Record<Source, string> = { live: "Real data", synthetic: "Test data", historical: "Older test data" };
 
 export function SourceBadge({ s }: { s: Source }) {
   const look = { live: "bg-ui-inv text-ui-oninv", synthetic: "bg-ui-well", historical: "border-dashed" }[s];
@@ -106,8 +106,8 @@ function Health({ o, onConnect }: { o: Overview; onConnect: () => void }) {
   const by = new Map(o.connections.map((c) => [c.id, c]));
   if (!o.connections.length) return (
     <section className="panel p-8 text-center"><h2 className="font-display text-xl">Nothing is connected yet</h2>
-      <p className={`mx-auto mt-2 max-w-md text-sm ${muted}`}>Create a connection. Your OpenTelemetry Collector then sends logs, metrics and traces to AEGIS with its key.</p>
-      <button type="button" onClick={onConnect} className={`btn-primary mt-4 ${small}`}>Go to connections</button></section>
+      <p className={`mx-auto mt-2 max-w-md text-sm ${muted}`}>Your app can send AEGIS its messages (logs), numbers (metrics) and the path of its requests (traces). The set-up page shows how.</p>
+      <div className="mt-4 flex flex-wrap justify-center gap-2"><a href="/start" className={`btn-primary ${small}`}>Connect your app</a><button type="button" onClick={onConnect} className={`btn-secondary ${small}`}>Do it by hand</button></div></section>
   );
   const text = { receiving: "Receiving", silent: "Silent for more than 5 minutes", waiting: "Waiting for first data", revoked: "Key revoked" };
   return (
@@ -376,7 +376,7 @@ function Connections({ api, o, intake, onChange }: { api: Api; o: Overview; inta
       </section>
       <section className="panel p-6" aria-labelledby="how">
         <h2 id="how" className="font-display text-xl">Connect an OpenTelemetry Collector</h2>
-        <p className="mt-1 text-sm">As soon as data arrives, AEGIS watches these services by itself. See <a href="/monitoring" className="font-semibold underline">Monitoring</a>.</p>
+        <p className="mt-1 text-sm">As soon as data arrives, AEGIS watches these services by itself. See <a href="/monitoring" className="font-semibold underline">Monitoring</a>. Ready commands for every language: <a href="/start" className="font-semibold underline">Set-up</a>.</p>
         <p className={`mt-1 text-sm ${muted}`}>Add this exporter to your logs, metrics and traces pipelines, and give the Collector the key as the environment variable AEGIS_CONNECTION_KEY.</p>
         <pre className="telemetry-viewer mt-3 overflow-x-auto p-4 text-xs">{config}</pre>
       </section>

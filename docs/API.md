@@ -59,6 +59,7 @@ Rules and answers to senders: [TELEMETRY.md](TELEMETRY.md).
 | Address | Use | Right |
 |---|---|---|
 | `GET /monitoring` | Live checks with their last result, where alerts go. The Slack address is never returned | read |
+| `GET /setup` | How far the set-up of the company is, and which data arrives. Never a key | read |
 | `POST /monitoring/checks`, `DELETE /monitoring/checks/{check}` | Add (`name`, `url`) or remove a live check | manage |
 | `PATCH /monitoring/alerts` | `email` on or off for the company, `slackUrl` to connect, `null` to disconnect | manage |
 | `POST /monitoring/alerts/test` | A test to Slack and to the person who asks | manage |

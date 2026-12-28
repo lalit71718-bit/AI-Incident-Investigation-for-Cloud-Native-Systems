@@ -27,12 +27,12 @@ function Details({ r, run }: { r: Recommendation; run: { incidentId: string; run
   const said = (rows: Recommendation["observed"]) => rows.map((o) => <span key={o.service + o.text}><b>{o.service}</b> {o.text} <Cite ids={o.evidence} run={run} /></span>);
   return (
     <div className="grid gap-x-10 gap-y-5 md:grid-cols-2">
-      <List title="Root-cause candidate" rows={[<span key="c">{r.cause.title}. Confidence {r.cause.confidence}: {r.cause.confidenceReasons.join("; ")} <Cite ids={r.evidence} run={run} /></span>]} />
-      <List title="What was observed at the target" rows={said(r.observed)} />
+      <List title="Likely cause" rows={[<span key="c">{r.cause.title}. Confidence {r.cause.confidence}: {r.cause.confidenceReasons.join("; ")} <Cite ids={r.evidence} run={run} /></span>]} />
+      <List title="What AEGIS saw there" rows={said(r.observed)} />
       <List title="Affected services" rows={r.affected.length ? said(r.affected) : ["No other service was seen to be affected."]} />
-      <List title="Expected effect" rows={[r.expected, `How it is checked: ${r.action.verification}`]} />
+      <List title="What should happen" rows={[r.expected, `How it is checked: ${r.action.verification}`]} />
       <List title={`Risk: ${r.risk.level}`} rows={r.risk.factors} />
-      <List title="Possible side effects" rows={[...r.sideEffects, `Way back: ${r.action.rollback}`]} />
+      <List title="What else can happen" rows={[...r.sideEffects, `Way back: ${r.action.rollback}`]} />
       <List title="Conditions" rows={[...r.action.preconditions, `Time limit: ${r.action.timeoutSeconds} seconds`]} />
       <List title="Against it, or not known" rows={r.limits} />
     </div>
@@ -60,14 +60,14 @@ function Suggestion({ r, view, incidentId, canAsk, busy, onAct }: { r: Recommend
       </div>
       <dl className="grid grid-cols-2 gap-x-5 gap-y-3 border-y border-ui-line py-4 sm:grid-cols-3">
         <Fact name="Risk">{capital(r.risk.level)}</Fact>
-        <Fact name="Evidence">{capital(r.strength)}</Fact>
-        <Fact name="Can AEGIS do it?">{!r.executable ? "Dry run only" : view.executor.connected ? "Yes, in the test shop" : "Dry run only: no test shop"}</Fact>
+        <Fact name="Proof">{capital(r.strength)}</Fact>
+        <Fact name="Can AEGIS do it?">{!r.executable ? "Practice only" : view.executor.connected ? "Yes, in the test shop" : "Practice only: no test shop"}</Fact>
       </dl>
       {r.whyNotExecutable && <p className={`text-sm leading-relaxed ${muted}`}>{r.whyNotExecutable}</p>}
       {r.release && <Change r={r.release} />}
-      <More title="Evidence, risk and side effects"><p className={`mb-4 leading-relaxed ${muted}`}>Evidence {r.strengthReason}.</p><Details r={r} run={{ incidentId, runId: view.investigationId! }} /></More>
+      <More title="Proof, risk and side effects"><p className={`mb-4 leading-relaxed ${muted}`}>Proof: {r.strengthReason}.</p><Details r={r} run={{ incidentId, runId: view.investigationId! }} /></More>
       {canAsk && mine && !view.blockedBy && <div className="mt-auto">{open ? <p className="text-[15px] font-semibold">Requested. See above.</p>
-        : <button type="button" disabled={busy} onClick={() => onAct("", { recommendationSha256: r.sha256 }, "The approval was requested. Nothing was executed.")} aria-label={`Request approval: ${r.action.name} ${r.target}`} className="btn-primary text-sm">Request approval</button>}</div>}
+        : <button type="button" disabled={busy} onClick={() => onAct("", { recommendationSha256: r.sha256 }, "The approval was requested. Nothing was changed.")} aria-label={`Request approval: ${r.action.name} ${r.target}`} className="btn-primary text-sm">Request approval</button>}</div>}
     </li>
   );
 }
@@ -78,10 +78,10 @@ function DryRun({ run }: { run: Run }) {
   const r = run.result;
   return (
     <section className={`${box} border-dashed !border-ui-line2`} data-testid="dry-run">
-      <h4 className="text-[17px] font-semibold">Dry run: a simulation, nothing was changed</h4>
+      <h4 className="text-[17px] font-semibold">Dry run: only practice, nothing was changed</h4>
       <p className="mt-1.5 text-[15px] leading-relaxed"><b>{RUN_WORD[run.state]}.</b> {r.would}</p>
       <ul className="mt-4 space-y-2 text-[15px] leading-relaxed">{r.conditions?.map((c) => <li key={c.id} className="flex gap-3"><span aria-hidden="true" className={`font-bold ${c.ok ? "text-ui-good" : "text-ui-bad"}`}>{c.ok ? "✓" : "✕"}</span><span className="min-w-0 break-words"><span className="sr-only">{c.ok ? "Met: " : "Not met: "}</span>{c.text}. <span className={muted}>{c.detail}</span></span></li>)}</ul>
-      <div className="mt-4"><More title="Expected result, risks and the check afterwards"><div className="grid gap-x-10 gap-y-5 md:grid-cols-2"><List title="Expected result" rows={[r.expected]} /><List title="Risks" rows={r.risks ?? []} /><List title="Check afterwards" rows={[r.verification]} /><List title="Way back" rows={[r.rollback]} /></div></More></div>
+      <div className="mt-4"><More title="What should happen, risks and the check afterwards"><div className="grid gap-x-10 gap-y-5 md:grid-cols-2"><List title="What should happen" rows={[r.expected]} /><List title="Risks" rows={r.risks ?? []} /><List title="Check afterwards" rows={[r.verification]} /><List title="Way back" rows={[r.rollback]} /></div></More></div>
       <p className={`mt-4 text-sm ${muted}`}>{run.operator}, {utc(run.startedAt)}</p>
     </section>
   );
@@ -92,7 +92,7 @@ function Execution({ run }: { run: Run }) {
   return (
     <section className={box} data-testid="execution">
       <h4 className="text-[17px] font-semibold">What was really done in the test shop</h4>
-      <p className="mt-1.5 text-[15px] leading-relaxed" role="status"><b>{RUN_WORD[run.state]}.</b> {run.error}{a?.takenBack ? ` Commit ${a.takenBack.slice(0, 7)} was taken back in Git with the new commit ${a.commit?.slice(0, 7)} (branch ${a.branch}). Its tests passed, it is on main, and version ${a.version} is live since ${utc(a.startedAfter ?? null)}.` : a?.startedAfter && ` The service was started again at ${utc(a.startedAfter)}.`} {run.state === "succeeded" && "This is not a recovery: only the telemetry can show that."}</p>
+      <p className="mt-1.5 text-[15px] leading-relaxed" role="status"><b>{RUN_WORD[run.state]}.</b> {run.error}{a?.takenBack ? ` Commit ${a.takenBack.slice(0, 7)} was taken back in Git with the new commit ${a.commit?.slice(0, 7)} (branch ${a.branch}). Its tests passed, it is on main, and version ${a.version} is live since ${utc(a.startedAfter ?? null)}.` : a?.startedAfter && ` The service was started again at ${utc(a.startedAfter)}.`} {run.state === "succeeded" && "This does not mean that it works again: only new data can show that."}</p>
       <p className={`mt-3 text-sm ${muted}`}>{run.operator}, {utc(run.startedAt)}{run.endedAt && ` to ${utcTime(run.endedAt)}`}</p>
     </section>
   );
@@ -106,7 +106,7 @@ function Recovery({ check, older }: { check: Check; older: number }) {
   const periods = [["usual", "In normal times", ""], ["before", "Before the repair", `${utcTime(c.windows.before.start)} to ${utcTime(c.windows.before.end)}`], ["after", "After the repair", `${utcTime(c.windows.after.start)} to ${utcTime(c.windows.after.end)}`]] as const;
   return (
     <section className={box} data-testid="recovery">
-      <div className="flex flex-wrap items-center gap-3"><h4 className="text-[17px] font-semibold">Did it help? The telemetry says</h4><State state={check.verdict} /></div>
+      <div className="flex flex-wrap items-center gap-3"><h4 className="text-[17px] font-semibold">Does it work again? The data says</h4><State state={check.verdict} /></div>
       <p className="mt-1.5 max-w-[80ch] text-[15px] leading-relaxed">{c.reason}</p>
       {/* On a phone the cells stand below each other, so that before and after are both visible without scrolling sideways. */}
       <table aria-label="Before and after" className="mt-5 w-full text-left text-[15px] max-sm:block"><caption className={`pb-2 text-left text-sm max-sm:block ${muted}`}>Failed requests</caption><thead className="text-[13px] text-ui-ink2 max-sm:sr-only"><tr className="border-b border-ui-line"><th scope="col" className="py-2 pr-4 font-medium">Service</th>{periods.map(([w, title, time]) => <th key={w} scope="col" className="py-2 pr-4 font-medium">{title}{time && <span className="figure block font-normal">{time}</span>}</th>)}</tr></thead>
@@ -159,27 +159,27 @@ function RequestCard({ q, base, orgId, can, me, busy, now, onAct }: { q: Request
       {q.verifications.length > 0 && <Recovery check={q.verifications.at(-1)!} older={q.verifications.length - 1} />}
       {q.execution && <Execution run={q.execution} />}
       {dry && !q.execution && <DryRun run={dry} />}
-      <More title="Why this was recommended"><p className="max-w-[80ch] leading-relaxed">{q.recommendation.why}</p>{back && <div className="mt-4"><Change r={back} /></div>}<div className="mt-5"><Details r={q.recommendation} run={{ incidentId: decodeURIComponent(base.split("/")[3]), runId: q.investigationId }} /></div></More>
+      <More title="Why AEGIS suggests this"><p className="max-w-[80ch] leading-relaxed">{q.recommendation.why}</p>{back && <div className="mt-4"><Change r={back} /></div>}<div className="mt-5"><Details r={q.recommendation} run={{ incidentId: decodeURIComponent(base.split("/")[3]), runId: q.investigationId }} /></div></More>
       {o.hint && <p className="rounded-lg bg-ui-well px-4 py-3 text-[15px] leading-relaxed">{o.hint}</p>}
       {(o.decide || o.cancel) && (
         <div className="flex flex-wrap items-end gap-2">
           <label className="min-w-[14rem] flex-1 text-sm font-semibold">Reason (needed)<input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} className={field} /></label>
-          {o.decide && <><button type="button" disabled={busy || reason.trim().length < 3} onClick={() => decide("approve", "Approved. Nothing was executed yet.")} className="btn-primary !min-h-11 text-sm">Approve</button><button type="button" disabled={busy || reason.trim().length < 3} onClick={() => decide("reject", "Rejected. Nothing was executed.")} className="btn-secondary !min-h-11 text-sm">Reject</button></>}
-          {o.cancel && <button type="button" disabled={busy || reason.trim().length < 3} onClick={() => decide("cancel", "Cancelled. Nothing was executed.")} className="btn-secondary !min-h-11 text-sm">Cancel request</button>}
+          {o.decide && <><button type="button" disabled={busy || reason.trim().length < 3} onClick={() => decide("approve", "Approved. Nothing was changed yet.")} className="btn-primary !min-h-11 text-sm">Approve</button><button type="button" disabled={busy || reason.trim().length < 3} onClick={() => decide("reject", "Rejected. Nothing was changed.")} className="btn-secondary !min-h-11 text-sm">Reject</button></>}
+          {o.cancel && <button type="button" disabled={busy || reason.trim().length < 3} onClick={() => decide("cancel", "Cancelled. Nothing was changed.")} className="btn-secondary !min-h-11 text-sm">Cancel request</button>}
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        {o.execute && typed === null && <button type="button" disabled={busy} onClick={() => setTyped("")} className="btn-primary text-sm">Execute…</button>}
+        {o.execute && typed === null && <button type="button" disabled={busy} onClick={() => setTyped("")} className="btn-primary text-sm">Repair now…</button>}
         {o.dryRun && <button type="button" disabled={busy} onClick={() => onAct(`/${q.id}/dry-run`, {}, "The dry run is done. Nothing was changed.")} className={`${dry ? "btn-secondary" : "btn-primary"} text-sm`}>{dry ? "Dry run again" : "Dry run"}</button>}
-        {o.check && <button type="button" disabled={busy || wait > 0} onClick={() => onAct(`/${q.id}/recovery`, {}, "The recovery was checked with telemetry.")} className={`${q.verifications.length ? "btn-secondary" : "btn-primary"} text-sm`}>{wait > 0 ? `Recovery check possible in ${clock(wait)}` : q.verifications.length ? "Check recovery again" : "Check recovery"}</button>}
+        {o.check && <button type="button" disabled={busy || wait > 0} onClick={() => onAct(`/${q.id}/recovery`, {}, "Checked with new data.")} className={`${q.verifications.length ? "btn-secondary" : "btn-primary"} text-sm`}>{wait > 0 ? `You can check in ${clock(wait)}` : q.verifications.length ? "Check again if it works" : "Check if it works again"}</button>}
         {(["md", "json"] as const).map((f) => <a key={f} href={link(f)} className="btn-secondary text-sm" {...(f === "json" ? { target: "_blank", rel: "noopener" } : {})}>Report ({f === "md" ? "Markdown" : "JSON"})</a>)}
       </div>
       {o.execute && typed !== null && (
-        <form className="rounded-xl border-2 border-ui-ink p-5" onSubmit={(e) => { e.preventDefault(); onAct(`/${q.id}/execute`, { revision: q.revision, confirm: typed }, "The execution has ended. Its result is below. Whether the service recovered is checked with telemetry next.").then(() => setTyped(null)); }}>
+        <form className="rounded-xl border-2 border-ui-ink p-5" onSubmit={(e) => { e.preventDefault(); onAct(`/${q.id}/execute`, { revision: q.revision, confirm: typed }, "The repair has ended. See the result below. Next, check with new data if it works again.").then(() => setTyped(null)); }}>
           <p className="text-[17px] font-semibold leading-snug">This is real: {back ? `the change "${back.title || back.commit?.slice(0, 7)}" of ${q.target} will be taken back in Git, tested, built and deployed` : `${q.target} in the test shop will be restarted`}.</p>
           <p className="mt-1.5 text-[15px] leading-relaxed">{q.recommendation.sideEffects[0]}. {back ? `This can take up to ${q.recommendation.action.timeoutSeconds} seconds.` : "It cannot be undone."}</p>
           <label className="mt-4 block text-sm font-semibold">Type <b>{q.target}</b> to confirm<input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} className={field} /></label>
-          <div className="mt-4 flex flex-wrap gap-2"><button type="submit" disabled={busy || typed !== q.target} className="btn-primary text-sm">{busy ? "Working…" : "Execute now"}</button><button type="button" disabled={busy} onClick={() => setTyped(null)} className="btn-secondary text-sm">Do not execute</button></div>
+          <div className="mt-4 flex flex-wrap gap-2"><button type="submit" disabled={busy || typed !== q.target} className="btn-primary text-sm">{busy ? "Working…" : "Yes, repair it"}</button><button type="button" disabled={busy} onClick={() => setTyped(null)} className="btn-secondary text-sm">No, go back</button></div>
         </form>
       )}
     </li>
@@ -199,8 +199,8 @@ function History({ api, tick }: { api: ReturnType<typeof makeApi>; tick: string 
   return (
     <details className="panel overflow-hidden" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer px-5 py-4 text-[17px] font-semibold hover:bg-ui-hover md:px-6">History of all incidents of your company</summary>
-      {error ? <p role="alert" className="px-5 pb-5 text-[15px] font-semibold md:px-6">{error}</p> : !rows ? <p role="status" className="px-5 pb-5 text-[15px] md:px-6">Loading…</p> : !rows.length ? <p className={`px-5 pb-5 text-[15px] md:px-6 ${muted}`}>There was no dry run and no execution yet.</p> : (
-        <div className="border-t border-ui-line"><Table label="Execution history" head={["Time (UTC)", "Kind", "Action", "Incident", "Result", "Who", "Recovery"]} min="58rem">
+      {error ? <p role="alert" className="px-5 pb-5 text-[15px] font-semibold md:px-6">{error}</p> : !rows ? <p role="status" className="px-5 pb-5 text-[15px] md:px-6">Loading…</p> : !rows.length ? <p className={`px-5 pb-5 text-[15px] md:px-6 ${muted}`}>There was no dry run and no repair yet.</p> : (
+        <div className="border-t border-ui-line"><Table label="History of repairs" head={["Time (UTC)", "Kind", "Action", "Incident", "Result", "Who", "Recovery"]} min="58rem">
           {rows.map((r) => <tr key={r.id}><td className="figure whitespace-nowrap text-ui-ink2">{utc(r.startedAt).replace(" UTC", "")}</td><td className="font-semibold">{r.simulation ? "Dry run" : "Real"}</td><td>{r.action}, {r.target}</td><td>{r.incidentTitle}</td><td>{RUN_WORD[r.state]}{r.error && `: ${r.error}`}</td><td className="text-ui-ink2 [overflow-wrap:anywhere]">{r.operator}<span className="block">Approved by {r.approvedBy ?? "nobody"}</span></td><td>{r.simulation ? "–" : r.verification ? <State state={r.verification} /> : "Not checked"}</td></tr>)}
         </Table></div>
       )}
@@ -260,20 +260,20 @@ export function Remediation({ api, incidentId, orgId, me, role, can, tick, onCha
   const card = (q: Request) => <RequestCard key={q.id} q={q} base={base} orgId={orgId} can={can} me={me} busy={busy} now={now} onAct={act} />;
   return (
     <div className="grid gap-4 [&>*]:min-w-0">
-      {!can("investigate") && <p className="text-[15px]">Your role{role ? ` (${role})` : ""} can read this, but not request, approve or execute.</p>}
+      {!can("investigate") && <p className="text-[15px]">Your role{role ? ` (${role})` : ""} can read this, but not ask for, approve or start a repair.</p>}
       {busy && <p role="status" className="text-[15px] font-semibold">Working…</p>}
       {error && <p role="alert" className="rounded-xl border border-ui-bad bg-ui-panel px-4 py-3 text-[15px] font-semibold">{error}</p>}
       {done && <p role="status" className="rounded-xl bg-[var(--color-success-muted)] px-4 py-3 text-[15px] font-semibold text-[var(--color-on-success-muted)]">{done}</p>}
       {!view && !error && <Empty title="Loading…" />}
       {view && <>
         {view.requests.length > 0 && (
-          <section aria-label="Requested actions">
-            <h2 className="mb-3 text-[17px] font-semibold">Requested actions ({view.requests.length})</h2>
+          <section aria-label="Asked for">
+            <h2 className="mb-3 text-[17px] font-semibold">Asked for ({view.requests.length})</h2>
             <ul className="grid gap-4 [&>*]:min-w-0">{open.map(card)}</ul>
             {closed.length > 0 && <details className="mt-4"><summary className="w-fit cursor-pointer text-[15px] font-semibold">Rejected and cancelled ({closed.length})</summary><ul className="mt-3 grid gap-4 [&>*]:min-w-0">{closed.map(card)}</ul></details>}
           </section>
         )}
-        <Card title={`Recommendations (${view.recommendations.length})`} note={<>AEGIS recommends with fixed rules, a person decides, and only the telemetry can show a recovery. <b>{view.executor.connected ? "The test shop is connected." : "Dry runs only."}</b> {view.executor.reason}</>} aria-label="Recommendations">
+        <Card title={`Suggestions (${view.recommendations.length})`} note={<>AEGIS suggests a repair, a person says yes or no. A dry run is practice and changes nothing. At the end, new data shows if it works again. <b>{view.executor.connected ? "The test shop is connected." : "Dry runs only."}</b> {view.executor.reason}</>} aria-label="Suggestions">
           {view.blockedBy && <p role="note" className="mb-4 rounded-lg bg-ui-well px-4 py-3 text-[15px] leading-relaxed">{view.blockedBy}{view.blockedBy.includes("confirm the cause") && <> <Link href="/workbench/approval" className="font-semibold underline">Go to the approval</Link></>}</p>}
           {view.insufficient && <div className="text-[15px] leading-relaxed"><p>{view.insufficient.text}</p>{view.insufficient.missing.length > 0 && <ul className="mt-2 list-disc space-y-1.5 pl-5">{view.insufficient.missing.map((m) => <li key={m.text}>{m.text} <span className={muted}>{m.wouldHelp}</span></li>)}</ul>}</div>}
           <ul className="grid gap-4 lg:grid-cols-2">{view.recommendations.map((r) => <Suggestion key={r.sha256} r={r} view={view} incidentId={incidentId} canAsk={can("investigate")} busy={busy} onAct={act} />)}</ul>

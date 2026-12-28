@@ -19,8 +19,8 @@ const STATE: Record<string, string> = {
 export function DetectionPanel({ watched, canManage, send, act, busy }: { watched: Watched[]; canManage: boolean; send: Send; act: Act; busy: boolean }) {
   return (
     <section aria-labelledby="detection" className="panel p-6">
-      <h2 id="detection" className="font-display text-xl">Automatic detection</h2>
-      <p className={`mt-1 text-sm ${muted}`}>Once a minute AEGIS looks at every service that sends its data here: failed requests, slow answers, new errors, crashes, full memory, high CPU, and silence. It compares with the half hour before.</p>
+      <h2 id="detection" className="font-display text-xl">Is every part of your app healthy?</h2>
+      <p className={`mt-1 text-sm ${muted}`}>Once a minute AEGIS checks every part that sends data. It looks for errors, slow answers, crashes, full memory, a busy processor, and silence. It compares with the last half hour.</p>
       {watched.length ? (
         <ul className="mt-3 divide-y divide-ui-line">
           {watched.map((w) => (
@@ -39,8 +39,8 @@ export function DetectionPanel({ watched, canManage, send, act, busy }: { watche
             </li>
           ))}
         </ul>
-      ) : <p className="mt-3 text-sm">No service sends data yet. {canManage ? <>Create a connection under <Link href="/telemetry" className="font-semibold underline">Telemetry</Link>; the watching then starts by itself.</> : "An owner or admin can connect your services under Telemetry."}</p>}
-      <p className={`mt-3 text-xs ${muted}`}>It sees only what your services send, and small faults below its limits are not reported. The cause it names is a suspicion; it never repairs anything.</p>
+      ) : <p className="mt-3 text-sm">Your app does not send data yet. {canManage ? <><Link href="/start" className="font-semibold underline">Connect your app</Link>. Then AEGIS starts to watch by itself.</> : "An owner or admin can connect it on the set-up page."}</p>}
+      <p className={`mt-3 text-xs ${muted}`}>AEGIS sees only what your app sends, and it can miss very small problems. It names the likely cause, a person has to check it. It never repairs anything by itself.</p>
     </section>
   );
 }
@@ -60,8 +60,8 @@ export function CodeSources({ sources, server, canManage, send, act, busy }: { s
   );
   return (
     <section aria-labelledby="code" className="panel p-6">
-      <h2 id="code" className="font-display text-xl">Code changes from GitHub</h2>
-      <p className={`mt-1 text-sm ${muted}`}>AEGIS shows which change came shortly before a fault. GitHub tells it who changed which files and when. AEGIS cannot see or change your code.</p>
+      <h2 id="code" className="font-display text-xl">What did we change? (GitHub)</h2>
+      <p className={`mt-1 text-sm ${muted}`}>Many problems start after a change. AEGIS shows which change came just before the problem. It gets only the names of the changed files, who changed them and when. It cannot see or change your code.</p>
       {sources.length > 0 && (
         <ul className="mt-3 divide-y divide-ui-line">
           {sources.map((s) => (

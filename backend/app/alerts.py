@@ -11,12 +11,12 @@ from urllib.parse import quote
 
 import httpx
 
-from . import db, guard, mail, slack as slack_app
+from . import db, guard, mail, slack as slack_app, tenancy
 
 log = logging.getLogger("aegis.alerts")
 logging.getLogger("httpx").setLevel(logging.WARNING)  # its INFO lines hold the whole address, and the Slack address is a secret
 LOUD = ("critical", "high")  # other incidents send nothing
-ROLES = ("owner", "admin", "manager", "sre")  # those who may approve a fix
+ROLES = tuple(tenancy.ROLES)  # every member; each of them can switch it off for themselves
 MAX_PEOPLE = 20
 DAY = 86400.0
 SLACK = re.compile(r"https://hooks\.slack\.com/services/[A-Za-z0-9]{1,40}/[A-Za-z0-9]{1,40}/[A-Za-z0-9]{1,80}")

@@ -25,7 +25,7 @@ function IncidentBar() {
         <div className="flex min-w-0 flex-[1_1_18rem] items-center gap-3 text-sm font-medium text-ui-ink2"><span aria-hidden="true" className="shrink-0">Incident</span>
           <Picker label="Incident" value={sel} onPick={select} disabled={loading || !incidents.length} className="w-full max-w-[34rem]" groups={[{ title: "Your company", items: options(own) }, { title: "Samples", items: options(samples) }]} />
         </div>
-        {here && <button type="button" onClick={run} disabled={loading || !sel || !can("investigate")} className={`${result ? "btn-secondary" : "btn-primary"} !min-h-10 !px-4 !py-2 text-sm`}>{loading ? "Investigating…" : "Run Investigation"}</button>}
+        {here && <button type="button" onClick={run} disabled={loading || !sel || !can("investigate")} className={`${result ? "btn-secondary" : "btn-primary"} !min-h-10 !px-4 !py-2 text-sm`}>{loading ? "Looking…" : "Find the cause"}</button>}
       </div>
     </div>
   );
@@ -54,7 +54,7 @@ export function PageTop({ children }: { children?: ReactNode }) {
       {page.id !== "evaluation" && error && <p role="alert" className="mb-4 rounded-xl border border-ui-bad bg-ui-panel px-4 py-3 text-[15px] font-semibold">{error}</p>}
       {page.id === "incident" && !can("investigate") && <p className="mb-4 text-[15px]">Your role ({org?.roleLabel}) can read incidents and their history, but not start an investigation.</p>}
       {!loading && old && !["investigation", "approval", "related", "remediation", "audit-log", "evaluation"].includes(page.id) && (
-        <p role="status" className="mb-4 rounded-xl border border-ui-line2 px-4 py-3 text-[15px]"><b>This page shows an earlier investigation.</b> <button type="button" onClick={() => loadRuns(sel)} className="font-semibold underline">Show the newest</button></p>
+        <p role="status" className="mb-4 rounded-xl border border-ui-line2 px-4 py-3 text-[15px]"><b>This page shows an older result.</b> <button type="button" onClick={() => loadRuns(sel)} className="font-semibold underline">Show the newest</button></p>
       )}
     </>
   );
@@ -72,7 +72,7 @@ export function WorkbenchFrame({ children }: { children: ReactNode }) {
         {page.id !== "incident" && <PageTop />}
         {free ? children
           : !incident ? !listed ? <Empty title="Loading the incident…" /> : !error && <Empty title="No incident yet" action={<Go to={linkTo("incident")}>Report an incident</Go>}>AEGIS opens one when an alert arrives. You can also report one yourself.</Empty>
-          : page.telemetryOnly && !incident.scope ? <Empty title={`${page.label}: only with stored telemetry`} action={<Go to={linkTo("investigation")}>Open the investigation</Go>}>This incident consists of {incident.source === "submitted" ? "pasted text" : "a sample file"}. Choose an incident of your company with stored telemetry to see this page.</Empty>
+          : page.telemetryOnly && !incident.scope ? <Empty title={`${page.label}: only with data from the app`} action={<Go to={linkTo("investigation")}>Open “The cause”</Go>}>This incident consists of {incident.source === "submitted" ? "pasted text" : "a sample file"}. Choose an incident of your company with data from the app to see this page.</Empty>
           : children}
         <Pager at={PAGES.indexOf(page)} />
       </div>

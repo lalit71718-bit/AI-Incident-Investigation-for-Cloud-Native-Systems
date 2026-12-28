@@ -13,11 +13,12 @@ import { makeApi } from "@/lib/api";
 import type { Org, OrgRef } from "@/lib/session";
 import { aegisTheme } from "@/theme/aegis";
 import { Logo } from "../Logo";
+import { SetupHint } from "@/components/SetupHint";
 import { OrgSwitcher } from "../OrgSwitcher";
 import { hrefOf, pageOf, PAGES, PHASES } from "../workbench/pages";
 import { CompanyIcon, DashboardIcon, MonitoringIcon, MoonIcon, PageIcon, SearchIcon, SignOutIcon, SunIcon, TelemetryIcon } from "./icons";
 
-export type Page = "dashboard" | "workbench" | "telemetry" | "monitoring" | "company";
+export type Page = "dashboard" | "workbench" | "telemetry" | "monitoring" | "company" | "start";
 type Entry = { label: string; href: string; icon: React.ReactNode; company?: boolean };
 const GROUPS: { title: string; items: Entry[] }[] = [
   { title: "", items: [{ label: "Dashboard", href: "/dashboard", icon: <DashboardIcon /> }] },
@@ -104,7 +105,7 @@ export function Shell({ active, user, org, orgs, initialMode, children }: { acti
     <Theme theme={aegisTheme} mode={mode}>
       <LinkProvider component={Link}>
         <div className="aegis-app min-h-screen bg-ui-bg text-ui-ink">
-          <AppShell height="auto" variant="section" sideNav={nav} mobileNav={{ breakpoint: "lg" }}>{children}</AppShell>
+          <AppShell height="auto" variant="section" sideNav={nav} mobileNav={{ breakpoint: "lg" }}>{org && active !== "start" && <SetupHint key={org.id} orgId={org.id} />}{children}</AppShell>
         </div>
         <QuickSearch open={search} onOpen={setSearch} org={org} pages={groups.flatMap((g) => g.items)} mode={mode} onMode={change} />
       </LinkProvider>

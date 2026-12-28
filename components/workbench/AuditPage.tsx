@@ -14,7 +14,7 @@ export function AuditPage() {
   return (
     <div id="audit-log">
       {decisionErr && <p role="alert" className="mb-4 rounded-xl border border-ui-bad px-4 py-3 text-[15px] font-semibold">{decisionErr}</p>}
-      {!entries.length ? <Empty title="Nothing recorded yet">Every investigation and every decision about this incident is stored on the server and listed here.</Empty> : (
+      {!entries.length ? <Empty title="Nothing recorded yet">AEGIS writes down every search and every decision about this incident.</Empty> : (
         <Card title={`${entries.length} ${entries.length === 1 ? "entry" : "entries"}`} note="Newest first." flush
           action={<div className="flex flex-wrap gap-2"><a className="btn-secondary !min-h-10 !px-4 !py-2 text-sm" href={link("csv")}>Download CSV</a><a className="btn-secondary !min-h-10 !px-4 !py-2 text-sm" href={link("json")}>Download JSON</a></div>}>
           <Table label="Audit log" head={["Time (UTC)", "What", "Details", "Who"]} min="46rem">

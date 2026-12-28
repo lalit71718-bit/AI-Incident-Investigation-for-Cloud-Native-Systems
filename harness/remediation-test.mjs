@@ -50,13 +50,13 @@ test("no execution button without each step", () => {
   no(approved({ recommendation: { executable: false, whyNotExecutable: "no way back" } }));
   for (const state of ["rejected", "executing", "completed", "failed", "cancelled"]) no(approved({ state }));
   assert.ok(usableDryRun(approved()));
-  assert.match(options(approved({ recommendation: { executable: false, whyNotExecutable: "no way back" } }), all, "o").hint, /Dry run only. no way back/);
+  assert.match(options(approved({ recommendation: { executable: false, whyNotExecutable: "no way back" } }), all, "o").hint, /Practice only. no way back/);
 });
 
 test("times and numbers", () => {
   const now = Date.parse(T);
   assert.deepEqual([waitFor(LATER, now), waitFor(T, now + 5000), waitFor(undefined, now), clock(300), clock(65), clock(5)], [300, 0, 0, "5:00", "1:05", "0:05"]);
-  assert.equal(figures({ requests: 200, failed: 3, failedShare: 0.015, p95Ms: 41.6, errorLines: 2 }), "200 requests, 3 failed (1.5%), slowest 5% from 42 ms, 2 error lines");
+  assert.equal(figures({ requests: 200, failed: 3, failedShare: 0.015, p95Ms: 41.6, errorLines: 2 }), "200 requests, 3 failed (1.5%), the slowest 5% take 42 ms or more, 2 error lines");
   assert.equal(figures({ requests: 0, failed: 0, failedShare: null, p95Ms: null, errorLines: 0 }), "0 requests, 0 failed, 0 error lines");
 });
 

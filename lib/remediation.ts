@@ -48,7 +48,7 @@ export const LOOK: Record<string, [sign: string, look: string]> = {
 
 export const RUN_WORD: Record<string, string> = { passed: "All conditions are met", blocked: "Not possible now", running: "Running", succeeded: "Done", failed: "Failed", "timed-out": "No answer in time", unknown: "Result not known" };
 
-export const STEPS = ["Recommended", "Approved", "Dry run", "Executed", "Recovery checked"] as const;
+export const STEPS = ["Suggested", "Approved", "Dry run", "Repaired", "Checked"] as const;
 /** How many of the steps are done, for the line above a request. */
 export function stepsDone(q: Request): boolean[] {
   return [true, !!q.decidedAt && q.state !== "rejected", !!usableDryRun(q), !!q.execution?.endedAt && q.execution.canBeChecked !== false, q.verifications.length > 0];
@@ -66,9 +66,9 @@ export function options(q: Request, can: Can, me: string | null): { decide: bool
   const open = q.state === "pending" || q.state === "approved", live = q.state === "approved" && !q.approvalExpired, able = q.recommendation.executable;
   const hint = q.state === "pending" && !can("remediation:approve") ? "Your role cannot approve or reject. An owner, admin, manager or SRE decides."
     : q.approvalExpired ? "The approval has ended. Request the action again."
-    : live && !able ? `Dry run only. ${q.recommendation.whyNotExecutable ?? ""}`
-    : live && !can("remediation:execute") ? "Your role cannot execute."
-    : live && !usableDryRun(q) ? "Before the execution, a dry run has to pass after the approval."
+    : live && !able ? `Practice only. ${q.recommendation.whyNotExecutable ?? ""}`
+    : live && !can("remediation:execute") ? "Your role cannot start a repair."
+    : live && !usableDryRun(q) ? "First do a dry run. It has to pass after the approval."
     : null;
   return {
     decide: q.state === "pending" && can("remediation:approve"), cancel: open && (can("remediation:approve") || (can("investigate") && q.requestedBy === me)), dryRun: open && can("investigate"),
@@ -79,4 +79,4 @@ export function options(q: Request, can: Can, me: string | null): { decide: bool
 /** Seconds until the recovery can be checked; 0 when it can. */
 export const waitFor = (checkFrom: string | undefined, now: number) => (checkFrom ? Math.max(0, Math.ceil((Date.parse(checkFrom) - now) / 1000)) : 0);
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-export const figures = (f: Figures) => `${f.requests} requests, ${f.failed} failed${f.failedShare === null ? "" : ` (${(f.failedShare * 100).toFixed(f.failedShare > 0 && f.failedShare < 0.1 ? 1 : 0)}%)`}${f.p95Ms === null ? "" : `, slowest 5% from ${Math.round(f.p95Ms)} ms`}, ${f.errorLines} error lines`;
+export const figures = (f: Figures) => `${f.requests} requests, ${f.failed} failed${f.failedShare === null ? "" : ` (${(f.failedShare * 100).toFixed(f.failedShare > 0 && f.failedShare < 0.1 ? 1 : 0)}%)`}${f.p95Ms === null ? "" : `, the slowest 5% take ${Math.round(f.p95Ms)} ms or more`}, ${f.errorLines} error lines`;

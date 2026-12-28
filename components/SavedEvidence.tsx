@@ -12,7 +12,7 @@ type Api = ReturnType<typeof makeApi>;
 type Target = { incidentId: string; runId: string; id: string };
 const muted = "text-ui-ink2";
 const small = "!px-3 !py-1.5 text-xs";
-const GONE = "This record is no longer stored: telemetry is deleted after a few days. What the investigation used is still in the saved evidence, with the checksum of the original.";
+const GONE = "This record is no longer stored: data is deleted after a few days. What AEGIS used is still in the saved proof, with the checksum of the original.";
 
 const Open = createContext<(t: Target) => void>(() => {});
 const RunRef = createContext<{ incidentId: string; runId: string } | null>(null);
@@ -79,13 +79,13 @@ function ItemDialog({ api, target, saved, onClose }: { api: Api; target: Target;
         {view.record !== undefined ? (
           <div className="mt-3 space-y-3"><button type="button" onClick={() => setView({ trace: view.trace })} className={`btn-secondary ${small}`}>← Back</button><Received api={api} id={view.record} gone={GONE} /></div>
         ) : view.trace ? (
-          <div className="mt-3"><p className={`mb-3 text-xs ${muted}`}>As it is stored now. The saved evidence of the investigation does not change.</p><TraceView api={api} id={view.trace} tick={0} back="← Back to the evidence" onBack={() => setView({})} onOpen={(record) => setView({ ...view, record })} /></div>
+          <div className="mt-3"><p className={`mb-3 text-xs ${muted}`}>As it is stored now. The saved proof does not change.</p><TraceView api={api} id={view.trace} tick={0} back="← Back to the proof" onBack={() => setView({})} onOpen={(record) => setView({ ...view, record })} /></div>
         ) : (
           <>
             {error && <p role="alert" className="mt-3 font-semibold">{error}</p>}
             {!run && !error && <p role="status" className="mt-3">Loading…</p>}
-            {run && !content && <p role="alert" className="mt-3 font-semibold">{run.snapshot ? "The checksum of this saved evidence is wrong. It is not shown." : "This investigation has no saved evidence."}</p>}
-            {content && !item && <p role="alert" className="mt-3 font-semibold">This item is not in the saved evidence.</p>}
+            {run && !content && <p role="alert" className="mt-3 font-semibold">{run.snapshot ? "This saved proof was changed or damaged. It is not shown." : "This result has no saved proof."}</p>}
+            {content && !item && <p role="alert" className="mt-3 font-semibold">This item is not in the saved proof.</p>}
             {content && item && (
               <>
                 <p className="mt-2 break-words font-semibold">{describe(item)}</p>
@@ -97,7 +97,7 @@ function ItemDialog({ api, target, saved, onClose }: { api: Api; target: Target;
                 </dl>
                 {(from.records.length > 0 || from.traces.length > 0) && (
                   <div className="mt-4 rounded-xl bg-ui-well p-4">
-                    <p className="text-xs font-bold">Original telemetry</p>
+                    <p className="text-xs font-bold">The original data</p>
                     {typeof total === "number" && total > from.records.length && <p className={`mt-1 text-xs ${muted}`}>{from.records.length} examples of {total.toLocaleString("en")} records. The checksum covers the numbers of all of them.</p>}
                     <div className="mt-2 flex flex-wrap gap-2">
                       {from.records.map((r) => <button key={r} type="button" onClick={() => setView({ record: r })} className={`btn-secondary ${small}`}>Record {r}</button>)}
@@ -105,7 +105,7 @@ function ItemDialog({ api, target, saved, onClose }: { api: Api; target: Target;
                     </div>
                   </div>
                 )}
-                <p className={`mt-4 text-xs ${muted}`}>Saved evidence of incident {target.incidentId}, investigation {target.runId}.</p>
+                <p className={`mt-4 text-xs ${muted}`}>Saved proof of incident {target.incidentId}, investigation {target.runId}.</p>
               </>
             )}
           </>
@@ -131,19 +131,19 @@ export function SavedEvidence({ saved, cited, about }: { saved: SavedRun; cited:
   const services = [...new Set(content?.services ?? [])].sort();
   const rows = service ? base.filter((i) => of(i).split(", ").includes(service)) : base;
   const when = (i: Item) => (typeof i.time === "string" ? utc(i.time) : typeof i.first === "string" ? `${utc(i.first)} to ${typeof i.last === "string" ? utcTime(i.last) : ""}` : "");
-  if (!shot) return <Empty title="This investigation has no saved evidence" />;
+  if (!shot) return <Empty title="This result has no saved proof" />;
   return (
     <div className="grid gap-4">
       <Card aria-label="Checksum">
         <p role={shot.checksumOk ? undefined : "alert"} className={`text-[17px] font-semibold leading-snug ${shot.checksumOk ? "text-ui-good" : "text-ui-bad"}`}>{shot.checksumOk ? "✓ Checksum correct: this evidence was not changed since it was saved." : "✕ Checksum wrong: the saved evidence was changed or damaged. It is not shown and must not be used."}</p>
         <dl className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Fact name="Telemetry read">{utc(shot.readAt)}</Fact>
+          <Fact name="Data read at">{utc(shot.readAt)}</Fact>
           <Fact name="Saved">{utc(shot.savedAt)}</Fact>
           <Fact name="Size">{evidenceSize(shot.bytes)}</Fact>
           <Fact name="Rules">{shot.engine}</Fact>
         </dl>
         <details className="mt-4 text-sm"><summary className="w-fit cursor-pointer font-semibold">How it is protected</summary>
-          <p className="mt-2 leading-relaxed text-ui-ink2">The server calculated the checksum again when this page loaded the evidence.</p>
+          <p className="mt-2 leading-relaxed text-ui-ink2">The server calculated the checksum again when this page loaded the proof.</p>
           <p className="font-mono-ui mt-2 break-all text-[13px]">SHA-256 {shot.sha256}{content && <><br />Scoring {content.scoringSha256.slice(0, 12)}…, settings {content.settingsSha256.slice(0, 12)}…</>}</p></details>
       </Card>
       {content && (

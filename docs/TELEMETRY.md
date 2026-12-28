@@ -14,6 +14,16 @@ AEGIS speaks the OpenTelemetry protocol (OTLP over HTTP) and nothing else. Any s
 
 ## Connect
 
+**The easy way: the Set-up page (`/start`).** It opens after a company was created, and every page links to it until the monitoring is complete. An owner or admin chooses the language and gets ready commands with the key; the page notices by itself when data arrives and names what is missing.
+
+- **Up to 5 services** can send directly to AEGIS, only with settings: `OTEL_EXPORTER_OTLP_ENDPOINT=<api>/api/otlp` and `OTEL_EXPORTER_OTLP_HEADERS="authorization=Bearer%20<key>"`. More would come near the limit of 240 requests a minute.
+- **More services** send to one Collector, and only the Collector knows the key.
+- Tested on 28 December 2026 with small real programs and the commands of the page: Python (Flask), Node.js and Java directly, Python and Node.js through the Collector. **.NET was not tested.** `console.log` and `print` are not sent.
+- Fault test the same day, with Python and Node.js programs connected only with these commands (test data, on one computer): after 32 minutes of normal traffic every request to `payment` failed. AEGIS opened an incident after 1 minute 43 seconds and named `payment`, not the two services that failed with it. The AI agent named it too. This was one loud fault; small faults can be missed.
+- **Storage:** one request through three services took about 30 KB, so 100 MB are full after about 3,300 such requests. Then nothing new is stored until old records expire, and the page says so. A busy system needs more room or fewer traces.
+
+By hand:
+
 1. Telemetry → Connections → New connection (owners and admins). Choose the environment and the kind of data.
 2. Copy the key. It is shown once; AEGIS stores only its SHA-256 hash.
 3. Add the exporter shown on the page to the Collector.
