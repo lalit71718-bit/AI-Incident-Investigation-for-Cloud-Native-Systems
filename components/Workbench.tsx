@@ -19,6 +19,7 @@ import { RelatedIncidents } from "./RelatedIncidents";
 import { Remediation } from "./Remediation";
 import { RootCauses, WhatIsKnown } from "./RootCauses";
 import { Cite, EvidenceProvider, SavedEvidence } from "./SavedEvidence";
+import { SecondOpinion } from "./SecondOpinion";
 import { behind, mapOf, utc, type RunInfo, type SavedRun } from "@/lib/workbenchView";
 import type { EvalResults } from "@/lib/results";
 import type { AuditEntry, GateState } from "@/lib/decisions";
@@ -460,6 +461,9 @@ export function Workbench({ user = null, org = null, orgs = [] }: { user?: { ema
                   <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">&ldquo;Citations verified&rdquo; means each cited item exists and belongs to that service, not that the diagnosis or every number in the text is right. Confidence is the {result.mode.startsWith("gemini") ? "model" : "rule set"}&apos;s own rating and is not calibrated.</p>
                 )}
                 {analysis && <RootCauses a={analysis} focus={hyp?.service} />}
+                {analysis && saved && <SecondOpinion key={saved.run.id} api={api} incidentId={sel} saved={saved} canAsk={can("investigate")}
+                  onAnswer={(runId, o) => { setSaved((s) => (s?.run.id === runId ? { ...s, opinions: [o, ...(s.opinions ?? [])] } : s)); if (wanted.current === sel) refreshAudit(sel); }}
+                  onUse={!old && can("diagnosis:review") && (gate === "no-diagnosis" || gate === "rejected") ? (service, cause) => { setCorr({ service, cause }); setCorrecting(true); document.getElementById("approvals")?.scrollIntoView({ block: "start" }); } : undefined} />}
                 {shot && <details className="mt-6 text-sm"><summary className="cursor-pointer font-semibold">What AEGIS did, step by step ({result.steps.length})</summary><ol className="mt-2 list-decimal space-y-1 pl-5 text-xs">{result.steps.map((st, i) => <li key={i}><b>{st.name}:</b> {st.detail} <Cite ids={(st as { evidence?: string[] }).evidence ?? []} /></li>)}</ol></details>}
                 {result.sop && result.sop.length > 0 && <SopPanel steps={result.sop} reconsidered={result.reconsidered} />}
               </div>
