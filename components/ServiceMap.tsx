@@ -29,6 +29,11 @@ function layout(nodes: Node[], edges: Edge[]) {
   }
   const levels = [...new Set(depth.values())].sort((a, b) => a - b);
   const columns = levels.map((l) => nodes.filter((n) => depth.get(n.service) === l));
+  for (let i = 1; i < columns.length; i++) { // below the services that call them, so that arrows cross as little as possible
+    const row = new Map(columns.slice(0, i).flatMap((c) => c.map((n, y) => [n.service, y - (c.length - 1) / 2] as const)));
+    const at = (n: Node) => { const from = edges.filter((e) => e.to === n.service && row.has(e.from)).map((e) => row.get(e.from)!); return from.length ? from.reduce((x, y) => x + y, 0) / from.length : 0; };
+    columns[i].sort((x, y) => at(x) - at(y));
+  }
   // Calls that skip a column are drawn over the top of the boxes, each on its own lane, so they never hide behind a service.
   const column = new Map(levels.map((l, i) => [l, i]));
   const colOf = (s: string) => column.get(depth.get(s) ?? 0) ?? 0;

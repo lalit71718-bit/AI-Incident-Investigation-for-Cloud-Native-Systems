@@ -14,7 +14,7 @@ function InShort({ a }: { a: Analysis }) {
   const of = (label: string) => a.impact.filter((i) => i.label === label).map((i) => i.service);
   const cause = of("suspected cause"), hit = [...of("direct"), ...of("indirect")], fine = of("no observed fault");
   return <p className="font-display max-w-[44ch] text-[1.375rem] leading-snug [&_b]:font-bold">
-    {!cause.length ? <span>No service stands out as the start of the failure.</span> : <>The failure probably starts in {names(cause)}{hit.length > 0 ? <> and travels back to {names(hit)}.</> : "."}</>}
+    {!cause.length ? <span>{a.answer === "no fault found" ? "Nothing inside the system was found to be broken." : "No service stands out as the start of the failure."}</span> : <>The failure probably starts in {names(cause)}{hit.length > 0 ? <> and travels back to {names(hit)}.</> : "."}</>}
     {fine.length > 0 && <span className="mt-1.5 block text-[15px] font-normal tracking-normal text-ui-ink2" style={{ fontFamily: "var(--font-sans)" }}>No fault was observed in {names(fine)}.</span>}
   </p>;
 }
