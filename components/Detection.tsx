@@ -9,7 +9,7 @@ type Act = (work: () => Promise<string>) => Promise<void>;
 type Send = (method: "POST" | "PATCH" | "DELETE", url: string, body?: unknown) => Promise<unknown>;
 
 const small = "!px-4 !py-2 text-xs disabled:opacity-60";
-const muted = "text-[rgba(5,5,5,0.68)]";
+const muted = "text-[rgba(17,24,39,0.68)]";
 const time = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "medium" });
 const STATE: Record<string, string> = {
   ok: "● Nothing unusual", trouble: "✕ Trouble", suspicious: "… Something looks odd, looking again", learning: "… Learning what is normal", waiting: "… First look soon",
@@ -22,11 +22,11 @@ export function DetectionPanel({ watched, canManage, send, act, busy }: { watche
       <h2 id="detection" className="font-display text-xl">Is every part of your app healthy?</h2>
       <p className={`mt-1 text-sm ${muted}`}>Once a minute AEGIS checks every part that sends data. It looks for errors, slow answers, crashes, full memory, a busy processor, and silence. It compares with the last half hour.</p>
       {watched.length ? (
-        <ul className="mt-3 divide-y divide-[rgba(5,5,5,0.09)]">
+        <ul className="mt-3 divide-y divide-[rgba(17,24,39,0.09)]">
           {watched.map((w) => (
             <li key={`${w.environment} ${w.source}`} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
               <span className="min-w-0 break-words">
-                <span className={`badge mr-2 ${w.state === "trouble" ? "badge-ink" : ""}`}>{STATE[w.state] ?? w.state}</span><b>{w.environment}</b> <SourceBadge s={w.source} /><br />
+                <span className={`badge mr-2 ${w.state === "trouble" ? "badge-bad" : w.state === "ok" ? "badge-good" : w.state === "suspicious" || w.state === "too much data" ? "badge-warn" : ""}`}>{STATE[w.state] ?? w.state}</span><b>{w.environment}</b> <SourceBadge s={w.source} /><br />
                 <span className={`text-xs ${muted}`}>{w.last ? `Last look ${time(w.last)}` : "Not looked at since the server started."}</span>
               </span>
               <span className="flex flex-wrap gap-2">
@@ -54,7 +54,7 @@ export function CodeSources({ sources, server, canManage, send, act, busy }: { s
   const copy = (what: string, text: string) => navigator.clipboard.writeText(text).then(() => setCopied(`${what} copied.`), () => setCopied("Could not copy. Select the text and copy it."));
   const line = (name: string, text: string) => (
     <div className="mt-3 flex flex-wrap items-end gap-2">
-      <label className="min-w-0 flex-1 text-xs font-bold">{name}<br /><input readOnly value={text} onFocus={(e) => e.target.select()} className="font-mono-ui mt-1 w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fffdf6] px-3 py-2 text-xs font-normal" /></label>
+      <label className="min-w-0 flex-1 text-xs font-bold">{name}<br /><input readOnly value={text} onFocus={(e) => e.target.select()} className="font-mono-ui mt-1 w-full rounded-lg border border-[rgba(17,24,39,0.15)] bg-white px-3 py-2 text-xs font-normal" /></label>
       <button type="button" className={`btn-ink ${small}`} onClick={() => copy(name, text)} aria-label={`Copy: ${name}`}>Copy</button>
     </div>
   );
@@ -63,10 +63,10 @@ export function CodeSources({ sources, server, canManage, send, act, busy }: { s
       <h2 id="code" className="font-display text-xl">What did we change? (GitHub)</h2>
       <p className={`mt-1 text-sm ${muted}`}>Many problems start after a change. AEGIS shows which change came just before the problem. It gets only the names of the changed files, who changed them and when. It cannot see or change your code.</p>
       {sources.length > 0 && (
-        <ul className="mt-3 divide-y divide-[rgba(5,5,5,0.09)]">
+        <ul className="mt-3 divide-y divide-[rgba(17,24,39,0.09)]">
           {sources.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-              <span className="min-w-0 break-words"><span className="badge mr-2">{s.last ? "● Connected" : "… Waiting for GitHub"}</span><b>{s.repo ?? "New repository"}</b><br /><span className={`text-xs ${muted}`}>{s.last ? `Last message ${time(s.last)}` : "GitHub has not sent anything yet."}</span></span>
+              <span className="min-w-0 break-words"><span className={`badge mr-2 ${s.last ? "badge-good" : ""}`}>{s.last ? "● Connected" : "… Waiting for GitHub"}</span><b>{s.repo ?? "New repository"}</b><br /><span className={`text-xs ${muted}`}>{s.last ? `Last message ${time(s.last)}` : "GitHub has not sent anything yet."}</span></span>
               {canManage && (removing === s.id ? (
                 <span className="flex gap-2">
                   <button type="button" disabled={busy} className={`btn-ink ${small}`} onClick={() => { setRemoving(null); if (made?.id === s.id) setMade(null); act(async () => { await send("DELETE", `/api/monitoring/github/${s.id}`); return "Removed. Delete the webhook in GitHub too."; }); }}>Yes, remove it and its changes</button>
@@ -78,7 +78,7 @@ export function CodeSources({ sources, server, canManage, send, act, busy }: { s
         </ul>
       )}
       {made ? (
-        <div role="status" className="mt-4 rounded-2xl bg-[rgba(224,72,196,0.14)] p-4 text-sm">
+        <div role="status" className="mt-4 rounded-lg bg-[rgba(163,25,127,0.07)] p-4 text-sm">
           <ol className="list-decimal space-y-1 pl-5">
             <li>On GitHub, open your repository, then <b>Settings</b> → <b>Webhooks</b> → <b>Add webhook</b>.</li>
             <li>Paste the two values below. Leave everything else as it is.</li>

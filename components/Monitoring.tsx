@@ -9,9 +9,9 @@ import { SlackGroup, type SlackState } from "./SlackGroup";
 type Check = { id: string; name: string; url: string; state: "up" | "down" | "waiting"; since: string | null; incidentId: string | null; last: { at: string; ok: boolean; ms: number; said: string } | null };
 type Data = { detection: Watched[]; code: Source[]; checks: Check[]; canManage: boolean; maxChecks: number; alerts: SlackState & { email: boolean; emailReady: boolean; youGetThem: boolean; muted: boolean } };
 
-const field = "rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fffdf6] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#e048c4] disabled:opacity-60";
+const field = "rounded-lg border border-[rgba(17,24,39,0.15)] bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#a3197f] disabled:opacity-60";
 const small = "!px-4 !py-2 text-xs disabled:opacity-60";
-const muted = "text-[rgba(5,5,5,0.68)]";
+const muted = "text-[rgba(17,24,39,0.68)]";
 const time = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "medium" });
 const LABEL = { up: "● Working", down: "✕ Not answering", waiting: "… First check soon" };
 
@@ -54,7 +54,7 @@ export function Monitoring({ orgId, server }: { orgId: string; server: string })
   return (
     <div className="space-y-6">
       <div aria-live="polite">
-        {error && <p role="alert" className="panel border-[#e048c4] px-4 py-3 text-sm font-semibold">{error}</p>}
+        {error && <p role="alert" className="panel border-[#a3197f] px-4 py-3 text-sm font-semibold">{error}</p>}
         {done && !error && <p className="panel px-4 py-3 text-sm">{done}</p>}
       </div>
       {!data && !error && <p role="status" className="text-sm">Loading…</p>}
@@ -64,11 +64,11 @@ export function Monitoring({ orgId, server }: { orgId: string; server: string })
             <h2 id="live" className="font-display text-xl">Is your website open?</h2>
             <p className={`mt-1 text-sm ${muted}`}>AEGIS opens these addresses every minute. If one does not answer three times in a row, your team gets an alarm. We do not need your code or passwords.</p>
             {data.checks.length ? (
-              <ul className="mt-3 divide-y divide-[rgba(5,5,5,0.09)]">
+              <ul className="mt-3 divide-y divide-[rgba(17,24,39,0.09)]">
                 {data.checks.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                     <span className="min-w-0 break-words">
-                      <span className={`badge mr-2 ${c.state === "down" ? "badge-ink" : ""}`}>{LABEL[c.state]}</span><b>{c.name}</b><br />
+                      <span className={`badge mr-2 ${{ up: "badge-good", down: "badge-bad", waiting: "" }[c.state]}`}>{LABEL[c.state]}</span><b>{c.name}</b><br />
                       <span className={`break-all text-xs ${muted}`}>{c.url}</span><br />
                       <span className={`text-xs ${muted}`}>{c.last ? `Last check ${time(c.last.at)}: ${c.last.said}, ${c.last.ms} ms` : "Not checked since the server started."}</span>
                     </span>
@@ -102,14 +102,14 @@ export function Monitoring({ orgId, server }: { orgId: string; server: string })
             <h2 id="alerts" className="font-display text-xl">Who gets the alarm?</h2>
             <p className={`mt-1 text-sm ${muted}`}>You get a message only when something serious breaks.</p>
 
-            <h3 className="mt-5 text-sm font-bold">Email <span className="badge ml-1">{!data.alerts.emailReady ? "Not set up" : data.alerts.email ? "On" : "Off"}</span></h3>
+            <h3 className="mt-5 text-sm font-bold">Email <span className={`badge ml-1 ${data.alerts.emailReady && data.alerts.email ? "badge-good" : ""}`}>{!data.alerts.emailReady ? "Not set up" : data.alerts.email ? "On" : "Off"}</span></h3>
             <p className="mt-1 text-sm">Every member of your company gets an email, at most 20 people. Each of them can switch it off.</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {data.canManage && <button type="button" disabled={busy} className={`btn-secondary ${small}`} onClick={() => alerts({ email: !data.alerts.email }, data.alerts.email ? "Alert emails are off for the company." : "Alert emails are on for the company.")}>{data.alerts.email ? "Switch off for everyone" : "Switch on"}</button>}
               {data.alerts.youGetThem && <button type="button" disabled={busy} className={`btn-secondary ${small}`} onClick={() => act(async () => { await api.send("PATCH", "/api/monitoring/me", { muted: !data.alerts.muted }); return data.alerts.muted ? "You get alert emails again." : "You get no more alert emails from this company."; })}>{data.alerts.muted ? "Send them to me again" : "Not to me"}</button>}
             </div>
 
-            <h3 id="slack-group" className="mt-5 scroll-mt-24 text-sm font-bold">Your company&apos;s Slack group <span className="badge ml-1">{data.alerts.slack ? "Connected" : "Not connected"}</span></h3>
+            <h3 id="slack-group" className="mt-5 scroll-mt-24 text-sm font-bold">Your company&apos;s Slack group <span className={`badge ml-1 ${data.alerts.slack ? "badge-good" : ""}`}>{data.alerts.slack ? "Connected" : "Not connected"}</span></h3>
             <SlackGroup orgId={orgId} slack={data.alerts} canManage={data.canManage} back="/monitoring" act={act} busy={busy} />
 
             {data.canManage && <div className="mt-6"><button type="button" disabled={busy} className={`btn-ink ${small}`} onClick={() => act(async () => {

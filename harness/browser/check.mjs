@@ -99,13 +99,13 @@ const PARTS = {
     o = await text(p, "#overview");
     ok("overview after the run: status, telemetry per service, history, trace coverage", ["Likely cause found, waiting for a person", "payment-service", "Earlier results (1)", "The stored traces cover about"].every((x) => o.includes(x)));
     const i = await text(p, "#investigation");
-    ok("observed, suspected, confirmed and acknowledged are four separate boxes", ["1 · WHAT AEGIS SAW", "2 · LIKELY CAUSE", "Not confirmed", "Nobody has confirmed a cause.", "0 of 6 seen."].every((x) => i.includes(x)));
-    ok("candidates with points, confidence in words, for, against and alternatives", ["80 of 100 points", "LIKELY CAUSE · HOW SURE: HIGH", "WHY YES", "WHY NOT", "OTHER EXPLANATION", "not the chance of being right"].every((x) => i.includes(x)));
+    ok("observed, suspected, confirmed and acknowledged are four separate boxes", ["1 · What AEGIS saw", "2 · Likely cause", "Not confirmed", "Nobody has confirmed a cause.", "0 of 6 seen."].every((x) => i.includes(x)));
+    ok("candidates with points, confidence in words, for, against and alternatives", ["80 of 100 points", "Likely cause · how sure: high", "Why yes", "Why not", "Other explanation", "not the chance of being right"].every((x) => i.includes(x)));
     ok("confidence is never a percentage", !/(confidence|how sure)[^.\n]{0,20}\d+ ?%/i.test(i));
     await p.locator("#investigation summary", { hasText: "order-service" }).click();
     ok("an alternative says why it is not named", (await text(p, "#investigation")).includes("points behind payment-service"));
     const m = await text(p, "#service-map");
-    ok("impact: cause, direct, indirect and no fault", ["LIKELY CAUSE (1)", "HAS TROUBLE BECAUSE OF IT (1)", "ALSO HAS TROUBLE (1)", "NO PROBLEM SEEN (2)"].every((x) => m.includes(x)));
+    ok("impact: cause, direct, indirect and no fault", ["Likely cause (1)", "Has trouble because of it (1)", "Also has trouble (1)", "No problem seen (2)"].every((x) => m.includes(x)));
     await p.locator("#service-map svg [role=button]", { hasText: "order-service" }).press("Enter");
     ok("a service of the map opens with the keyboard", (await text(p, "#service-map [role=status]")).includes("It calls payment-service"));
     const t = await text(p, "#timeline");
@@ -150,7 +150,7 @@ const PARTS = {
     await p.reload();
     await open(p, seed.ids.pasted);
     await p.getByRole("button", { name: "Find the cause" }).click();
-    await p.locator("#investigation").getByText("FIXED RULES, NO AI").first().waitFor();
+    await p.locator("#investigation").getByText("Fixed rules, no AI").first().waitFor();
     ok("pasted text still works as before, without timeline and related incidents", (await p.locator("#timeline, #related").count()) === 0 && (await text(p, "#evidence")).includes("ERROR timeout"));
     for (const [path, word] of [["dashboard", "Acme Shop"], ["telemetry", "Services ("], ["company", "Acme Shop"], ["", "AEGIS"]]) { await p.goto(`${WEB}/${path}`); await p.getByText(word).first().waitFor({ state: "attached" }); ok(`the page /${path} still opens`); }
     ok("no error in the browser", !p.errors.length); if (p.errors.length) console.log(p.errors);
@@ -167,7 +167,7 @@ const PARTS = {
     await shot(p, "30-remediation-insufficient", box);
     await open(p, seed.ids.database);
     await p.getByTestId("recommendation-restore-database").waitFor();
-    ok("a database gets dry runs only", !(await text(p, box)).includes("CAN BE DONE") && (await text(p, box)).includes("PRACTICE ONLY"));
+    ok("a database gets dry runs only", !(await text(p, box)).includes("Can be done") && (await text(p, box)).includes("Practice only"));
     await open(p, seed.ids.shared);
     await p.getByTestId("recommendation-restart-service").waitFor();
     ok("before the cause is confirmed nothing can be requested", (await text(p, box)).includes("A person has to confirm the cause first.") && (await button(p, /^Request approval/).count()) === 0);
@@ -184,7 +184,7 @@ const PARTS = {
     const d = await as("developer");
     await open(d, seed.ids.shared);
     await d.getByTestId("recommendation-restart-service").getByRole("button", { name: /^Request approval/ }).click();
-    await badge(d, "PENDING APPROVAL").waitFor();
+    await badge(d, "Pending approval").waitFor();
     ok("a developer can request, but not approve, reject or execute", (await button(d, /^(Approve|Reject|Repair now…)$/).count()) === 0 && (await text(d, box)).includes("Your role cannot approve or reject"));
     const a = await as("auditor");
     await open(a, seed.ids.shared);
@@ -197,15 +197,15 @@ const PARTS = {
     ok("an approval needs a reason", await button(s, "Approve").isDisabled());
     await req(s).getByLabel("Reason (needed)").fill("The evidence is clear");
     await button(s, "Approve").click();
-    await badge(s, "APPROVED").waitFor();
-    await badge(d, "APPROVED").waitFor({ timeout: 15000 });
+    await badge(s, "Approved").waitFor();
+    await badge(d, "Approved").waitFor({ timeout: 15000 });
     ok("the other person's page shows the approval by itself", true);
     ok("the approval shows the person, the reason and its end", await text(s, "[data-testid=request]").then((t) => ["sre@example.com", "The evidence is clear", "Valid until"].every((x) => t.includes(x))));
     ok("no execution before a dry run has passed", (await button(s, "Repair now…").count()) === 0 && (await text(s, box)).includes("It has to pass after the approval"));
     await button(s, "Dry run").click();
     await s.getByTestId("dry-run").waitFor();
     const t = await text(s, "[data-testid=dry-run]");
-    ok("the dry run is called a simulation and says what is missing", t.includes("ONLY PRACTICE, NOTHING WAS CHANGED") && t.includes("Not possible now") && t.includes("No isolated test shop is connected"));
+    ok("the dry run is called a simulation and says what is missing", t.includes("Only practice, nothing was changed") && t.includes("Not possible now") && t.includes("No isolated test shop is connected"));
     ok("still no execution, because there is no test shop", (await button(s, "Repair now…").count()) === 0 && (await text(s, box)).includes("Dry runs only."));
     await s.locator(`${box} summary`, { hasText: "History of all incidents" }).click();
     await s.locator(`${box} [aria-label="History of repairs"] tbody tr`).first().waitFor();
@@ -224,11 +224,11 @@ const PARTS = {
     await p.locator(`${box} [role=alert]`).waitFor();
     ok("a decision about something that changed meanwhile is refused", (await text(p, `${box} [role=alert]`)).includes("Somebody changed this request meanwhile"));
     await p.getByTestId("recommendation-restart-service").getByRole("button", { name: /^Request approval/ }).click();
-    await badge(p, "PENDING APPROVAL").waitFor();
+    await badge(p, "Pending approval").waitFor();
     await req(p).first().getByLabel("Reason (needed)").fill("Wrong moment");
     await button(p, "Reject").click();
     await p.locator(`${box} summary`, { hasText: "Rejected and cancelled (2)" }).click();
-    await badge(p, "REJECTED").waitFor();
+    await badge(p, "Rejected").waitFor();
     ok("a rejected action offers nothing more", (await button(p, /^(Approve|Reject|Dry run|Repair now…)$/).count()) === 0);
     await shot(p, "33-rejected", box);
     await p.route("**/remediation", (r) => (r.request().method() === "GET" ? r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "The database is not available." }) }) : r.continue())); // changed on its way to the page
@@ -302,7 +302,7 @@ const PARTS = {
     const first = p.locator("#related section[aria-label=Suggestions] > ul > li");
     await first.first().waitFor();
     let r = await text(p, "#related");
-    ok("suggestions: duplicate and shared cause, each with reasons and differences", ["DUPLICATE", "SAME CAUSE · TWO INCIDENTS", "WHAT IS THE SAME", "WHAT IS DIFFERENT", "Similar does not mean the same cause"].every((x) => r.includes(x)));
+    ok("suggestions: duplicate and shared cause, each with reasons and differences", ["Duplicate", "Same cause · two incidents", "What is the same", "What is different", "Similar does not mean the same cause"].every((x) => r.includes(x)));
     await shot(p, "13-related-duplicate", "#related");
     await p.locator('#related [aria-label="Evidence in the other incident"] button').first().click();
     await p.locator("dialog[open] dl").waitFor();
@@ -343,19 +343,19 @@ const PARTS = {
     await q.getByRole("button", { name: "Yes, this is the cause" }).waitFor();
     await q.locator("#overview button[aria-pressed=false]").first().click();
     await q.getByText("You are looking at an older result").waitFor();
-    ok("an earlier investigation opens from the history, only to read", !(await text(q, "#investigation")).includes("NOT CHECKED YET") && (await q.locator("#investigation, #approvals").getByRole("button", { name: /^(Yes, this is|Enter another cause|No, this is wrong|I have seen it)/ }).count()) === 0);
+    ok("an earlier investigation opens from the history, only to read", !(await text(q, "#investigation")).includes("Not checked yet") && (await q.locator("#investigation, #approvals").getByRole("button", { name: /^(Yes, this is|Enter another cause|No, this is wrong|I have seen it)/ }).count()) === 0);
     // similar, unrelated, not comparable
     await open(p, seed.ids.late);
     await ready(p);
     await first.first().waitFor();
     r = await text(p, "#related");
-    ok("similar: another suspected cause is said", r.includes("SIMILAR · TWO INCIDENTS") && r.includes("Their suspected causes differ"));
+    ok("similar: another suspected cause is said", r.includes("Similar · two incidents") && r.includes("Their suspected causes differ"));
     await shot(p, "17-related-similar", "#related");
     await open(p, seed.ids.again);
     await p.locator("#related select").selectOption(seed.ids.database);
     await p.getByRole("button", { name: "Compare", exact: true }).click();
     await p.getByTestId("compared").waitFor();
-    ok("unrelated incidents can be compared, with reasons, and nothing is saved", await text(p, "[data-testid=compared]").then((c) => ["NOT RELATED", "Different suspected services", "not saved"].every((x) => c.includes(x))));
+    ok("unrelated incidents can be compared, with reasons, and nothing is saved", await text(p, "[data-testid=compared]").then((c) => ["Not related", "Different suspected services", "not saved"].every((x) => c.includes(x))));
     await shot(p, "18-compare-unrelated", "[data-testid=compared]");
     await p.locator("#related select").selectOption(seed.ids.healthy);
     await p.getByRole("button", { name: "Compare", exact: true }).click();

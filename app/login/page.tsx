@@ -14,23 +14,22 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (s.mode === "user" || s.mode === "open" || s.mode === "no-backend") redirect(safeNext((await searchParams).next));
 
   return (
-    <main className="surface-cream flex min-h-screen items-center justify-center px-5 py-12 text-[#050505]">
+    <main className="surface-cream flex min-h-screen items-center justify-center px-5 py-12 text-[#111827]">
       <div className="w-full max-w-md">
         <Link href="/" aria-label="Back to the AEGIS landing page" className="mb-8 flex justify-center"><Logo className="h-9" /></Link>
-        <div className="panel p-7 shadow-[0_30px_80px_-40px_rgba(5,5,5,0.35)]">
-          <span className="badge badge-ink">SIGN IN</span>
-          <h1 className="font-display mt-3 text-3xl">Open the AEGIS platform</h1>
-          <p className="mt-2 mb-6 text-sm text-[rgba(5,5,5,0.68)]">
-            Sign in to investigate incidents, confirm or correct diagnoses, and see how much the platform can be trusted today.
+        <div className="panel p-7">
+          <h1 className="font-display text-2xl">Sign in to AEGIS</h1>
+          <p className="mt-2 mb-6 text-sm text-[rgba(17,24,39,0.68)]">
+            See what is wrong in your app, and why.
           </p>
           {s.mode === "error" && (
-            <p role="status" className="mb-4 rounded-xl border border-[rgba(5,5,5,0.15)] bg-[rgba(224,72,196,0.14)] px-3 py-2 text-xs">
+            <p role="status" className="mb-4 rounded-lg border border-[rgba(17,24,39,0.15)] bg-[rgba(163,25,127,0.07)] px-3 py-2 text-xs">
               The server did not answer ({s.message}). The free API may be waking up; you can still try to sign in.
             </p>
           )}
           <AuthForm />
         </div>
-        <p className="mt-5 text-center text-xs text-[rgba(5,5,5,0.68)]"><Link href="/" className="underline">← Back to the overview</Link></p>
+        <p className="mt-5 text-center text-xs text-[rgba(17,24,39,0.68)]"><Link href="/" className="underline">← Back to the overview</Link></p>
       </div>
     </main>
   );

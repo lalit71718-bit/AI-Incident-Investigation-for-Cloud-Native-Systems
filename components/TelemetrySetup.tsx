@@ -6,9 +6,9 @@ import { copyText } from "@/lib/copy";
 import { cleanName, collectorFile, collectorRun, type Connection, install, type Language, LANGUAGES, NOTES, type SetupState, start, type Way } from "@/lib/setupSteps";
 import { REASONS } from "@/lib/telemetryView";
 
-const field = "rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fffdf6] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#e048c4]";
+const field = "rounded-lg border border-[rgba(17,24,39,0.15)] bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#a3197f]";
 const small = "!px-4 !py-2 text-xs disabled:opacity-60";
-const muted = "text-[rgba(5,5,5,0.68)]";
+const muted = "text-[rgba(17,24,39,0.68)]";
 const STATE: Record<Connection["state"], string> = {
   waiting: "… Waiting for the first data", silent: "! No data for more than 5 minutes", learning: "● Connected. AEGIS learns what is normal (about 30 minutes)",
   on: "✓ Connected. AEGIS is watching", off: "– Connected, but the automatic check is switched off", "too much data": "! Connected, but it sends too much data",
@@ -34,7 +34,7 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
       <legend className="text-sm font-semibold">{label}</legend>
       <div className="mt-1.5 flex flex-wrap gap-2">
         {options.map(([v, text]) => (
-          <label key={v} className={`cursor-pointer rounded-full border px-4 py-2 text-xs font-bold focus-within:ring-2 focus-within:ring-[#e048c4] ${v === value ? "border-[#050505] bg-[#050505] text-[#ece8dc]" : "border-[rgba(5,5,5,0.3)]"}`}>
+          <label key={v} className={`cursor-pointer rounded-md border px-4 py-2 text-xs font-bold focus-within:ring-2 focus-within:ring-[#a3197f] ${v === value ? "border-[#111827] bg-[#111827] text-white" : "border-[rgba(17,24,39,0.3)]"}`}>
             <input type="radio" name={label} className="sr-only" checked={v === value} onChange={() => onChange(v)} />{text}
           </label>
         ))}
@@ -45,7 +45,7 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
 
 function Arrived({ c }: { c: Connection }) {
   return (
-    <li className="rounded-2xl border border-[rgba(5,5,5,0.15)] p-4 text-sm">
+    <li className="rounded-lg border border-[rgba(17,24,39,0.15)] p-4 text-sm">
       <p className="break-words font-semibold">{STATE[c.state]}</p>
       <p className={`mt-0.5 text-xs ${muted}`}>Name: {c.environment}, {c.source === "live" ? "real data" : "test data"}</p>
       {(c.state !== "waiting") && (
@@ -109,8 +109,8 @@ export function TelemetrySetup({ orgId, state, endpoint, act, busy }: { orgId: s
       )}
 
       {state.canManage && open && made && (
-        <div className="mt-5 border-t border-[rgba(5,5,5,0.12)] pt-4">
-          <p className="rounded-2xl bg-[rgba(224,72,196,0.14)] p-3 text-sm"><b>These commands contain your secret key.</b> It works like a password and is shown only now. Give it only to your engineer.</p>
+        <div className="mt-5 border-t border-[rgba(17,24,39,0.12)] pt-4">
+          <p className="rounded-lg bg-[rgba(163,25,127,0.07)] p-3 text-sm"><b>These commands contain your secret key.</b> It works like a password and is shown only now. Give it only to your engineer.</p>
           <Choice label="How many parts (services) does your app have?" value={way} options={[["direct", "1 to 5"], ["collector", "More than 5"]]} onChange={setWay} />
           {way === "collector" && (
             <>

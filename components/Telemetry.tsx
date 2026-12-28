@@ -9,16 +9,16 @@ import { EvidenceStorage } from "./EvidenceStorage";
 import { MetricChart } from "./MetricChart";
 
 type Api = ReturnType<typeof makeApi>;
-const field = "rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fffdf6] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#e048c4] disabled:opacity-60";
+const field = "rounded-lg border border-[rgba(17,24,39,0.15)] bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#a3197f] disabled:opacity-60";
 const small = "!px-4 !py-2 text-xs disabled:opacity-60";
-const muted = "text-[rgba(5,5,5,0.68)]";
+const muted = "text-[rgba(17,24,39,0.68)]";
 const TABS = [["health", "Health"], ["logs", "Logs"], ["metrics", "Metrics"], ["traces", "Traces"], ["connections", "Connections"]] as const;
 type Tab = (typeof TABS)[number][0];
-const SOURCE: Record<Source, string> = { live: "REAL DATA", synthetic: "TEST DATA", historical: "OLDER TEST DATA" };
+const SOURCE: Record<Source, string> = { live: "Real data", synthetic: "Test data", historical: "Older test data" };
 
 export function SourceBadge({ s }: { s: Source }) {
-  const look = { live: "bg-[#050505] text-[#ece8dc]", synthetic: "bg-[rgba(224,72,196,0.14)]", historical: "border-dashed" }[s];
-  return <span className={`rounded-full border border-[rgba(5,5,5,0.5)] px-2 py-0.5 text-[10px] font-bold tracking-wider ${look}`}>{SOURCE[s]}</span>;
+  const look = { live: "badge-ink", synthetic: "", historical: "!border-dashed" }[s];
+  return <span className={`badge ${look}`}>{SOURCE[s]}</span>;
 }
 
 /** Loads an address again whenever it changes. A slow old answer never replaces a newer one. */
@@ -34,7 +34,7 @@ export function useLoad<T>(api: Api, url: string | null, tick: number) {
 }
 
 function Status({ loading, error, empty }: { loading: boolean; error: string; empty?: string | false | null }) {
-  if (error) return <p role="alert" className="panel border-[#e048c4] px-4 py-3 text-sm font-semibold">{error}</p>;
+  if (error) return <p role="alert" className="panel border-[#a3197f] px-4 py-3 text-sm font-semibold">{error}</p>;
   if (loading) return <p role="status" className="text-sm">Loading…</p>;
   return empty ? <p className={`panel px-4 py-6 text-center text-sm ${muted}`}>{empty}</p> : null;
 }
@@ -63,7 +63,7 @@ export function Telemetry({ orgId, intake }: { orgId?: string | null; intake: st
         <div role="tablist" aria-label="Telemetry" className="flex flex-wrap gap-1">
           {TABS.map(([id, label]) => (
             <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={tab === id} aria-controls="telemetry-panel" onClick={() => setTab(id)}
-              className={`rounded-full px-4 py-2 text-xs font-bold ${tab === id ? "bg-[#050505] text-[#ece8dc]" : "hover:bg-[rgba(224,72,196,0.14)]"}`}>{label}</button>
+              className={`rounded-md px-4 py-2 text-xs font-bold ${tab === id ? "bg-[#111827] text-white" : "hover:bg-[rgba(163,25,127,0.07)]"}`}>{label}</button>
           ))}
         </div>
         <button type="button" onClick={refresh} className={`btn-secondary ${small}`}>Refresh</button>
@@ -79,7 +79,7 @@ export function Telemetry({ orgId, intake }: { orgId?: string | null; intake: st
         </div>
       )}
 
-      {sources.size > 0 && !sources.has("live") && <p role="note" className="rounded-2xl border border-dashed border-[rgba(5,5,5,0.5)] px-4 py-2.5 text-xs"><b>No live infrastructure data.</b> Everything here is {[...sources].map((s) => (s === "synthetic" ? "synthetic demonstration data" : "historical test data")).join(" or ")}.</p>}
+      {sources.size > 0 && !sources.has("live") && <p role="note" className="rounded-lg border border-dashed border-[rgba(17,24,39,0.5)] px-4 py-2.5 text-xs"><b>No live infrastructure data.</b> Everything here is {[...sources].map((s) => (s === "synthetic" ? "synthetic demonstration data" : "historical test data")).join(" or ")}.</p>}
       {!view && <Status loading={loading} error={error} />}
       {view && error && <Status loading={false} error={error} />}
 
@@ -112,9 +112,9 @@ function Health({ o, onConnect }: { o: Overview; onConnect: () => void }) {
   const text = { receiving: "Receiving", silent: "Silent for more than 5 minutes", waiting: "Waiting for first data", revoked: "Key revoked" };
   return (
     <div className="space-y-5">
-      {o.full && <p role="alert" className="panel border-[#e048c4] px-4 py-3 text-sm font-semibold">The storage of this company is full. New telemetry is refused until the oldest records are {o.limits.days} days old and make room.</p>}
-      {!o.full && o.sharedFull && <p role="alert" className="panel border-[#e048c4] px-4 py-3 text-sm font-semibold">The telemetry storage of this AEGIS installation is full. New telemetry is refused until old records make room.</p>}
-      {o.cleaning.failed && <p role="alert" className="panel border-[#e048c4] px-4 py-3 text-sm font-semibold">Old telemetry could not be deleted at the last try. AEGIS tries again by itself.</p>}
+      {o.full && <p role="alert" className="panel border-[#a3197f] px-4 py-3 text-sm font-semibold">The storage of this company is full. New telemetry is refused until the oldest records are {o.limits.days} days old and make room.</p>}
+      {!o.full && o.sharedFull && <p role="alert" className="panel border-[#a3197f] px-4 py-3 text-sm font-semibold">The telemetry storage of this AEGIS installation is full. New telemetry is refused until old records make room.</p>}
+      {o.cleaning.failed && <p role="alert" className="panel border-[#a3197f] px-4 py-3 text-sm font-semibold">Old telemetry could not be deleted at the last try. AEGIS tries again by itself.</p>}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Connections">
         {o.connections.filter((c) => c.status !== "revoked" || c.lastReceivedAt).map((c) => (
           <div key={c.id} className="panel p-5 text-sm">
@@ -129,7 +129,7 @@ function Health({ o, onConnect }: { o: Overview; onConnect: () => void }) {
         <h2 id="svc" className="font-display text-xl">Services ({o.services.length})</h2>
         {o.services.length > 0 && <table className="mt-3 w-full min-w-[640px] text-left text-sm">
           <thead className={`text-xs ${muted}`}><tr><th scope="col" className="py-2">Service</th><th scope="col">Environment</th><th scope="col">Health</th><th scope="col">Logs</th><th scope="col">Metric points</th><th scope="col">Spans</th></tr></thead>
-          <tbody className="divide-y divide-[rgba(5,5,5,0.09)]">{o.services.map((s) => (
+          <tbody className="divide-y divide-[rgba(17,24,39,0.09)]">{o.services.map((s) => (
             <tr key={s.connectionId + s.service}><th scope="row" className="py-2.5 pr-3">{s.service}</th><td>{by.get(s.connectionId)?.environment}</td><td>{s.up === null ? "Not measured" : s.up ? "● Up" : <b>✕ Down</b>}</td>
               {(["log", "metric", "span"] as const).map((k) => { const x = s.kinds[k]; return <td key={k}>{x ? <>{x.stored.toLocaleString("en")}<span className={`block text-xs ${muted}`}>{ago(x.lastReceivedAt, now)}{x.duplicates > 0 && `, ${x.duplicates} repeated`}</span></> : <span className={muted}>none</span>}</td>; })}</tr>
           ))}</tbody></table>}
@@ -137,7 +137,7 @@ function Health({ o, onConnect }: { o: Overview; onConnect: () => void }) {
       <section className="panel p-6" aria-labelledby="fail">
         <h2 id="fail" className="font-display text-xl">Refused in the last 24 hours</h2>
         {!o.failures.length && <p className={`mt-2 text-sm ${muted}`}>Nothing was refused.</p>}
-        <ul className="mt-2 divide-y divide-[rgba(5,5,5,0.09)] text-sm">{o.failures.map((x) => (
+        <ul className="mt-2 divide-y divide-[rgba(17,24,39,0.09)] text-sm">{o.failures.map((x) => (
           <li key={x.connectionId + x.kind + x.reason} className="py-2.5"><b>{x.count.toLocaleString("en")} ×</b> {REASONS[x.reason] ?? x.reason} <span className={muted}>({x.kind}, {by.get(x.connectionId)?.name}, {ago(x.lastAt, now)})</span>
             {x.example && <details className="mt-1 text-xs"><summary className="cursor-pointer font-semibold">Example</summary><pre className="telemetry-viewer mt-2 overflow-x-auto whitespace-pre-wrap break-all p-3">{x.example}</pre></details>}</li>
         ))}</ul>
@@ -237,7 +237,7 @@ function Metrics({ api, f, tick }: { api: Api; f: Filters; tick: number }) {
       {data && data.series.length > 0 && <section aria-label={shown}>
         <h2 className="font-display break-words text-lg">{shown}</h2>
         <p className={`text-xs ${muted}`}>Shown as {data.series[0].shownAs}{values.length > 0 && <>. All panels use the same scale, {short(min)} to {short(max)}</>}.
-          {p95 && <> <span className="ml-2 inline-block w-5 border-t-2 border-[#050505] align-middle" /> average <span className="ml-2 inline-block w-5 border-t-2 border-dashed border-[#e048c4] align-middle" /> p95</>}</p>
+          {p95 && <> <span className="ml-2 inline-block w-5 border-t-2 border-[#111827] align-middle" /> average <span className="ml-2 inline-block w-5 border-t-2 border-dashed border-[#a3197f] align-middle" /> p95</>}</p>
         {data.shortened && <p className="mt-1 text-xs font-semibold">Not everything fits: {data.series.length} of {data.totalSeries} series are shown. Choose a service or a shorter time.</p>}
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{data.series.map((s) => <MetricChart key={s.service + s.environment + s.source + JSON.stringify(s.labels)} s={s} min={min} max={max} from={Math.min(...times)} to={Math.max(...times)} />)}</div>
       </section>}
@@ -261,7 +261,7 @@ function Traces({ api, f, tick, onTrace }: { api: Api; f: Filters; tick: number;
       <Status loading={loading} error={error} empty={!params ? "Choose both times." : data && !data.traces.length && "No traces match these filters."} />
       {!!data?.traces.length && <div className="panel overflow-x-auto p-4"><table className="w-full min-w-[720px] text-left text-sm">
         <thead className={`text-xs ${muted}`}><tr><th scope="col" className="py-2">Started</th><th scope="col">Operation</th><th scope="col">Services</th><th scope="col">Spans</th><th scope="col">Errors</th><th scope="col">Duration</th><th scope="col">Data</th></tr></thead>
-        <tbody className="divide-y divide-[rgba(5,5,5,0.09)]">{data.traces.map((t) => (
+        <tbody className="divide-y divide-[rgba(17,24,39,0.09)]">{data.traces.map((t) => (
           <tr key={t.traceId + t.environment + t.source}><td className="py-2.5 pr-3 whitespace-nowrap">{day(t.at)}</td>
             <td className="pr-3"><button type="button" className="text-left font-bold underline" onClick={() => onTrace(t.traceId)}>{t.service}: {t.name}</button></td>
             <td className="pr-3 text-xs">{t.services.join(", ")}</td><td>{t.spans}</td><td>{t.errors ? <b>✕ {t.errors}</b> : "0"}</td><td className="whitespace-nowrap">{ms(t.durationMs)}</td><td className="text-xs">{t.environment}<br /><SourceBadge s={t.source} /></td></tr>
@@ -288,7 +288,7 @@ export function TraceView({ api, id, tick, back = "← All traces", onBack, onOp
           return (
             <li key={s.id} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_5rem_4rem] items-center gap-3">
               <span className="truncate" style={{ paddingLeft: Math.min(s.depth, 12) * 14 }} title={`${s.service}: ${s.name}`}>{s.status === "error" && <b>✕ </b>}<b>{s.service}</b> {s.name}{s.parentMissing && <i className={muted}> (caller not received)</i>}</span>
-              <span className="relative h-4 rounded bg-[rgba(5,5,5,0.06)]" aria-hidden="true"><span className={`absolute inset-y-0 rounded ${s.status === "error" ? "bg-[#e048c4]" : "bg-[#050505]"}`} style={{ left: `${b.left}%`, width: `${b.width}%` }} /></span>
+              <span className="relative h-4 rounded bg-[rgba(17,24,39,0.06)]" aria-hidden="true"><span className={`absolute inset-y-0 rounded ${s.status === "error" ? "bg-[#a3197f]" : "bg-[#111827]"}`} style={{ left: `${b.left}%`, width: `${b.width}%` }} /></span>
               <span className="text-right">{ms(s.durationMs)}{s.status === "error" && <span className="sr-only">, error</span>}</span>
               <button type="button" className="underline" onClick={() => onOpen(s.id)}>original</button>
             </li>
@@ -353,7 +353,7 @@ function Connections({ api, o, intake, onChange }: { api: Api; o: Overview; inta
           <label>Kind of data<br /><select required value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} className={`${field} mt-1`}><option value="" disabled>Choose</option>{Object.entries(o.classes).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           <button type="submit" disabled={busy} className={`btn-primary ${small}`}>Create connection</button>
         </form>
-        {made && <div className="mt-4 rounded-2xl bg-[rgba(224,72,196,0.14)] p-4 text-sm" role="status">
+        {made && <div className="mt-4 rounded-lg bg-[rgba(163,25,127,0.07)] p-4 text-sm" role="status">
           <p><b>Key for {made.name}</b> (shown only now; treat it like a password):</p>
           <input readOnly aria-label="Connection key" value={made.key} onFocus={(e) => e.target.select()} className={`${field} font-mono-ui mt-2 w-full !text-xs`} />
           <div className="mt-3 flex items-center gap-3"><button type="button" className={`btn-ink ${small}`} onClick={() => copyText(made.key).then(() => setCopied("Copied."), () => setCopied("Could not copy. Select the key and copy it."))}>Copy key</button><span aria-live="polite">{copied}</span></div>
@@ -362,11 +362,11 @@ function Connections({ api, o, intake, onChange }: { api: Api; o: Overview; inta
       <section className="panel p-6" aria-labelledby="list">
         <h2 id="list" className="font-display text-xl">Connections ({o.connections.length})</h2>
         {!o.connections.length && <p className={`mt-2 text-sm ${muted}`}>None yet.</p>}
-        <ul className="mt-2 divide-y divide-[rgba(5,5,5,0.09)] text-sm">{o.connections.map((c) => (
+        <ul className="mt-2 divide-y divide-[rgba(17,24,39,0.09)] text-sm">{o.connections.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <span className="min-w-0 break-words"><b>{c.name}</b> <SourceBadge s={c.source} /><br /><span className={`text-xs ${muted}`}>{c.environment} · key …{c.keyHint} · created {day(c.createdAt)} by {c.createdBy}{c.keyChangedAt > c.createdAt && ` · key replaced ${day(c.keyChangedAt)}`}</span>
               {c.status !== "revoked" && now - Date.parse(c.keyChangedAt) > 90 * 86400_000 && <span className="block text-xs font-semibold">This key is older than 90 days. Consider a new one.</span>}</span>
-            {c.status === "revoked" ? <span className="badge">REVOKED</span> : o.canManage && (asking?.id === c.id
+            {c.status === "revoked" ? <span className="badge">Revoked</span> : o.canManage && (asking?.id === c.id
               ? asking.what === "replace"
               ? <span className="flex flex-wrap items-center gap-2"><span className="text-xs">The old key stops at once.</span><button type="button" disabled={busy} className={`btn-ink ${small}`} onClick={() => { setAsking(null); setCopied(""); setMade(null); act(async () => { setMade(await api.send("POST", `/api/telemetry/connections/${c.id}/key`)); }); }}>Yes, make a new key</button><button type="button" className={`btn-secondary ${small}`} onClick={() => setAsking(null)}>Cancel</button></span>
               : <span className="flex gap-2"><button type="button" disabled={busy} className={`btn-ink ${small}`} onClick={() => { setAsking(null); act(async () => { await api.send("DELETE", `/api/telemetry/connections/${c.id}`); }); }}>Yes, revoke the key</button><button type="button" className={`btn-secondary ${small}`} onClick={() => setAsking(null)}>Cancel</button></span>

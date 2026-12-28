@@ -17,8 +17,8 @@ export function SetupHint({ orgId }: { orgId: string }) {
   const c = coverage(s);
   if (c.level === "full") return null;
   return (
-    <div role="status" className="border-b border-[rgba(224,72,196,0.5)] bg-[rgba(224,72,196,0.14)] text-[#050505]">
-      <p className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5 text-sm md:px-8">
+    <div role="status" className="border-b border-[rgba(163,25,127,0.3)] bg-[rgba(163,25,127,0.07)] text-[#111827]">
+      <p className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5 text-sm md:px-8">
         <span>{c.level !== "none" && <b>{c.level === "learning" ? "Almost ready. " : "Limited monitoring. "}</b>}{c.text}</span>
         <Link href="/start" className="font-bold underline">{s.canManage ? "Continue the set-up" : "See the set-up"}</Link>
       </p>

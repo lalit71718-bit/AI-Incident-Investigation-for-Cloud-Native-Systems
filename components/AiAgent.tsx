@@ -11,7 +11,7 @@ type Report = {
 };
 type State = { whyNot: string | null; last: { id: string; state: "running" | "done" | "failed"; problem: string | null; at: string; model: string; requests: number; investigationId: string; report: Report | null } | null };
 
-const muted = "text-[rgba(5,5,5,0.68)]";
+const muted = "text-[rgba(17,24,39,0.68)]";
 const AGREES: Record<string, string> = {
   same: "✓ The fixed rules name the same cause.", partly: "The fixed rules agree in part.", different: "! The fixed rules name another cause. Check both.",
   "only the agent": "The fixed rules name no cause.", "only the rules": "! It names no cause, but the fixed rules do. Look at the investigation.", "both open": "The fixed rules name no cause either.",
@@ -62,7 +62,7 @@ export function AiAgent({ api, id, newest, canAsk }: { api: ReturnType<typeof ma
               {!r.causes.length && <p className="mt-1 text-sm">It names no cause: the data does not show one.</p>}
               <ul className="mt-2 space-y-3 text-sm">
                 {r.causes.map((c) => (
-                  <li key={c.service} className="break-words rounded-xl border border-[rgba(5,5,5,0.15)] px-3 py-2">
+                  <li key={c.service} className="break-words rounded-lg border border-[rgba(17,24,39,0.15)] px-3 py-2">
                     <b>{c.service}</b> · {c.kind} <span className="badge ml-1">How sure: {c.confidence}</span>
                     <p className="mt-1">{c.why}</p>
                     {!c.supported && <p className="mt-1 font-semibold">! It gave no proof for this service, so treat it as a guess.</p>}
@@ -71,8 +71,8 @@ export function AiAgent({ api, id, newest, canAsk }: { api: ReturnType<typeof ma
                 ))}
               </ul>
               <p className="mt-2 text-sm font-semibold">{AGREES[r.agreement]}</p>
-              {r.namesChange && <p className="mt-2 rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm"><b>The code change is a hint, not a proof.</b> A person has to check it.</p>}
-              {!!r.numbers?.length && <p className="mt-2 break-words rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-sm"><b>! Check these numbers.</b> AEGIS did not find them in the data: {r.numbers.join(", ")}.</p>}
+              {r.namesChange && <p className="mt-2 rounded-lg bg-[rgba(163,25,127,0.07)] px-3 py-2 text-sm"><b>The code change is a hint, not a proof.</b> A person has to check it.</p>}
+              {!!r.numbers?.length && <p className="mt-2 break-words rounded-lg bg-[rgba(163,25,127,0.07)] px-3 py-2 text-sm"><b>! Check these numbers.</b> AEGIS did not find them in the data: {r.numbers.join(", ")}.</p>}
             </div>
             <div className="min-w-0">
               <h3 className="text-sm font-bold">What to do next</h3>

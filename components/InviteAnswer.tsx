@@ -54,7 +54,7 @@ export function InviteAnswer() {
           <b>{invite.invitedBy}</b> invites <b>{invite.email}</b> to join <b>{invite.company}</b> as <b>{invite.roleLabel}</b>.
         </p>
       )}
-      {error && <p role="alert" className="font-semibold text-[#9b1c7f]">{error}</p>}
+      {error && <p role="alert" className="font-semibold text-[#a3197f]">{error}</p>}
       {invite && !invite.signedInAs && (
         <>
           <p>Sign in, or create an account, with <b>{invite.email}</b> to answer.</p>

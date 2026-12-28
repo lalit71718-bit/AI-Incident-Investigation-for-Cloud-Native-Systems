@@ -17,7 +17,7 @@ type Workspace = {
 };
 type Sent = { email: string; link: string; validDays: number; emailed: boolean };
 
-const field = "rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fffdf6] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#e048c4] disabled:opacity-60";
+const field = "rounded-lg border border-[rgba(17,24,39,0.15)] bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#a3197f] disabled:opacity-60";
 const small = "!px-4 !py-2 text-xs disabled:opacity-60";
 
 const STATUS: Record<string, string> = { pending: "Waiting", expired: "Expired", accepted: "Accepted", declined: "Declined", revoked: "Withdrawn" };
@@ -84,7 +84,7 @@ export function CompanySettings({ org }: { org: Org }) {
   return (
     <div className="space-y-6">
       <div aria-live="polite">
-        {error && <p role="alert" className="panel border-[#e048c4] px-4 py-3 text-sm font-semibold">{error}</p>}
+        {error && <p role="alert" className="panel border-[#a3197f] px-4 py-3 text-sm font-semibold">{error}</p>}
         {done && !error && <p className="panel px-4 py-3 text-sm">{done}</p>}
       </div>
       {!data && !error && <p role="status" className="text-sm">Loading your company…</p>}
@@ -92,7 +92,7 @@ export function CompanySettings({ org }: { org: Org }) {
         <>
           <section aria-labelledby="co" className="panel p-6">
             <h2 id="co" className="font-display text-xl">Company</h2>
-            <p className="mt-1 text-sm text-[rgba(5,5,5,0.68)]">Your role: <b>{data.org.roleLabel}</b>. {ROLE_HELP[data.org.role]}</p>
+            <p className="mt-1 text-sm text-[rgba(17,24,39,0.68)]">Your role: <b>{data.org.roleLabel}</b>. {ROLE_HELP[data.org.role]}</p>
             {can("org:update") && (
               <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); act(async () => { await api.send("PATCH", "/api/orgs/current", { name }); window.location.reload(); }, "Name saved."); }}>
                 <label className="max-w-full text-sm font-medium">Name<br /><input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className={`${field} mt-1 w-72 max-w-full`} /></label>
@@ -108,12 +108,12 @@ export function CompanySettings({ org }: { org: Org }) {
 
           <section aria-labelledby="ppl" className="panel p-6">
             <h2 id="ppl" className="font-display text-xl">People ({data.members.length})</h2>
-            <ul className="mt-3 divide-y divide-[rgba(5,5,5,0.09)]">
+            <ul className="mt-3 divide-y divide-[rgba(17,24,39,0.09)]">
               {data.members.map((m) => {
                 const me = m.id === data.you;
                 return (
                   <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-                    <span className="min-w-0 break-words"><b>{m.name}</b>{me && " (you)"}<br /><span className="text-xs text-[rgba(5,5,5,0.68)]">{m.email}</span></span>
+                    <span className="min-w-0 break-words"><b>{m.name}</b>{me && " (you)"}<br /><span className="text-xs text-[rgba(17,24,39,0.68)]">{m.email}</span></span>
                     <span className="flex flex-wrap items-center gap-2">
                       {mayChange(m.role) ? (
                         <select aria-label={`Role of ${m.name}`} disabled={busy} value={m.role} className={field}
@@ -137,7 +137,7 @@ export function CompanySettings({ org }: { org: Org }) {
           {can("members:manage") && (
             <section aria-labelledby="inv" className="panel p-6">
               <h2 id="inv" className="font-display text-xl">Invite someone</h2>
-              <p className="mt-1 text-sm text-[rgba(5,5,5,0.68)]">{data.sendsEmail ? "AEGIS sends an email with your company name, the role and a private link." : "AEGIS makes a private link and you send it. Emails are not set up on this server."}</p>
+              <p className="mt-1 text-sm text-[rgba(17,24,39,0.68)]">{data.sendsEmail ? "AEGIS sends an email with your company name, the role and a private link." : "AEGIS makes a private link and you send it. Emails are not set up on this server."}</p>
               <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(e) => {
                 e.preventDefault();
                 deliver("/api/orgs/invitations", invite, "Invitation created.", () => setInvite({ ...invite, email: "" }));
@@ -150,9 +150,9 @@ export function CompanySettings({ org }: { org: Org }) {
                 </label>
                 <button type="submit" disabled={busy} className={`btn-primary ${small}`}>{data.sendsEmail ? "Send invitation" : "Create invitation link"}</button>
               </form>
-              <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">{ROLE_HELP[invite.role]}</p>
+              <p className="mt-2 text-xs text-[rgba(17,24,39,0.68)]">{ROLE_HELP[invite.role]}</p>
               {sent && (
-                <div className="mt-4 rounded-2xl bg-[rgba(224,72,196,0.14)] p-4 text-sm">
+                <div className="mt-4 rounded-lg bg-[rgba(163,25,127,0.07)] p-4 text-sm">
                   <p>{sent.emailed && "If the email does not arrive, look in the spam folder or send the link yourself. "}<b>Link for {sent.email}</b> (valid for {sent.validDays} days, shown only now):</p>
                   <input readOnly aria-label="Invitation link" value={sent.link} onFocus={(e) => e.target.select()} className={`${field} font-mono-ui mt-2 w-full !text-xs`} />
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -164,7 +164,7 @@ export function CompanySettings({ org }: { org: Org }) {
               {data.invitations.length > 0 && (
                 <>
                   <h3 className="mt-6 text-sm font-bold">Invitations</h3>
-                  <ul className="mt-1 divide-y divide-[rgba(5,5,5,0.09)] text-sm">
+                  <ul className="mt-1 divide-y divide-[rgba(17,24,39,0.09)] text-sm">
                     {data.invitations.map((i) => (
                       <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                         <span className="min-w-0 break-words"><span className="badge mr-2">{STATUS[i.status ?? "pending"] ?? i.status}</span>{i.email} · {label(i.role)}{isOpen(i.status) && ` · ${i.status === "expired" ? "ended" : "until"} ${new Date(i.expiresAt).toLocaleDateString()}`}</span>

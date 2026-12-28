@@ -29,12 +29,12 @@ export function OrgSwitcher({ org, orgs }: { org: Org | null; orgs: OrgRef[] }) 
         value={org.id}
         disabled={busy}
         onChange={(e) => change(e.target.value)}
-        className="max-w-[13rem] truncate rounded-full border border-[#050505] bg-[#f7f5ee] px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-[#e048c4] disabled:opacity-60"
+        className="max-w-[13rem] truncate rounded-md border border-[rgba(17,24,39,0.22)] bg-white px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-[#a3197f] disabled:opacity-60"
       >
         {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         <option value="new">+ New company…</option>
       </select>
-      {error && <span role="alert" className="ml-2 text-xs font-semibold text-[#9b1c7f]">{error}</span>}
+      {error && <span role="alert" className="ml-2 text-xs font-semibold text-[#a3197f]">{error}</span>}
     </span>
   );
 }

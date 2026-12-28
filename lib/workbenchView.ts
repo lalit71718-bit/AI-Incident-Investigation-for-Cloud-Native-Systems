@@ -200,4 +200,4 @@ export type Related = {
   state: "suggested" | "accepted" | "rejected"; revision: number; decidedBy: string | null; decidedAt: string | null; rejectedBefore: number; warnings: string[]; rules: { version: string };
 };
 export type RelatedList = { incidentId: string; suggestions: Related[]; moreSuggestions: number; accepted: Related[]; rejected: Related[]; repeatedPattern: { incidents: string[]; text: string } | null };
-export const RELATION: Record<string, string> = { duplicate: "DUPLICATE", "shared cause": "SAME CAUSE · TWO INCIDENTS", similar: "SIMILAR · TWO INCIDENTS", unrelated: "NOT RELATED" };
+export const RELATION: Record<string, string> = { duplicate: "Duplicate", "shared cause": "Same cause · two incidents", similar: "Similar · two incidents", unrelated: "Not related" };

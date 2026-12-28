@@ -32,7 +32,7 @@ export function SlackAnswer() {
   return (
     <div className="text-sm" aria-live="polite">
       {!group && !error && <p role="status">Please wait…</p>}
-      {error && <p role="alert" className="font-semibold text-[#9b1c7f]">{error}</p>}
+      {error && <p role="alert" className="font-semibold text-[#a3197f]">{error}</p>}
       {group && (
         <>
           <p className="break-words">Done. Alerts now go to <b>#{group.channel}</b> in the Slack of <b>{group.team}</b>. AEGIS has added you to the channel; your engineers join with the same link.</p>

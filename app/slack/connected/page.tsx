@@ -12,7 +12,7 @@ export default async function SlackConnectedPage() {
   requireCompany(s);
   if (s.mode !== "user") redirect("/dashboard");
   return (
-    <CardPage badge="SLACK" title="Connecting your Slack" intro="AEGIS makes the channel for your alerts.">
+    <CardPage badge="Slack" title="Connecting your Slack" intro="AEGIS makes the channel for your alerts.">
       <SlackAnswer />
     </CardPage>
   );

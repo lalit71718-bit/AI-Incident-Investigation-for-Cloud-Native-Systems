@@ -12,7 +12,7 @@ type Data = { checks: { id: string; name: string; url: string }[]; canManage: bo
 function Step({ n, title, done, children }: { n: number; title: string; done: boolean; children: React.ReactNode }) {
   return (
     <section aria-label={title} className="panel p-6">
-      <h2 className="font-display text-xl">{n}. {title} {done && <span className="badge ml-1 align-middle">✓ Done</span>}</h2>
+      <h2 className="font-display text-xl">{n}. {title} {done && <span className="badge badge-good ml-1 align-middle">✓ Done</span>}</h2>
       {children}
     </section>
   );
@@ -59,14 +59,14 @@ export function Setup({ orgId, endpoint }: { orgId: string; endpoint: string }) 
   return (
     <div className="space-y-5">
       <div aria-live="polite">
-        {error && <p role="alert" className="panel border-[#e048c4] px-4 py-3 text-sm font-semibold">{error}</p>}
+        {error && <p role="alert" className="panel border-[#a3197f] px-4 py-3 text-sm font-semibold">{error}</p>}
         {note && !error && <p className="panel px-4 py-3 text-sm">{note}</p>}
       </div>
       {!data || !state ? !error && <p role="status" className="text-sm">Loading…</p> : (
         <>
           <section aria-label="Progress" className="panel p-6">
             <p className="text-sm font-semibold">{Object.values(done!).filter(Boolean).length} of 4 steps done</p>
-            <div className="mt-2 grid grid-cols-4 gap-1.5" aria-hidden="true">{Object.entries(done!).map(([k, on]) => <span key={k} className={`h-2.5 rounded-full ${on ? "bg-[#e048c4]" : "bg-[rgba(5,5,5,0.12)]"}`} />)}</div>
+            <div className="mt-2 grid grid-cols-4 gap-1.5" aria-hidden="true">{Object.entries(done!).map(([k, on]) => <span key={k} className={`h-2.5 rounded-full ${on ? "bg-[#a3197f]" : "bg-[rgba(17,24,39,0.12)]"}`} />)}</div>
             <p className="mt-3 text-sm" aria-live="polite">{coverage(state).text}</p>
           </section>
           <Step n={1} title="Your website" done={data.checks.length > 0}>
@@ -75,7 +75,7 @@ export function Setup({ orgId, endpoint }: { orgId: string; endpoint: string }) 
             {!data.checks.length && !data.canManage && <p className="mt-2 text-sm">An owner or admin can add it.</p>}
             {!data.checks.length && data.canManage && (
               <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); add(); }}>
-                <label className="max-w-full text-sm font-medium">Address of your website<br /><input required maxLength={300} inputMode="url" autoCapitalize="none" placeholder="shop.example.com" value={url} onChange={(e) => setUrl(e.target.value)} className="mt-1 w-80 max-w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#fffdf6] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#e048c4]" /></label>
+                <label className="max-w-full text-sm font-medium">Address of your website<br /><input required maxLength={300} inputMode="url" autoCapitalize="none" placeholder="shop.example.com" value={url} onChange={(e) => setUrl(e.target.value)} className="mt-1 w-80 max-w-full rounded-lg border border-[rgba(17,24,39,0.15)] bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#a3197f]" /></label>
                 <button type="submit" disabled={busy} className="btn-primary !px-4 !py-2 text-xs disabled:opacity-60">Add</button>
               </form>
             )}

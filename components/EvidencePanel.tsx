@@ -6,7 +6,7 @@ import { filterItems, NO_FILTER, type EvidenceFilter, type ViewItem } from "@/li
 export type Citation = { id: string; service?: string; verified: boolean; reason?: string; item?: ViewItem };
 
 const field =
-  "rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-[#e048c4]";
+  "rounded-lg border border-[rgba(17,24,39,0.15)] bg-white px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-[#a3197f]";
 
 /** Telemetry viewer with filters, plus drill-down from a citation (or any line) to the full redacted record. */
 export function EvidencePanel({ items, citations, sourceLabel }: { items: ViewItem[]; citations: Citation[]; sourceLabel: string }) {
@@ -34,9 +34,9 @@ export function EvidencePanel({ items, citations, sourceLabel }: { items: ViewIt
         <ul aria-label="Evidence cited by the selected hypothesis" className="mb-3 space-y-1.5 text-xs">
           {citations.map((c, i) => (
             <li key={i} className="panel flex flex-wrap items-center gap-2 px-3 py-2">
-              <span className={`badge ${c.verified ? "" : "badge-ink"}`}>{c.verified ? "VERIFIED" : "FLAGGED"}</span>
+              <span className={`badge ${c.verified ? "" : "badge-ink"}`}>{c.verified ? "Verified" : "Flagged"}</span>
               <span className="font-mono-ui">{c.id}</span>
-              <span className="text-[rgba(5,5,5,0.68)]">{c.verified ? `${c.item?.kind} on ${c.service}` : c.reason}</span>
+              <span className="text-[rgba(17,24,39,0.68)]">{c.verified ? `${c.item?.kind} on ${c.service}` : c.reason}</span>
               {items.some((t) => t.id === c.id) && (
                 <button type="button" onClick={() => drill(c.id)} className="ml-auto font-semibold underline">
                   Show record<span className="sr-only"> {c.id}</span>
@@ -61,13 +61,13 @@ export function EvidencePanel({ items, citations, sourceLabel }: { items: ViewIt
           <label className="flex items-center gap-1.5 font-semibold">
             <input type="checkbox" checked={filter.citedOnly} onChange={(e) => setFilter({ ...filter, citedOnly: e.target.checked })} /> Cited only
           </label>
-          <span role="status" className="text-[rgba(5,5,5,0.68)]">{shown.length} of {items.length} items</span>
+          <span role="status" className="text-[rgba(17,24,39,0.68)]">{shown.length} of {items.length} items</span>
         </div>
       )}
 
       <div className="telemetry-viewer p-5 text-[13px] leading-relaxed">
-        <p className="text-[11px] tracking-[0.2em] opacity-70">
-          TELEMETRY · {sourceLabel} · SECRETS REDACTED{items.length ? "" : " · run an investigation to load"}
+        <p className="text-[11px] opacity-70">
+          Telemetry · {sourceLabel} · secrets hidden{items.length ? "" : " · run an investigation to load"}
         </p>
         <ul tabIndex={0} aria-label="Telemetry lines" className="mt-3 max-h-[28rem] space-y-1 overflow-auto">
           {shown.map((t) => (
@@ -76,11 +76,11 @@ export function EvidencePanel({ items, citations, sourceLabel }: { items: ViewIt
                 type="button"
                 onClick={() => setOpen(t.id === open ? null : t.id)}
                 aria-expanded={t.id === open}
-                className={`w-full rounded px-2 py-0.5 text-left ${cited.has(t.id) ? "hl bg-[rgba(224,72,196,0.14)]" : ""} ${t.id === open ? "outline outline-1 outline-[#e048c4]" : ""}`}
+                className={`w-full rounded px-2 py-0.5 text-left ${cited.has(t.id) ? "hl bg-[rgba(163,25,127,0.07)]" : ""} ${t.id === open ? "outline outline-1 outline-[#a3197f]" : ""}`}
               >
                 <span className="opacity-70">{t.ts}</span> <span className="opacity-80">[{t.kind}:{t.id}]</span> {t.service} · {t.text}
                 {t.value !== undefined && <> = {t.value}</>}
-                {cited.has(t.id) && <span className="ml-2 text-[10px] tracking-widest">◀ USED AS PROOF</span>}
+                {cited.has(t.id) && <span className="ml-2 text-[10px]">◀ used as proof</span>}
               </button>
             </li>
           ))}

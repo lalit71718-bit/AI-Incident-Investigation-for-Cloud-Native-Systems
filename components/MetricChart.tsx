@@ -18,16 +18,16 @@ export function MetricChart({ s, max, min, from, to }: { s: Series; max: number;
   const last = pts.at(-1);
   const labels = Object.entries(s.labels).map(([k, v]) => `${k}=${v}`).join(", ");
   return (
-    <figure className="rounded-2xl border border-[rgba(5,5,5,0.09)] bg-[#fffdf6] p-4">
+    <figure className="rounded-lg border border-[rgba(17,24,39,0.09)] bg-white p-4">
       <figcaption className="text-xs">
-        <b className="text-sm">{s.service}</b> <span className="text-[rgba(5,5,5,0.68)]">{s.environment} · {s.source}</span>
-        {labels && <span className="font-mono-ui mt-0.5 block break-words text-[11px] text-[rgba(5,5,5,0.68)]">{labels}</span>}
+        <b className="text-sm">{s.service}</b> <span className="text-[rgba(17,24,39,0.68)]">{s.environment} · {s.source}</span>
+        {labels && <span className="font-mono-ui mt-0.5 block break-words text-[11px] text-[rgba(17,24,39,0.68)]">{labels}</span>}
       </figcaption>
-      {pts.length === 0 ? <p className="mt-4 text-xs text-[rgba(5,5,5,0.68)]">{s.readings < 2 && s.type !== "gauge" ? "One reading so far. A trend needs two." : "No requests between the readings in this time range."}</p> : (
+      {pts.length === 0 ? <p className="mt-4 text-xs text-[rgba(17,24,39,0.68)]">{s.readings < 2 && s.type !== "gauge" ? "One reading so far. A trend needs two." : "No requests between the readings in this time range."}</p> : (
         <>
           <p className="mt-2 text-xs" aria-live="off">
             <b className="text-base">{short((h ?? last)!.value)}</b> {s.unit !== "1" && s.unit}
-            {p95 && <> · p95 <b>{short((h ?? last)!.p95)}</b></>} <span className="text-[rgba(5,5,5,0.68)]">at {time((h ?? last)!.at).slice(0, 8)}</span>
+            {p95 && <> · p95 <b>{short((h ?? last)!.p95)}</b></>} <span className="text-[rgba(17,24,39,0.68)]">at {time((h ?? last)!.at).slice(0, 8)}</span>
           </p>
           <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 h-24 w-full" preserveAspectRatio="none" role="img" aria-label={`${s.service} ${labels}: ${pts.length} points, last value ${short(last!.value)}`}
             onPointerLeave={() => setHover(null)}
@@ -36,12 +36,12 @@ export function MetricChart({ s, max, min, from, to }: { s: Series; max: number;
               const at = ((e.clientX - r.left) / r.width) * W;
               setHover(pts.reduce((best, p, i) => (Math.abs(x(p.at) - at) < Math.abs(x(pts[best].at) - at) ? i : best), 0));
             }}>
-            <line x1={0} x2={W} y1={H - 4} y2={H - 4} stroke="rgba(5,5,5,0.2)" vectorEffect="non-scaling-stroke" />
-            {p95 && <path d={path("p95")} fill="none" stroke="#e048c4" strokeWidth={2} strokeDasharray="5 3" vectorEffect="non-scaling-stroke" />}
-            <path d={path("value")} fill="none" stroke="#050505" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+            <line x1={0} x2={W} y1={H - 4} y2={H - 4} stroke="rgba(17,24,39,0.2)" vectorEffect="non-scaling-stroke" />
+            {p95 && <path d={path("p95")} fill="none" stroke="#a3197f" strokeWidth={2} strokeDasharray="5 3" vectorEffect="non-scaling-stroke" />}
+            <path d={path("value")} fill="none" stroke="#111827" strokeWidth={2} vectorEffect="non-scaling-stroke" />
             {/* a zero-length line with round ends stays a circle although the drawing is stretched */}
-            {(h || pts.length === 1) && <path d={`M${x((h ?? last)!.at)},${y((h ?? last)!.value!)}h0.01`} stroke="#050505" strokeWidth={8} strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
-            {h && <line x1={x(h.at)} x2={x(h.at)} y1={0} y2={H} stroke="rgba(5,5,5,0.35)" vectorEffect="non-scaling-stroke" />}
+            {(h || pts.length === 1) && <path d={`M${x((h ?? last)!.at)},${y((h ?? last)!.value!)}h0.01`} stroke="#111827" strokeWidth={8} strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
+            {h && <line x1={x(h.at)} x2={x(h.at)} y1={0} y2={H} stroke="rgba(17,24,39,0.35)" vectorEffect="non-scaling-stroke" />}
           </svg>
           <details className="mt-2 text-xs">
             <summary className="cursor-pointer font-semibold">Values</summary>

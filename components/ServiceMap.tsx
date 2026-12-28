@@ -10,8 +10,8 @@ type Item = { id: string; kind: string; service: string; ts: string; text: strin
 
 // Never by colour alone: every box also carries its label.
 const LOOK: Record<Tone, { fill: string; stroke: string; dash?: string; dark?: boolean }> = {
-  cause: { fill: "#050505", stroke: "#050505", dark: true }, direct: { fill: "#f1b3e1", stroke: "#b3207f" }, indirect: { fill: "#f6d3ec", stroke: "#b3207f" }, possible: { fill: "#fffdf6", stroke: "#b3207f", dash: "5 4" },
-  separate: { fill: "#fffdf6", stroke: "#050505", dash: "2 3" }, ok: { fill: "#fffdf6", stroke: "#b9b4a6" }, unknown: { fill: "#ece8dc", stroke: "#77736a", dash: "5 4" },
+  cause: { fill: "#111827", stroke: "#111827", dark: true }, direct: { fill: "#f3d3ea", stroke: "#a3197f" }, indirect: { fill: "#fbeef7", stroke: "#a3197f" }, possible: { fill: "#ffffff", stroke: "#a3197f", dash: "5 4" },
+  separate: { fill: "#ffffff", stroke: "#111827", dash: "2 3" }, ok: { fill: "#ffffff", stroke: "#b6bcc7" }, unknown: { fill: "#f1f3f6", stroke: "#6b7280", dash: "5 4" },
 };
 const W = 172, H = 56, GAP_X = 96, GAP_Y = 22;
 
@@ -60,12 +60,12 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="panel-header font-display text-xl">Map of your services</h2>
-        {map && map.source !== "none" && <span className="badge">{map.source === "measured" ? details ? "CALLS PROVEN BY TRACES" : "CALLS RECORDED WITH THE INCIDENT" : "CALLS INFERRED · INCOMPLETE"}</span>}
+        <h2 className="font-display text-xl">Map of your services</h2>
+        {map && map.source !== "none" && <span className="badge">{map.source === "measured" ? details ? "Calls proven by traces" : "Calls recorded with the incident" : "Calls inferred · incomplete"}</span>}
       </div>
-      {!hasResult && <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">Press &ldquo;Find the cause&rdquo; to see which services work together and where it breaks.</p>}
-      {hasResult && !map && <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">The map needs the AEGIS server.</p>}
-      {map && map.edges.length === 0 && <p className="mt-2 text-sm text-[rgba(5,5,5,0.68)]">The data does not say which service called which, so there is no map.</p>}
+      {!hasResult && <p className="mt-2 text-sm text-[rgba(17,24,39,0.68)]">Press &ldquo;Find the cause&rdquo; to see which services work together and where it breaks.</p>}
+      {hasResult && !map && <p className="mt-2 text-sm text-[rgba(17,24,39,0.68)]">The map needs the AEGIS server.</p>}
+      {map && map.edges.length === 0 && <p className="mt-2 text-sm text-[rgba(17,24,39,0.68)]">The data does not say which service called which, so there is no map.</p>}
       {map && map.edges.length > 0 && (
         <>
           <p className="mt-2 text-sm">
@@ -77,10 +77,10 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
               <>No single service stands out.</>
             )}
           </p>
-          <div ref={box} className="mt-4 overflow-x-auto rounded-2xl border border-[rgba(5,5,5,0.09)] bg-[#f7f5ee] p-2" tabIndex={0} role="group" aria-label="Service map, scrolls sideways">
+          <div ref={box} className="mt-4 overflow-x-auto rounded-lg border border-[rgba(17,24,39,0.09)] bg-white p-2" tabIndex={0} role="group" aria-label="Service map, scrolls sideways">
             <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="mx-auto block">
               <defs>
-                {[["ok", "#77736a"], ["bad", "#b3207f"]].map(([id, fill]) => (
+                {[["ok", "#6b7280"], ["bad", "#a3197f"]].map(([id, fill]) => (
                   <marker key={id} id={`arrow-${id}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8z" fill={fill} /></marker>
                 ))}
               </defs>
@@ -96,7 +96,7 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
                 const dim = picked && e.from !== picked && e.to !== picked;
                 return (
                   <g key={`${e.from}>${e.to}`} opacity={dim ? 0.2 : 1}>
-                    <path d={route} fill="none" stroke={e.errors ? "#b3207f" : "#77736a"} strokeWidth={e.errors ? 2.5 : 1.25} markerEnd={`url(#arrow-${e.errors ? "bad" : "ok"})`}>
+                    <path d={route} fill="none" stroke={e.errors ? "#a3197f" : "#6b7280"} strokeWidth={e.errors ? 2.5 : 1.25} markerEnd={`url(#arrow-${e.errors ? "bad" : "ok"})`}>
                       <title>{`${e.from} calls ${e.to}: ${e.calls} calls, ${e.errors} failed`}</title>
                     </path>
                   </g>
@@ -117,18 +117,18 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
                     onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setPicked(picked === n.service ? null : n.service); } }}
                     className="cursor-pointer outline-none [&:focus-visible>rect]:stroke-[4]"
                   >
-                    <rect x={p.x} y={p.y} width={W} height={H} rx={14} fill={look?.fill ?? (deep ? "#050505" : bad ? "#f6d3ec" : "#fffdf6")} stroke={picked === n.service ? "#e048c4" : look?.stroke ?? (bad ? "#b3207f" : "#b9b4a6")} strokeWidth={picked === n.service ? 3 : 1.5} strokeDasharray={look ? look.dash : n.status === "no-data" ? "5 4" : undefined} />
-                    <text x={p.x + 14} y={p.y + 24} fontSize={13} fontWeight={700} fill={deep ? "#ece8dc" : "#050505"}>{n.service.length > 20 ? `${n.service.slice(0, 19)}…` : n.service}</text>
-                    <text x={p.x + 14} y={p.y + 42} fontSize={11} fill={deep ? "#ece8dc" : "#4a4740"}>{word}{n.changed ? " · changed" : ""}</text>
+                    <rect x={p.x} y={p.y} width={W} height={H} rx={14} fill={look?.fill ?? (deep ? "#111827" : bad ? "#fbeef7" : "#ffffff")} stroke={picked === n.service ? "#a3197f" : look?.stroke ?? (bad ? "#a3197f" : "#b6bcc7")} strokeWidth={picked === n.service ? 3 : 1.5} strokeDasharray={look ? look.dash : n.status === "no-data" ? "5 4" : undefined} />
+                    <text x={p.x + 14} y={p.y + 24} fontSize={13} fontWeight={700} fill={deep ? "#f1f3f6" : "#111827"}>{n.service.length > 20 ? `${n.service.slice(0, 19)}…` : n.service}</text>
+                    <text x={p.x + 14} y={p.y + 42} fontSize={11} fill={deep ? "#f1f3f6" : "#4b5563"}>{word}{n.changed ? " · changed" : ""}</text>
                   </g>
                 );
               })}
             </svg>
           </div>
-          <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">An arrow means: this service calls that one. Thick pink arrows: calls failed. Click a service for details.<span className="sm:hidden"> Move the map sideways to see every service.</span></p>
-          {node && details && <div className="mt-3 rounded-2xl border border-[rgba(5,5,5,0.09)] p-4 text-sm" role="status">{details(node.service)}</div>}
+          <p className="mt-2 text-xs text-[rgba(17,24,39,0.68)]">An arrow means: this service calls that one. Thick pink arrows: calls failed. Click a service for details.<span className="sm:hidden"> Move the map sideways to see every service.</span></p>
+          {node && details && <div className="mt-3 rounded-lg border border-[rgba(17,24,39,0.09)] p-4 text-sm" role="status">{details(node.service)}</div>}
           {node && !details && (
-            <div className="mt-3 rounded-2xl border border-[rgba(5,5,5,0.09)] p-4 text-sm" role="status">
+            <div className="mt-3 rounded-lg border border-[rgba(17,24,39,0.09)] p-4 text-sm" role="status">
               <p className="font-bold">{node.service}{node.service === diagnosed ? " (the selected diagnosis)" : ""}</p>
               <p className="mt-1">{node.reasons.length ? `Signs of trouble: ${node.reasons.join(", ")}.` : node.status === "ok" ? "No sign of trouble in its telemetry." : "No telemetry was collected from this service."}</p>
               {node.evidence.length > 0 && (
@@ -145,7 +145,7 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
               <tbody>{map.edges.map((e) => <tr key={`${e.from}>${e.to}`}><td className="p-1">{e.from}</td><td className="p-1">{e.to}</td><td className="p-1">{e.calls}</td><td className="p-1">{e.errors}</td><td className="p-1">{cite ? cite(e.evidence ?? []) : e.maxMs == null ? "n/a" : `${e.maxMs} ms`}</td></tr>)}</tbody>
             </table></div>
           </details>
-          {loose.length > 0 && <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">Not linked to any recorded call: {loose.map((n) => n.service).join(", ")}.</p>}
+          {loose.length > 0 && <p className="mt-2 text-xs text-[rgba(17,24,39,0.68)]">Not linked to any recorded call: {loose.map((n) => n.service).join(", ")}.</p>}
         </>
       )}
     </>

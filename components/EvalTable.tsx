@@ -24,32 +24,32 @@ export function EvalTable({ results, className = "" }: { results: EvalResults | 
   ];
   return (
     <div className={className}>
-      <div className="overflow-hidden rounded-2xl border border-[rgba(5,5,5,0.09)]">
+      <div className="overflow-hidden rounded-lg border border-[rgba(17,24,39,0.09)]">
         <table className="font-mono-ui w-full text-left text-sm">
-          <thead className="bg-black/5 text-xs uppercase tracking-wider">
+          <thead className="bg-black/5 text-xs">
             <tr>
               <th scope="col" className="p-3">Metric</th>
               <th scope="col" className="p-3">Raw-log prompt</th>
               <th scope="col" className="p-3">AEGIS{a ? ` (${a.mode === "gemini" ? "Gemini" : "offline rules"})` : ""}</th>
             </tr>
           </thead>
-          <tbody className="[&_td]:p-3 [&_tr]:border-t [&_tr]:border-[rgba(5,5,5,0.09)]">
+          <tbody className="[&_td]:p-3 [&_tr]:border-t [&_tr]:border-[rgba(17,24,39,0.09)]">
             {rows.map(([m, x, y]) => (
               <tr key={m}><td>{m}</td><td>{x}</td><td>{y}</td></tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-[rgba(5,5,5,0.68)]">
+      <p className="mt-2 text-xs text-[rgba(17,24,39,0.68)]">
         {results
           ? `Measured on ${results.scored} incident(s), ${new Date(results.at).toLocaleString()}${results.model ? `, model ${results.model}` : ""}.`
           : "No evaluation has been run yet; values stay pending until the script has produced them."}
       </p>
       {results?.notRun && results.notRun.length > 0 && (
-        <p className="mt-1 text-xs text-[rgba(5,5,5,0.68)]">• Not evaluated (no collected run): {results.notRun.map((n) => n.faultId).join(", ")}</p>
+        <p className="mt-1 text-xs text-[rgba(17,24,39,0.68)]">• Not evaluated (no collected run): {results.notRun.map((n) => n.faultId).join(", ")}</p>
       )}
       {results?.notes.map((n) => (
-        <p key={n} className="mt-1 text-xs text-[rgba(5,5,5,0.68)]">• {n}</p>
+        <p key={n} className="mt-1 text-xs text-[rgba(17,24,39,0.68)]">• {n}</p>
       ))}
     </div>
   );

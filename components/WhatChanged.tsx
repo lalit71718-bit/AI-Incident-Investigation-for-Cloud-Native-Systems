@@ -4,14 +4,14 @@ import { offset, utc, type Release } from "@/lib/workbenchView";
 import { Diff } from "./Diff";
 import { Cite } from "./SavedEvidence";
 
-const muted = "text-[rgba(5,5,5,0.68)]";
+const muted = "text-[rgba(17,24,39,0.68)]";
 
 /** The new versions that went live before and during the incident, as the pipeline told AEGIS. They are no part of the points. */
 export function WhatChanged({ releases, start }: { releases: Release[]; start: string }) {
   if (!releases.length) return null;
   return (
-    <section className="mt-3 min-w-0 rounded-2xl border border-[rgba(5,5,5,0.15)] p-4" aria-label="What changed" data-testid="what-changed">
-      <h3 className="text-xs font-bold tracking-widest">WHAT CHANGED</h3>
+    <section className="mt-3 min-w-0 rounded-lg border border-[rgba(17,24,39,0.15)] p-4" aria-label="What changed" data-testid="what-changed">
+      <h3 className="text-[13px] font-semibold">What changed</h3>
       <p className={`mt-1 text-xs ${muted}`}>New versions that went live near the time of the incident. This is a hint only: it gives no points to any cause.</p>
       <ul className="mt-2 space-y-3 text-sm">{[...releases].reverse().slice(0, 5).map((r) => (
         <li key={r.id} className="min-w-0">

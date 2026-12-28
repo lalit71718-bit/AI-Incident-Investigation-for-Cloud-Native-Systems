@@ -11,11 +11,10 @@ export default async function CompanyPage() {
   requireCompany(s);
   if (s.mode !== "user" || !s.org) redirect("/dashboard");
   return (
-    <div className="surface-cream min-h-screen text-[#050505]">
+    <div className="surface-cream min-h-screen text-[#111827]">
       <AppHeader active="company" user={s.user} org={s.org} orgs={s.orgs} />
       <main className="mx-auto max-w-[900px] px-5 py-8 md:px-8">
-        <span className="badge badge-ink">COMPANY</span>
-        <h1 className="font-display mb-6 mt-3 break-words text-3xl md:text-4xl">{s.org.name}</h1>
+        <h1 className="font-display mb-6 break-words text-2xl md:text-[28px]">{s.org.name}</h1>
         <CompanySettings key={s.org.id} org={s.org} />
       </main>
     </div>

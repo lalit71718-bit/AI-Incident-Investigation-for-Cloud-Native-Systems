@@ -46,15 +46,15 @@ try {
   await owner.locator("#approvals").getByRole("link", { name: "Repair" }).waitFor();
   await dev.open(id);
   await dev.getByRole("button", { name: /^Request approval: Restart one service/ }).first().click();
-  await dev.badge("PENDING APPROVAL").waitFor();
+  await dev.badge("Pending approval").waitFor();
   ok("the developer requested it and cannot approve", (await dev.button("Approve").count()) === 0);
   await dev.shot("40-live-pending");
   await owner.open(id);
   await owner.getByLabel("Reason (needed)").fill("One service fails, and a restart is short");
   await owner.button("Approve").click();
-  await owner.badge("APPROVED").waitFor();
+  await owner.badge("Approved").waitFor();
   await owner.button("Dry run").click();
-  await owner.getByText("DRY RUN: ONLY PRACTICE").waitFor();
+  await owner.getByText("Dry run: only practice").waitFor();
   ok("the dry run passed on live telemetry", (await owner.getByTestId("dry-run").innerText()).includes("All conditions are met."));
   await owner.button("Repair now…").click();
   await owner.getByLabel(/^Type payment-service/).fill("payment");
@@ -62,11 +62,11 @@ try {
   await owner.getByLabel(/^Type payment-service/).fill("payment-service");
   await owner.shot("41-live-confirm");
   await owner.button("Yes, repair it").click();
-  await dev.badge("EXECUTION IN PROGRESS|COMPLETED").waitFor();
+  await dev.badge("Execution in progress|Completed").waitFor();
   ok("the developer's page shows the execution by itself", true);
   await dev.shot("42-live-executing");
   } else { await dev.open(id); await owner.open(id); }
-  await owner.badge("COMPLETED").waitFor({ timeout: 90000 });
+  await owner.badge("Completed").waitFor({ timeout: 90000 });
   const e = await owner.getByTestId("execution").innerText();
   ok("executed, and not called a recovery", e.includes("Done.") && e.includes("This does not mean that it works again"));
   ok("the recovery check waits for the telemetry", await owner.button(/^Recovery check possible in/).isDisabled());
@@ -75,7 +75,7 @@ try {
   await owner.button("Check if it works again").click();
   await owner.getByTestId("recovery").waitFor({ timeout: 60000 });
   const t = await owner.getByTestId("recovery").innerText();
-  ok("recovered, from telemetry", /✓\s*RECOVERED/.test(t));
+  ok("recovered, from telemetry", /✓\s*Recovered/.test(t));
   console.log(t.split("\n").slice(0, 6).join(" | "));
   await owner.shot("44-live-recovered");
   await owner.locator(`${box} summary`, { hasText: "History of all incidents" }).click();

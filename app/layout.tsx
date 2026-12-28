@@ -1,24 +1,19 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-const display = Space_Grotesk({
-  subsets: ["latin"],
-  weight: ["500", "700"],
-  variable: "--font-display",
-});
 const sans = Inter({ subsets: ["latin"], variable: "--font-sans" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
-  title: "AEGIS | Cloud-Native AI Incident Investigation",
+  title: "AEGIS | Find the cause of a problem in your app",
   description:
-    "Evidence-backed root-cause localization for cloud-native microservices, using Gemini over bounded, redacted telemetry, with a citation check and mandatory human approval. Prototype.",
+    "AEGIS watches your app, finds the likely cause of a problem, shows the proof and asks a person before anything is repaired. Prototype.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable} ${mono.variable}`}>
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>{children}</body>
     </html>
   );

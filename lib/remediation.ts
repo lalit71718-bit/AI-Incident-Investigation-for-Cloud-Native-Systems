@@ -33,17 +33,17 @@ export type HistoryRun = { id: string; simulation: boolean; state: string; opera
 
 /** A sign and a look for every state, so that no two are told apart by colour only. */
 export const LOOK: Record<string, [sign: string, look: string]> = {
-  pending: ["◌", "!border !border-dashed !border-[#050505] !bg-transparent"],
-  approved: ["✓", "!bg-[#e048c4] !text-[#050505]"],
-  rejected: ["✕", "!border !border-[#050505] !bg-transparent"],
-  executing: ["▶", "active-glow !bg-[#e048c4] !text-[#050505]"],
+  pending: ["◌", "!border !border-dashed !border-[#111827] !bg-transparent"],
+  approved: ["✓", "!bg-[#a3197f] !text-white"],
+  rejected: ["✕", "!border !border-[#111827] !bg-transparent"],
+  executing: ["▶", "active-glow !bg-[#a3197f] !text-white"],
   completed: ["■", "badge-ink"],
   failed: ["!", "!bg-[#a3261c] !text-white"],
-  cancelled: ["–", "!bg-transparent !text-[rgba(5,5,5,0.68)]"],
+  cancelled: ["–", "!bg-transparent !text-[rgba(17,24,39,0.68)]"],
   recovered: ["✓", "!bg-[#1d6b43] !text-white"],
-  "partially recovered": ["◐", "!bg-[#f2c14b] !text-[#050505]"],
+  "partially recovered": ["◐", "!bg-[#f2c14b] !text-[#111827]"],
   "not recovered": ["✕", "!bg-[#a3261c] !text-white"],
-  "insufficient evidence": ["?", "!border !border-dashed !border-[#050505] !bg-transparent"],
+  "insufficient evidence": ["?", "!border !border-dashed !border-[#111827] !bg-transparent"],
 };
 
 export const RUN_WORD: Record<string, string> = { passed: "All conditions are met", blocked: "Not possible now", running: "Running", succeeded: "Done", failed: "Failed", "timed-out": "No answer in time", unknown: "Result not known" };

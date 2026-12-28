@@ -50,11 +50,11 @@ export function AuthForm() {
     }
   }
 
-  const field = "mt-1 w-full rounded-xl border border-[rgba(5,5,5,0.15)] bg-[#f7f5ee] px-3 py-2.5 outline-none focus:ring-2 focus:ring-[#e048c4]";
+  const field = "mt-1 w-full rounded-lg border border-[rgba(17,24,39,0.15)] bg-white px-3 py-2.5 outline-none focus:ring-2 focus:ring-[#a3197f]";
 
   return (
     <form onSubmit={submit} className="space-y-4 text-sm" noValidate>
-      <div className="flex gap-2 rounded-full border border-[rgba(5,5,5,0.15)] p-1 text-xs font-bold" role="tablist" aria-label="Sign in or create an account">
+      <div className="flex gap-2 rounded-md border border-[rgba(17,24,39,0.15)] p-1 text-xs font-bold" role="tablist" aria-label="Sign in or create an account">
         {(["login", "signup"] as Mode[]).map((m) => (
           <button
             key={m}
@@ -62,7 +62,7 @@ export function AuthForm() {
             role="tab"
             aria-selected={mode === m}
             onClick={() => { setMode(m); setError(null); }}
-            className={`flex-1 rounded-full px-4 py-2 transition ${mode === m ? "bg-[#050505] text-[#ece8dc]" : "text-[rgba(5,5,5,0.68)] hover:bg-[rgba(224,72,196,0.14)]"}`}
+            className={`flex-1 rounded-md px-4 py-2 transition ${mode === m ? "bg-[#111827] text-white" : "text-[rgba(17,24,39,0.68)] hover:bg-[rgba(163,25,127,0.07)]"}`}
           >
             {m === "login" ? "Sign in" : "Create account"}
           </button>
@@ -87,21 +87,20 @@ export function AuthForm() {
           onChange={(e) => setForm({ ...form, password: e.target.value })}
           className={field}
         />
-        {mode === "signup" && <span className="mt-1 block text-xs text-[rgba(5,5,5,0.68)]">At least 10 characters.</span>}
+        {mode === "signup" && <span className="mt-1 block text-xs text-[rgba(17,24,39,0.68)]">At least 10 characters.</span>}
       </label>
 
       {server === "waking" && (
-        <p role="status" className="rounded-xl bg-[rgba(224,72,196,0.14)] px-3 py-2 text-xs">The server is waking up. This can take up to a minute; you can fill in the form now.</p>
+        <p role="status" className="rounded-lg bg-[rgba(163,25,127,0.07)] px-3 py-2 text-xs">The server is waking up. This can take up to a minute; you can fill in the form now.</p>
       )}
-      <p role="alert" aria-live="polite" className="min-h-5 text-xs font-semibold text-[#9b1c7f]">{error}</p>
+      <p role="alert" aria-live="polite" className="min-h-5 text-xs font-semibold text-[#a3197f]">{error}</p>
 
       <button type="submit" disabled={busy} className="btn-primary w-full justify-center disabled:opacity-60">
         {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}
       </button>
 
-      <p className="text-xs text-[rgba(5,5,5,0.68)]">
-        Prototype-grade login: passwords are stored hashed and sessions last 24 hours, but there is no password reset, email verification or
-        multi-factor authentication. Use a password you do not use anywhere else, and do not enter real or confidential data in the workbench.
+      <p className="text-xs text-[rgba(17,24,39,0.68)]">
+        This is a prototype. Your password is stored safely, but you cannot reset it yet. Use a password that you use nowhere else, and do not enter secret data.
       </p>
     </form>
   );

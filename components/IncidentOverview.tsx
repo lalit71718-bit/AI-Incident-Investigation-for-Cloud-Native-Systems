@@ -5,7 +5,7 @@ import { availability, limits, OUTCOME, statusOf, utc, type RunInfo, type SavedR
 import { Cite } from "./SavedEvidence";
 import { SourceBadge } from "./Telemetry";
 
-const muted = "text-[rgba(5,5,5,0.68)]";
+const muted = "text-[rgba(17,24,39,0.68)]";
 export type Incident = { id: string; title: string; window: string; alerts: string[]; source: "fixture" | "collected" | "submitted"; severity?: Severity | null; createdAt?: string; scope?: Scope; ack?: { by: string; at: string } | null };
 const SIGNALS = [["logs", "Messages (logs)"], ["metrics", "Numbers (metrics)"], ["traces", "Request paths (traces)"]] as const;
 
@@ -23,13 +23,13 @@ export function IncidentOverview({ incident, company, runs, saved, gate, entries
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="panel-header font-display text-xl">Overview</h2>
+        <h2 className="font-display text-xl">Overview</h2>
         {incident.scope && <SourceBadge s={incident.scope.source} />}
       </div>
       <p className="mt-2 break-words text-base font-bold">{incident.title}</p>
-      {incident.ack ? <p className="mt-2 break-words text-sm"><span className="badge mr-2">In work</span>{incident.ack.by} is on it since {utc(incident.ack.at)}.</p>
+      {incident.ack ? <p className="mt-2 break-words text-sm"><span className="badge badge-good mr-2">In work</span>{incident.ack.by} is on it since {utc(incident.ack.at)}.</p>
         : onIt && <p className="mt-2 text-sm"><button type="button" onClick={onIt} className="btn-primary !px-4 !py-2 text-xs">I&apos;m on it</button> <span className={`text-xs ${muted}`}>Shows your team that you work on this.</span></p>}
-      {incident.scope && incident.scope.source !== "live" && <p role="note" className="mt-2 rounded-xl border border-dashed border-[rgba(5,5,5,0.5)] px-3 py-2 text-xs"><b>{incident.scope.source === "synthetic" ? "Test data." : "Older test data."}</b> It comes from a test app, not from real customers.</p>}
+      {incident.scope && incident.scope.source !== "live" && <p role="note" className="mt-2 rounded-lg border border-dashed border-[rgba(17,24,39,0.5)] px-3 py-2 text-xs"><b>{incident.scope.source === "synthetic" ? "Test data." : "Older test data."}</b> It comes from a test app, not from real customers.</p>}
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3">
         <Fact name="Company">{incident.source === "submitted" ? company ?? "Local workspace" : "Built-in sample"}</Fact>
         <Fact name="App">{incident.scope?.environment ?? "Not recorded"}</Fact>
@@ -46,7 +46,7 @@ export function IncidentOverview({ incident, company, runs, saved, gate, entries
         <div className="mt-2 overflow-x-auto" tabIndex={0} role="group" aria-label="Data of each service, scrolls sideways">
           <table className="w-full min-w-[420px] text-left text-xs">
             <thead className={muted}><tr><th scope="col" className="py-1.5 pr-3">Service</th>{SIGNALS.map(([k, l]) => <th key={k} scope="col" className="pr-3">{l}</th>)}</tr></thead>
-            <tbody className="divide-y divide-[rgba(5,5,5,0.09)]">{availability(s).map((r) => (
+            <tbody className="divide-y divide-[rgba(17,24,39,0.09)]">{availability(s).map((r) => (
               <tr key={r.service}><th scope="row" className="py-1.5 pr-3">{r.service}</th>{SIGNALS.map(([k]) => { const c = r.signals[k]; return (
                 <td key={k} className="pr-3">{!c || c.status === "missing" ? (c?.usuallySent ? <b>✕ Missing</b> : <span className={muted}>– never sent</span>) : c.status === "present" ? <>● {c.records.toLocaleString("en")}</> : <b>✕ Deleted</b>} {c && <Cite ids={[c.id]} label="Evidence" />}</td>
               ); })}</tr>
@@ -67,7 +67,7 @@ export function IncidentOverview({ incident, company, runs, saved, gate, entries
             <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto text-xs">
               {runs.map((r, i) => {
                 const text = <><b>{utc(r.at)}</b> · {r.mode === "telemetry" ? "fixed rules" : r.mode === "offline-heuristic" ? "fixed rules" : "AI"} · {r.failed ? "AI failed" : r.outcome ? OUTCOME[r.outcome] ?? r.outcome : `${r.diagnoses} likely cause(s)`}{i === 0 && " · newest"}</>;
-                return <li key={r.id}>{r.snapshotSha256 ? <button type="button" disabled={busy} aria-pressed={saved?.run.id === r.id} onClick={() => onRun(r.id)} className={`w-full rounded-xl border px-3 py-2 text-left disabled:opacity-60 ${saved?.run.id === r.id ? "border-[#050505] bg-[rgba(224,72,196,0.14)]" : "border-[rgba(5,5,5,0.09)] hover:border-[#e048c4]"}`}>{text}</button> : <span className="block px-3 py-2">{text}</span>}</li>;
+                return <li key={r.id}>{r.snapshotSha256 ? <button type="button" disabled={busy} aria-pressed={saved?.run.id === r.id} onClick={() => onRun(r.id)} className={`w-full rounded-lg border px-3 py-2 text-left disabled:opacity-60 ${saved?.run.id === r.id ? "border-[#111827] bg-[rgba(163,25,127,0.07)]" : "border-[rgba(17,24,39,0.09)] hover:border-[#a3197f]"}`}>{text}</button> : <span className="block px-3 py-2">{text}</span>}</li>;
               })}
             </ul>
           )}
