@@ -56,3 +56,11 @@ Real requests to `gemini-3.5-flash-lite` on 28 December 2026 with generated faul
 - An earlier version was clearly worse: it often said that nothing was wrong when a service was only slow or full. It now gets the measured signs and is asked once more. That is why only the first row counts as a test.
 - With the real test shop it named the right service, but wrote as a fact that a harmless code change was the reason. It is now told that a change is only a hint, and the page and Slack always add this sentence. The wording was changed after the table was measured; the table has no code changes in it.
 - 28 small, generated faults with clear signs say nothing certain about real systems. The older Gemini path for pasted text was right for only 3 of 10 faults of a larger demo system.
+
+### Measured again after the changes for releases and numbers
+
+The same 28 faults, once each, on the same day ([answers](../lab/benchmark/results/agent-changed-2026-12-28.json)). This is a check that nothing became worse, not a new test: the faults were known.
+
+- 26 of 28 right, as before. The two misses are the same: only one of two faults was named (U6, S08). No number was marked as unknown.
+- Three faults got an invented release with the line that causes the error. The agent named the right service and that line in 3 of 3.
+- The same three faults got a harmless release instead (a changed colour in the README). It named the right service in 3 of 3 and did not call the change the cause, but **in 2 of 3 it still advised to roll back**. So a rollback in its steps does not mean that the release is guilty. One of these six cases was asked a second time, because Google's limit was reached.
