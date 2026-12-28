@@ -21,7 +21,7 @@ def overview(ctx: Ctx = Depends(require("read"))):
     with db.read() as conn:
         checks = conn.execute("SELECT id,name,url,state,changed_at,incident_id FROM live_checks WHERE org_id=%s ORDER BY created_at", (ctx.org_id,)).fetchall()
         s = conn.execute("SELECT email_on, slack_url IS NOT NULL AS slack FROM alert_settings WHERE org_id=%s", (ctx.org_id,)).fetchone() or {"email_on": True, "slack": False}
-        group = slack.group(conn, ctx.org_id)
+        group, join = slack.group(conn, ctx.org_id), slack.invite(conn, ctx.org_id)
         watched = detection.overview(conn, ctx.org_id)
         sources = conn.execute("SELECT id,repo,created_at,last_at FROM code_sources WHERE org_id=%s ORDER BY created_at", (ctx.org_id,)).fetchall()
         muted = bool(ctx.user_id and conn.execute("SELECT 1 FROM alert_mutes WHERE org_id=%s AND user_id=%s", (ctx.org_id, ctx.user_id)).fetchone())
@@ -31,7 +31,7 @@ def overview(ctx: Ctx = Depends(require("read"))):
         out.append({"id": str(c["id"]), "name": c["name"], "url": c["url"], "state": c["state"] if r or c["state"] == "down" else "waiting", "since": c["changed_at"].isoformat() if c["changed_at"] else None, "incidentId": c["incident_id"],
                     "last": {"at": r.at.isoformat(), "ok": r.ok, "ms": r.ms, "said": r.said} if r else None})
     return {"detection": watched, "code": [{"id": str(c["id"]), "repo": c["repo"], "last": c["last_at"].isoformat() if c["last_at"] else None} for c in sources], "checks": out, "canManage": ctx.can("telemetry:manage"), "maxChecks": live_checks.MAX_PER_COMPANY,
-            "alerts": {"email": s["email_on"], "slack": s["slack"] or group is not None, "slackGroup": group, "slackButton": slack.app() is not None, "emailReady": mail.enabled(), "youGetThem": ctx.role in alerts.ROLES, "muted": muted}}
+            "alerts": {"email": s["email_on"], "slack": s["slack"] or group is not None, "slackGroup": group, "slackInvite": join, "slackButton": slack.app() is not None, "emailReady": mail.enabled(), "youGetThem": ctx.role in alerts.ROLES, "muted": muted}}
 
 
 @router.get("/setup")
@@ -108,14 +108,18 @@ async def remove_check(check_id: str, ctx: Ctx = Depends(require("telemetry:mana
 
 @router.patch("/monitoring/alerts")
 async def change_alerts(request: Request, ctx: Ctx = Depends(require("telemetry:manage"))):
-    """`email`: on or off for the company. `slackUrl`: a new address, or null to disconnect."""
+    """`email`: on or off for the company. `slackUrl`: a new address, or null to disconnect.
+    `slackInvite`: the link with which people join the company's Slack, or null to remove it."""
     b = await body.read(request)
     if "email" in b and not isinstance(b["email"], bool):
         raise _bad("email must be true or false.")
     url = b.get("slackUrl")
     if url is not None and not (isinstance(url, str) and alerts.SLACK.fullmatch(url := url.strip())):
         raise _bad("This is not a Slack webhook address. It begins with https://hooks.slack.com/services/.")
-    if "email" not in b and "slackUrl" not in b:
+    join = b.get("slackInvite")
+    if join is not None and not (isinstance(join, str) and slack.INVITE.fullmatch(join := join.strip().split("?")[0].rstrip("/"))):
+        raise _bad("This is not a Slack invite link. It begins with https://join.slack.com/t/. In Slack, choose Invite people, then Copy invite link.")
+    if not {"email", "slackUrl", "slackInvite"} & b.keys():
         raise _bad("Nothing to change.")
 
     def work(conn):
@@ -132,6 +136,11 @@ async def change_alerts(request: Request, ctx: Ctx = Depends(require("telemetry:
             conn.execute("UPDATE alert_settings SET slack_url=%s, updated_by=%s, updated_at=now() WHERE org_id=%s", (url, who, ctx.org_id))
             conn.execute("UPDATE slack_connections SET token=NULL WHERE org_id=%s", (ctx.org_id,))  # a pasted address replaces the button, and null means no Slack at all
             repo.add_audit(conn, ctx.org_id, None, "alerts_changed", "Slack connected for alerts" if url else "Slack disconnected", actor=ctx.email)
+        if "slackInvite" in b or ("slackUrl" in b and not url):  # without Slack there is nothing to join
+            old = conn.execute("SELECT slack_invite FROM alert_settings WHERE org_id=%s", (ctx.org_id,)).fetchone()["slack_invite"]
+            conn.execute("UPDATE alert_settings SET slack_invite=%s, slack_invite_at=CASE WHEN %s::text IS NULL THEN NULL ELSE now() END, updated_by=%s, updated_at=now() WHERE org_id=%s", (join, join, who, ctx.org_id))
+            if join or old:
+                repo.add_audit(conn, ctx.org_id, None, "alerts_changed", "Slack join link saved" if join else "Slack join link removed", actor=ctx.email)
 
     await _tx(work)
     return {"ok": True}

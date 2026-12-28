@@ -49,11 +49,15 @@ def _looks_like_a_link(text: str) -> bool:
     return bool(re.search(r"://|www\.|@|\w\.[a-z]{2,}(\W|$)", text, re.I))
 
 
-def invitation(company: str, role: str, role_label: str, invited_by: str, email: str, link: str, days: int, slack: dict | None = None) -> tuple[str, str]:
+def invitation(company: str, role: str, role_label: str, invited_by: str, email: str, link: str, days: int, slack: dict | None = None, join: str | None = None) -> tuple[str, str]:
     """Subject and HTML. Tables and inline styles, because many mail programs ignore everything else."""
     c, r, by, to, url = (escape(x, quote=True) for x in (company, role_label, invited_by, email, link))
     row = '<tr><td style="padding:10px 0;border-bottom:1px solid #e6e1d2;font-size:14px;color:#5b594f;width:120px">{}</td><td style="padding:10px 0;border-bottom:1px solid #e6e1d2;font-size:15px;color:#050505;font-weight:bold;word-break:break-word">{}</td></tr>'
-    chat = f'<p style="margin:18px 0 0;font-size:14px;line-height:1.55;color:#5b594f">Get alerts at once: <a href="{escape(slack["link"], quote=True)}" style="color:#9b1c7f">join the Slack channel #{escape(slack["channel"])}</a>. You need to be in the Slack of {c}.</p>' if slack else ""
+    a = lambda to, text: f'<a href="{escape(to, quote=True)}" style="color:#9b1c7f">{text}</a>'  # noqa: E731
+    channel = f'open the Slack channel #{escape(slack["channel"])}' if slack else ""
+    says = (f"Get alerts at once: {a(join, f'join the Slack of {c}')}" + (f", then {a(slack['link'], channel)}." if slack else ".") if join
+            else f"Get alerts at once: {a(slack['link'], channel)}. You need to be in the Slack of {c}." if slack else "")
+    chat = f'<p style="margin:18px 0 0;font-size:14px;line-height:1.55;color:#5b594f">{says}</p>' if says else ""
     html = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Join {c} on AEGIS</title></head>
 <body style="margin:0;padding:0;background:#ece8dc;font-family:Arial,Helvetica,sans-serif;color:#050505">
@@ -91,7 +95,7 @@ def _why(r: httpx.Response, key: str) -> str:
     return "the sender address was not accepted" if "sender" in said else "no known reason"
 
 
-def send_invitation(company: str, role: str, role_label: str, invited_by: str, email: str, token: str, days: int, slack: dict | None = None) -> tuple[bool, str]:
+def send_invitation(company: str, role: str, role_label: str, invited_by: str, email: str, token: str, days: int, slack: dict | None = None, join: str | None = None) -> tuple[bool, str]:
     """(sent, what to tell the person who invites). Anyone can open an account, so the number of emails is limited."""
     s = settings()
     if not s:
@@ -101,7 +105,7 @@ def send_invitation(company: str, role: str, role_label: str, invited_by: str, e
     wait = guard.limiter.check_all([(f"mail-to:{email}", 3), (f"mail-by:{invited_by}", 20), ("mail:global", guard._int("AEGIS_MAIL_PER_DAY", 100))], DAY)
     if wait:
         return False, "The daily limit for emails is reached. Send the link yourself."
-    subject, html = invitation(company, role, role_label, invited_by, email, f"{s[2]}/invite#{token}", days, slack)
+    subject, html = invitation(company, role, role_label, invited_by, email, f"{s[2]}/invite#{token}", days, slack, join)
     sent, note = post(email, subject, html, "invitation")
     return sent, note if sent else f"{note} Send the link yourself."
 

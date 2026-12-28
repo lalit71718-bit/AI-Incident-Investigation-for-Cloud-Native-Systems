@@ -26,6 +26,7 @@ log = logging.getLogger("aegis.slack")
 API = "https://slack.com/api/"
 SCOPES = "channels:manage,chat:write"
 VALID_S = 900
+INVITE = re.compile(r"https://join\.slack\.com/t/[a-z0-9-]{1,80}/shared_invite/[A-Za-z0-9~_-]{8,200}")
 GONE = {"token_revoked", "token_expired", "account_inactive", "invalid_auth", "not_authed", "channel_not_found", "is_archived", "not_in_channel"}
 
 
@@ -144,6 +145,8 @@ def finish(org_id: str, company: str, code: str, who: str) -> dict:
                ON CONFLICT (org_id) DO UPDATE SET team_id=excluded.team_id, team_name=excluded.team_name, channel_id=excluded.channel_id, channel_name=excluded.channel_name,
                token=excluded.token, connected_by=excluded.connected_by, connected_at=now()""",
             (org_id, team["id"], str(team.get("name") or "Slack")[:80], *channel, _box().encrypt(token.encode()).decode(), who))
+        if old and old["team_id"] != team["id"]:  # the join link leads to the other Slack
+            conn.execute("UPDATE alert_settings SET slack_invite=NULL, slack_invite_at=NULL WHERE org_id=%s", (org_id,))
         conn.execute("UPDATE alert_settings SET slack_url=NULL WHERE org_id=%s", (org_id,))  # one place only, or every alert would come twice
         repo.add_audit(conn, org_id, None, "alerts_changed", f"Slack connected for alerts: channel {channel[1]}", actor=who)
     return {"channel": channel[1], "team": str(team.get("name") or "Slack")[:80], "link": link(team["id"], channel[0])}
@@ -157,6 +160,12 @@ def link(team: str, channel: str) -> str:
 def group(conn, org_id: str) -> dict | None:
     r = conn.execute("SELECT team_id,team_name,channel_id,channel_name FROM slack_connections WHERE org_id=%s AND token IS NOT NULL", (org_id,)).fetchone()
     return {"channel": r["channel_name"], "team": r["team_name"], "link": link(r["team_id"], r["channel_id"])} if r else None
+
+
+def invite(conn, org_id: str) -> dict | None:
+    """The link that the owner made in Slack: with it, people join the company's Slack who are not in it yet."""
+    r = conn.execute("SELECT slack_invite,slack_invite_at FROM alert_settings WHERE org_id=%s AND slack_invite IS NOT NULL", (org_id,)).fetchone()
+    return {"link": r["slack_invite"], "at": r["slack_invite_at"].isoformat()} if r else None
 
 
 def post(org_id: str, head: str, lines: list[str], to: str | None = None) -> tuple[bool, str] | None:

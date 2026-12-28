@@ -229,8 +229,8 @@ async def _send(ctx: Ctx, iid: str, email: str, role: str, token: str) -> dict:
     """Only after the invitation is stored. The answer always has the link, so a failed email loses nothing."""
     def send():
         with db.read() as conn:
-            group = slack.group(conn, ctx.org_id)
-        return mail.send_invitation(ctx.org_name, role, ROLES[role], ctx.email or repo.ACTOR, email, token, INVITE_DAYS, group)
+            group, join = slack.group(conn, ctx.org_id), slack.invite(conn, ctx.org_id)
+        return mail.send_invitation(ctx.org_name, role, ROLES[role], ctx.email or repo.ACTOR, email, token, INVITE_DAYS, group, join and join["link"])
 
     emailed, note = await run_in_threadpool(send)
     return {"id": iid, "email": email, "role": role, "token": token, "validDays": INVITE_DAYS, "emailed": emailed, "emailNote": note}
