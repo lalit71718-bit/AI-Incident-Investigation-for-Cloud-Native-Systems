@@ -31,7 +31,7 @@ During an incident an on-call engineer has to move from an alert to a probable c
 1. **Bounded, redacted context.** Secrets and personal identifiers are removed before the model and before the browser, and the amount sent is capped, so cost does not grow with the telemetry volume.
 2. **Cross-signal evidence.** A hypothesis must cite specific metric, trace, log and event items. Claims without verifiable citations are flagged and shown as such.
 3. **Honest degraded modes.** No data means no model call and a clear "not investigated". Partial data is labelled. A model failure falls back to a labelled offline analyzer and is never reported as a model result.
-4. **Human decides.** Nothing is executed. A person must confirm a diagnosis before an action can even be approved, and the approval is recorded with their account.
+4. **Human decides.** A person must confirm a diagnosis before an action can even be approved, and the approval is recorded with their account. The only action that can really run is a restart in our own isolated test shop (Stage 3); everything else is a dry run.
 5. **Measured against baselines.** The same telemetry goes to a plain "paste raw logs into Gemini" prompt and to a rule-based analyzer, and scores are reported including misses.
 
 **The claim that item 5 shows AEGIS to be better is not supported.** On 10 scored faults AEGIS reached top-3 in 20% of them, against 10% for the raw-log baseline and 10% for the rule-based analyzer; with one fault worth 10 points that gap is not significant, and all three are far below the 75% target. What is demonstrated today is verifiability, safety gating and traceability, not accuracy. See `docs/EVALUATION.md` for current numbers.
