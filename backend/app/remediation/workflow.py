@@ -1,7 +1,8 @@
 """Request, approval, dry run, execution and recovery check of one action. Every rule about who may do what, and when, is here; migration 012 repeats the
 ones that must never fail inside the database.
 
-Each step is one transaction with its audit entry, under the same lock as the decisions about a diagnosis. A refused step leaves an audit entry too."""
+Each step is one transaction with its audit entry, under the same lock as the decisions about a diagnosis. A refused step leaves an audit entry too: remediation_routes.py
+sees every refusal, also the ones before a step begins, and hands it to refused()."""
 from __future__ import annotations
 
 import hashlib
@@ -28,6 +29,7 @@ DRY_RUN = timedelta(minutes=15)      # so old the last passed dry run may be
 GRACE = timedelta(seconds=30)        # after the deadline, before a run without an answer counts as unknown
 RUNS_PER_HOUR, CHECKS = 30, 10       # per company; recovery checks of one execution
 OPEN = ("pending", "approved", "executing")
+DECISIONS = ("approve", "reject", "cancel")
 EVIDENCE = 20
 
 STATE_WORDS = {"pending": "Pending approval", "approved": "Approved", "rejected": "Rejected", "executing": "Execution in progress", "completed": "Completed", "failed": "Failed", "cancelled": "Cancelled"}
@@ -138,7 +140,7 @@ def _why_not_yet(b: dict) -> str | None:
 
 
 def overview(ctx: Ctx, incident: dict) -> dict:
-    _settle(ctx.org_id)
+    settle(ctx.org_id)
     with db.read() as conn:
         b = _basis(conn, ctx.org_id, incident["id"])
         requests = _load(conn, ctx.org_id, incident["id"])
@@ -152,7 +154,7 @@ def overview(ctx: Ctx, incident: dict) -> dict:
 
 def history(ctx: Ctx) -> dict:
     """The newest dry runs and executions of the company, over all incidents."""
-    _settle(ctx.org_id)
+    settle(ctx.org_id)
     with db.read() as conn:
         rows = conn.execute(
             """SELECT r.*, q.action_id, q.target, q.risk, q.state AS request_state, q.investigation_id, q.decided_by, q.decided_at, i.title,
@@ -165,22 +167,27 @@ def history(ctx: Ctx) -> dict:
 
 # ---------- request and decision ----------
 
-def _audited(step):
-    """A step that the rules refuse is written to the audit log as well. The step itself was rolled back."""
+def _step(step):
+    """What comes before every step: the person is known, and an execution that lost its server does not block anything any more."""
     def inner(ctx: Ctx, incident: dict, *a, **k):
         _person(ctx)
-        try:
-            return step(ctx, incident, *a, **k)
-        except (RunError, AccessError) as e:  # AccessError: the role is not enough
-            status, message = e.status, e.message
-            if status in (403, 409):
-                try:
-                    with db.connect() as conn:
-                        repo.add_audit(conn, ctx.org_id, incident["id"], "remediation_refused", f"{step.__name__.replace('_', ' ')} refused: {message}", actor=ctx.email)
-                except psycopg.Error:
-                    log.warning("the audit entry of a refused remediation step could not be written")
-            raise
+        settle(ctx.org_id)
+        return step(ctx, incident, *a, **k)
     return inner
+
+
+def refused(ctx: Ctx, step: str, incident_id: str, e: RunError | AccessError, request_id: str | None = None, decision=None) -> None:
+    """Writes a refused attempt to the audit log of the person's own company: who, what, when and why. The step itself was rolled back or never began.
+
+    What the person sent is not repeated: an incident or a request is named only if this company has it, so nothing about other companies gets into the log."""
+    try:
+        with db.connect() as conn:
+            known = conn.execute("SELECT 1 AS x FROM incidents WHERE org_id=%s AND id=%s", (ctx.org_id, incident_id.replace("\x00", ""))).fetchone()
+            mine = known and request_id and conn.execute("SELECT 1 AS x FROM remediation_requests WHERE org_id=%s AND incident_id=%s AND id=%s", (ctx.org_id, incident_id, request_id)).fetchone()
+            facts = [f"code {e.code}", f"role {ctx.role}", *([f"decision {decision}"] if decision in DECISIONS else []), *([f"request {request_id}"] if mine else []), *([] if known else ["no such incident in this company"])]
+            repo.add_audit(conn, ctx.org_id, incident_id if known else None, "remediation_refused", f"{step} refused: {e.message} ({', '.join(facts)})", actor=ctx.email or "not signed in")
+    except psycopg.Error as x:  # the attempt stays refused
+        log.error("the audit entry of a refused remediation step could not be written: %s", type(x).__name__)
 
 
 def _fresh(conn, ctx: Ctx, incident_id: str, r: dict) -> None:
@@ -208,7 +215,7 @@ def _cancel(conn, r: dict, who: str, why: str) -> None:
     conn.execute("UPDATE remediation_requests SET state='cancelled', revision=revision+1, cancelled_by=%s, cancelled_at=now(), cancel_reason=%s WHERE id=%s AND org_id=%s", (who, why, r["id"], r["org_id"]))
 
 
-@_audited
+@_step
 def request(ctx: Ctx, incident: dict, body: dict) -> dict:
     """The page names the recommendation by its checksum, so that a person asks for exactly what they saw."""
     rid = str(uuid.uuid4())
@@ -237,9 +244,9 @@ def request(ctx: Ctx, incident: dict, body: dict) -> dict:
         return one(conn, ctx.org_id, incident["id"], rid)
 
 
-@_audited
+@_step
 def decide(ctx: Ctx, incident: dict, request_id: str, decision: str, reason, revision) -> dict:
-    if decision not in ("approve", "reject", "cancel"):
+    if decision not in DECISIONS:
         raise _no("decision", "Unknown decision.", 400)
     why = _words(reason, "The reason")
     with db.connect() as conn:
@@ -340,7 +347,7 @@ def _row(ctx: Ctx, incident: dict, request_id: str) -> dict:
     return r
 
 
-@_audited
+@_step
 def dry_run(ctx: Ctx, incident: dict, request_id: str) -> dict:
     """A simulation: it checks the same conditions as an execution and says what would happen. It cannot change the shop, because it never gets further than reading."""
     r = _row(ctx, incident, request_id)
@@ -377,7 +384,7 @@ def _may_run(conn, ctx: Ctx, incident_id: str, r: dict) -> None:
         raise _no("dry_run_first", f"Do a dry run first. It must have passed after the approval, within the last {int(DRY_RUN.total_seconds() // 60)} minutes.")
 
 
-@_audited
+@_step
 def execute(ctx: Ctx, incident: dict, request_id: str, revision, confirm) -> dict:
     """Checks everything again, marks the run as started, and only then calls the agent. The answer, or its absence, is always recorded."""
     ctx.check("remediation:execute")
@@ -420,8 +427,8 @@ def execute(ctx: Ctx, incident: dict, request_id: str, revision, confirm) -> dic
         return one(conn, ctx.org_id, incident["id"], request_id)
 
 
-def _finish(conn, run_id: str, state: str, error: str | None, more: dict, actor: str) -> None:
-    r = conn.execute("UPDATE remediation_runs SET state=%s, error=%s, ended_at=clock_timestamp(), result=result || %s WHERE id=%s AND state='running' RETURNING *", (state, error, Jsonb(more), run_id)).fetchone()
+def _finish(conn, run_id: str, state: str, error: str | None, more: dict, actor: str, at: datetime | None = None) -> None:
+    r = conn.execute("UPDATE remediation_runs SET state=%s, error=%s, ended_at=coalesce(%s, clock_timestamp()), result=result || %s WHERE id=%s AND state='running' RETURNING *", (state, error, at, Jsonb(more), run_id)).fetchone()
     if not r:  # somebody recorded its end already
         return
     conn.execute("UPDATE remediation_requests SET state=%s, revision=revision+1 WHERE id=%s AND org_id=%s", ("completed" if state == "succeeded" else "failed", r["request_id"], r["org_id"]))
@@ -429,20 +436,26 @@ def _finish(conn, run_id: str, state: str, error: str | None, more: dict, actor:
     repo.add_audit(conn, str(r["org_id"]), r["incident_id"], "remediation_finished", f"Execution {run_id} ended: {text}", actor=actor)
 
 
-def _settle(org_id: str) -> None:
-    """A server that stopped in the middle of an execution cannot record its end. After the deadline the result counts as unknown, never as a success."""
-    find = "SELECT id FROM remediation_runs WHERE org_id=%s AND state='running' AND deadline_at < now() - %s"
+def settle(org_id: str | None = None) -> bool:
+    """A server that stopped in the middle of an execution cannot record its end. After the deadline the result counts as unknown, never as a success.
+
+    Its end is the deadline, not the moment when somebody noticed: otherwise the environment stays blocked longer, and recovery is measured at the wrong time.
+    Without `org_id` for all companies; each entry goes to the company of its execution. Any number of servers can do this at once.
+    True: an execution still runs, or its deadline has not passed yet."""
+    mine, args = (" AND org_id=%s", (org_id,)) if org_id else ("", ())
     with db.read() as conn:
-        if not conn.execute(find, (org_id, GRACE)).fetchone():
-            return
-    with db.connect() as conn:
-        for r in conn.execute(find + " FOR UPDATE SKIP LOCKED", (org_id, GRACE)).fetchall():
-            _finish(conn, str(r["id"]), "unknown", "AEGIS stopped before the end was recorded. The restart may have happened.", {"attempted": True}, "AEGIS")
+        running = conn.execute("SELECT id, deadline_at < now() - %s AS late FROM remediation_runs WHERE state='running'" + mine, (GRACE, *args)).fetchall()
+    for r in running:
+        if r["late"]:
+            with db.connect() as conn:  # one by one, so that a problem with one does not keep the others blocked
+                if x := conn.execute("SELECT id, deadline_at FROM remediation_runs WHERE id=%s AND state='running' FOR UPDATE SKIP LOCKED", (r["id"],)).fetchone():
+                    _finish(conn, str(x["id"]), "unknown", f"AEGIS stopped before the end was recorded. The restart may have happened. Its deadline, {x['deadline_at']:%H:%M:%S} UTC, counts as the end.", {"attempted": True, "endIsDeadline": True}, "AEGIS", x["deadline_at"])
+    return any(not r["late"] for r in running)
 
 
 # ---------- recovery ----------
 
-@_audited
+@_step
 def recovery_check(ctx: Ctx, incident: dict, request_id: str) -> dict:
     """Reads the telemetry before and after the execution, and saves the judgement with its evidence."""
     with db.read() as conn:

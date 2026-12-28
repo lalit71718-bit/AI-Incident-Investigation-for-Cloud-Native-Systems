@@ -72,6 +72,8 @@ States: Pending approval → Approved → Execution in progress → Completed or
 
 AEGIS then writes the start to the database, asks the agent, and writes the end. A request can be executed once. No answer within 60 seconds is "No answer in time", a stopped server is "Result not known"; both count as failed, never as success.
 
+If the server stops in the middle of an execution, nobody has to open a page. AEGIS looks for such executions when it starts, every 15 seconds while a test shop is connected, and before every step of a remediation. 30 seconds after the deadline the result is "not known". The deadline counts as the end, so the 5 minutes of the recovery check and the block for the next change begin there and not at the moment when somebody noticed. A server without a test shop looks at its start and then every 6 hours, so that it does not keep a sleeping database awake. No execution is ever repeated.
+
 ## The way into the test shop
 
 AEGIS itself runs no command. It sends `restart`, a service name and a run number to a small agent (`lab/control.py`) next to the shop.
@@ -118,7 +120,8 @@ Checks of version `3.0-verify-1` keep what was stored, also a wrong "Partially r
 
 ## Records and report
 
-- **Audit log** (append-only, as before): `remediation_requested`, `_approved`, `_rejected`, `_cancelled`, `_dry_run`, `_started`, `_finished`, `_verified`, and `_refused` for refused attempts. An auditor's attempts are refused before that and are not in the log.
+- **Audit log** (append-only, as before): `remediation_requested`, `_approved`, `_rejected`, `_cancelled`, `_dry_run`, `_started`, `_finished`, `_verified`, and `_refused` for refused attempts.
+- **Refused attempts:** every request, decision, dry run, execution and recovery check that AEGIS refuses is in the log, whatever the reason: a missing right (also of an auditor), a wrong confirmation, an invalid entry, a wrong state, too many attempts, or a check that comes too early. Each entry has the person, the company, the time, the step, the reason, its code and the role. An attempt at an incident that the company does not have is stored without the incident, only in the log of the person's own company, and names nothing of the other company. The page of an incident cannot show these entries. Not in the log: requests without a login or without a company, and bodies that are too large.
 - **Execution history** of the company: who, what, when, dry run or real, result, approval, recovery.
 - **Final report** as Markdown or JSON, only from stored records. It keeps apart: measured facts, conclusions of the rules, recommendations, decisions of people, execution, and the result of the recovery check.
 
