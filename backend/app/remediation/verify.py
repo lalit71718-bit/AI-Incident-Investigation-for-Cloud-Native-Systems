@@ -28,6 +28,7 @@ RULES = {
     "abnormal": {k: SCORING[k] for k in ("requests", "failures", "error_points", "error_times", "slow_times", "slow_ms", "very_slow_times", "very_slow_ms", "health_readings", "log_lines", "log_times", "cpu_readings", "cpu_times", "cpu_cores", "memory_full", "memory_high", "memory_points", "database_calls")},
 }
 FELT = ("errors", "latency", "health", "database")   # what users or callers notice. The verdict rests on these first
+EXPECTED_LINES = 3  # at this many expected lines, no line at all happens by chance in about 1 of 20 cases
 JUDGED = (*FELT, "logs", "cpu", "memory")
 WORDS = {"errors": "failed requests", "latency": "response time", "health": "reachability", "database": "database", "logs": "error lines", "cpu": "CPU", "memory": "memory"}
 _turn = threading.BoundedSemaphore(2)                # protects the memory of this process
@@ -141,8 +142,14 @@ def _change(kind: str, before: dict, after: dict, usual: dict) -> bool:
 
 
 def _log_lines(e: EvidenceSet, service: str) -> int:
-    """A service that writes only errors is silent when it is well. Silence says something only if it was silent in normal times too, and its requests arrive."""
     return sum(c.count for c in e.coverage if c.window == "incident" and c.signal == "logs" and c.service == service)
+
+
+def _expected(usual: EvidenceSet, after: EvidenceSet, service: str) -> float:
+    """How many log lines the time after the action would have at the rate of normal times. A service that writes only errors is silent when it is well,
+    so silence is good news only if hardly any line was to be expected. Otherwise the lines may be missing."""
+    length = lambda e: (e.scope.end - e.scope.start).total_seconds()
+    return _log_lines(usual, service) * length(after) / max(length(usual), 1)
 
 
 def compare(content: dict, services: list[str], usual: EvidenceSet, before: EvidenceSet, after: EvidenceSet, windows: dict[str, Window]) -> dict:
@@ -158,10 +165,10 @@ def compare(content: dict, services: list[str], usual: EvidenceSet, before: Evid
         f = numbers[s]
         bad = now.get((s, kind))
         judged = (s, kind) in a_signals.normal and (kind not in ("errors", "latency", "database") or f["after"]["requests"] >= RULES["minimumRequests"])
-        silent = not bad and not judged and kind == "logs" and f["after"]["requests"] >= RULES["minimumRequests"] <= f["usual"]["requests"] and not _log_lines(usual, s) + _log_lines(after, s)
+        silent = not bad and not judged and kind == "logs" and f["after"]["requests"] >= RULES["minimumRequests"] <= f["usual"]["requests"] and not _log_lines(after, s) and _expected(usual, after, s) < EXPECTED_LINES
         judged = judged or silent
         state = ("improved" if _change(kind, f["before"], f["after"], f["usual"]) else "still there") if bad else "gone" if judged else "not measured"
-        why = bad["text"] if bad else "No log lines, as in normal times; its requests were measured" if silent else "Normal again under the rules of the investigation" if judged else "Not enough telemetry after the action to judge this"
+        why = bad["text"] if bad else "No log lines. The service writes hardly any in normal times, and its requests were measured" if silent else "Normal again under the rules of the investigation" if judged else "Not enough telemetry after the action to judge this"
         rows.append({"service": s, "signal": kind, "label": WORDS[kind], "before": x["text"], "after": why, "state": state, "records": {"before": x["records"], "after": bad["records"] if bad else []}})
     known = {(x["service"], x["signal"]) for x in was}
     others = [x for x in trouble(a, a_signals, sorted({*services, *a_signals.abnormal}))]
