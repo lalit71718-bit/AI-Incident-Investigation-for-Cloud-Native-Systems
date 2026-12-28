@@ -712,7 +712,7 @@ def test_fast_failures_are_no_improvement(shop):
     traffic(a, a.at + 5 * SEC, a.at + 6 * MIN, 4, fail=1)
     v = checked(a, q)
     assert ("payment-service", "latency", "gone") in {(s["service"], s["signal"], s["state"]) for s in v["content"]["signals"]}
-    assert v["verdict"] == "not recovered" and "A larger share of requests fails than before: payment-service: 75 of 75" in v["content"]["reason"]
+    assert v["verdict"] == "not recovered" and "payment-service: 38 of 112 (33.9%) before the action, 75 of 75 (100%) after" in v["content"]["reason"]
 
 
 def test_a_worse_target_is_no_partial_recovery(shop):
@@ -759,6 +759,35 @@ def test_the_result_is_never_better_than_the_telemetry(rows, new, quiet, before,
     got, reason = verify._verdict([row(*r.split(":")) for r in re.split(r" (?=\w+:)", rows) if r], [row(n, "new") for n in new.split()], [{"service": s} for s in quiet.split()], ["pay"], {"pay": _numbers(before, after)})
     assert got == verdict, reason
     assert ("Better" in reason or "is over" in reason) <= (verdict == "partially recovered") and ("normal again" in reason) == (verdict == "recovered")
+
+
+@pytest.mark.parametrize("before,after,words", [
+    ((240, 400), (240, 399), "240 of 400 (60%) before the action, 240 of 399 (60.2%) after"),  # the figures of the live run of 28 December 2026
+    ((240, 399), (240, 400), "240 of 399 (60.2%) before the action, 240 of 400 (60%) after"),
+    ((240, 400), (240, 400), "240 of 400 (60%) before the action, 240 of 400 (60%) after"),
+    ((40, 400), (400, 400), "40 of 400 (10%) before the action, 400 of 400 (100%) after"),
+    ((0, 0), (12, 12), "0 of 0 before the action, 12 of 12 (100%) after"),
+])
+def test_not_recovered_gives_figures_and_claims_no_increase(before, after, words):
+    """The result is the same as before the correction of the words; only the sentence is another one."""
+    n = {k: {"failed": f, "requests": r, "failedShare": f / r if r else None} for k, (f, r) in (("before", before), ("after", after))}
+    verdict, reason = verify._verdict([{"service": "order-service", "signal": "errors", "label": "failed requests", "state": "still there"}], [], [], ["order-service"], {"order-service": n})
+    assert verdict == "not recovered" and reason == f"The trouble is still there: order-service (failed requests). Failed requests: order-service: {words}."
+    assert not re.search(r"larger|more|worse|rose|increas|higher", reason)
+
+
+def test_a_report_of_an_older_check_repeats_no_unproven_increase(shop, monkeypatch):
+    a, _ = shop
+    q = executed(a)
+    traffic(a, a.at + 5 * SEC, a.at + 6 * MIN, 4, fail=2)
+    real, claim = verify._verdict, "order-service: 240 of 399 requests failed after the action, 240 of 400 before."
+    with monkeypatch.context() as old:
+        old.setattr(verify, "_verdict", lambda *x: (real(*x)[0], f"The trouble is still there. A larger share of requests fails than before: {claim}"))
+        v = checked(a, q)
+    r, m = (a.get(f"{base(a)}/{q['id']}/report{f}") for f in ("", "?format=md"))
+    assert r.json()["finalStatus"] == {"status": "not recovered", "reason": f"The trouble is still there. Failed requests: {claim}", "request": "Completed"}
+    assert "larger share" not in m.text.split("## 10.")[0]
+    assert a.get(base(a)).json()["requests"][0]["verifications"][-1] == v and "larger share" in v["content"]["reason"]  # the stored record is unchanged
 
 
 def test_one_better_service_beside_an_unchanged_one_is_partly():
@@ -1010,6 +1039,70 @@ def test_a_refused_attempt_at_another_company_stays_in_the_own_log(shop):
     assert not [x for x in (a.iid, q["id"], a.org, a.email, "payment-service") if x in first[2] + second[2]]
     assert b.post(f"{base(a)}/{q['id']}/execute", json=body, headers={"x-aegis-org": a.org}).status_code == 403  # naming the company does not help
     assert a.sql("SELECT count(*) FROM audit_log WHERE org_id='ORG'") == before
+
+
+DEEP = 100_000
+BROKEN = {  # name: (what is sent as the reason of a decision, or the whole body as bytes; a word of the answer)
+    "zero character": ("SECRET-1\x00abc", "cannot be stored"),
+    "half a character": ("SECRET-1\ud800abc", "cannot be stored"),
+    "terminal command": ("SECRET-1\x1b[2J", "cannot be stored"),
+    "nested reason": ([["SECRET-1"]], "must not be nested"),
+    "reason with fields": ({"a": "SECRET-1"}, "must not be nested"),
+    "deep list": (b"[" * DEEP, "nested too deeply"),
+    "deep and complete": (b'{"reason":' + b"[" * DEEP + b"]" * DEEP + b"}", "nested too deeply"),
+    "deep objects": (b'{"a":' * 40_000 + b"1" + b"}" * 40_000, "nested too deeply"),
+    "no UTF-8": (b'\xff\xfe{"reason":"SECRET-1"}', "invalid JSON"),
+    "a very long number": (b'{"decision":"approve","reason":"SECRET-1","revision":' + b"9" * 5000 + b"}", "invalid JSON"),
+}
+
+
+@pytest.mark.parametrize("sent,word", BROKEN.values(), ids=BROKEN)
+def test_a_malformed_body_is_refused_and_recorded(shop, sent, word):
+    """No server error, nothing decided or executed, one short entry in the log, and nothing of what was sent is in it."""
+    a, _ = shop
+    investigated(a)
+    q = ask(a)
+    url, n = f"{base(a)}/{q['id']}", len(refusals(a.sql, a.org))
+    for path, step in ((f"{url}/decision", "decide"), (f"{url}/execute", "execute"), (base(a), "request")):
+        body = sent if isinstance(sent, bytes) else json.dumps({"decision": "approve", "reason": sent, "revision": q["revision"], "confirm": sent, "recommendationSha256": sent}).encode()
+        r = a.post(path, content=body, headers={"content-type": "application/json"})
+        assert r.status_code == 400 and word in r.json()["error"] and "SECRET" not in r.text, r.text
+        n += 1
+        rows = refusals(a.sql, a.org)
+        assert len(rows) == n and rows[-1][:2] == (a.iid, a.email) and rows[-1][2].startswith(f"{step} refused: {r.json()['error']} (code invalid, role owner")
+        assert (f"request {q['id']}" in rows[-1][2]) == (step != "request") and "SECRET" not in rows[-1][2] and len(rows[-1][2]) < 300
+    now = a.get(base(a)).json()["requests"][0]
+    assert (now["state"], now["revision"], now["execution"]) == ("pending", q["revision"], None) and a.containers.restarts == []
+
+
+def test_a_normal_reason_in_any_language_is_still_accepted(shop):
+    a, _ = shop
+    investigated(a)
+    text = "Zeile eins\r\n\tline two: कारण स्पष्ट है, 原因, 👩\u200d🔧"
+    r = decide(a, a, ask(a), reason=text)
+    assert r.status_code == 200 and r.json()["decisionReason"] == " ".join(text.split())
+
+
+def test_what_stays_out_of_the_log(shop, app):  # noqa: F811
+    """On purpose: no login, a company the person is not in, and bodies over the size limit. They are refused before a step or a company is known."""
+    from fastapi.testclient import TestClient
+
+    a, b = shop
+    investigated(a)
+    q = ask(a)
+    url, n = f"{base(a)}/{q['id']}/execute", a.sql("SELECT count(*) FROM audit_log")
+    assert TestClient(app).post(url, content=b"[" * DEEP).status_code == 401
+    assert b.post(url, content=b"[" * DEEP, headers={"x-aegis-org": a.org}).status_code == 403
+    assert a.post(url, content=b'{"confirm":"' + b"x" * 300_000 + b'"}').status_code == 413
+    assert a.sql("SELECT count(*) FROM audit_log") == n and a.containers.restarts == []
+
+
+def test_a_malformed_body_from_an_auditor_is_refused_for_the_role(shop, app):  # noqa: F811
+    a, _ = shop
+    investigated(a)
+    q, auditor = ask(a), join(app, a, "auditor", "auditor")
+    assert auditor.post(f"{base(a)}/{q['id']}/decision", content=b"[" * DEEP).status_code == 403
+    assert "code forbidden, role auditor" in refusals(a.sql, a.org)[-1][2]
 
 
 def test_the_refusals_cannot_be_changed_and_are_in_the_report(shop):

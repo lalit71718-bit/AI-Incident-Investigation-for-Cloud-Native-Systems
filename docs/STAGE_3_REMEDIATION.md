@@ -105,7 +105,7 @@ It looks at the target and at the services it affected: failed requests, respons
 |---|---|
 | **Recovered** | Every signal that was abnormal before is normal over the whole 5 minutes, nothing new is abnormal, and there is enough telemetry |
 | **Partially recovered** | Something that users feel is better or gone, but something is still abnormal or new trouble began |
-| **Not recovered** | What users feel is still abnormal, and nothing of it improved. Also when a larger share of the requests of the target or of an affected service fails than before |
+| **Not recovered** | What users feel is still abnormal, and nothing of it improved. Also when a larger share of the requests of the target or of an affected service fails than before. The report gives the figures before and after and draws no conclusion from their difference, because one request at the edge of a window can turn it around |
 | **Insufficient evidence** | Fewer than 10 requests, telemetry that stops more than 60 seconds before the end, or no trouble in the minutes before the action |
 
 - "Better": the share of failed requests, or the extra response time, fell to half or less.
@@ -121,7 +121,7 @@ Checks of version `3.0-verify-1` keep what was stored, also a wrong "Partially r
 ## Records and report
 
 - **Audit log** (append-only, as before): `remediation_requested`, `_approved`, `_rejected`, `_cancelled`, `_dry_run`, `_started`, `_finished`, `_verified`, and `_refused` for refused attempts.
-- **Refused attempts:** every request, decision, dry run, execution and recovery check that AEGIS refuses is in the log, whatever the reason: a missing right (also of an auditor), a wrong confirmation, an invalid entry, a wrong state, too many attempts, or a check that comes too early. Each entry has the person, the company, the time, the step, the reason, its code and the role. An attempt at an incident that the company does not have is stored without the incident, only in the log of the person's own company, and names nothing of the other company. The page of an incident cannot show these entries. Not in the log: requests without a login or without a company, and bodies that are too large.
+- **Refused attempts:** every request, decision, dry run, execution and recovery check that AEGIS refuses is in the log, whatever the reason: a missing right (also of an auditor), a wrong confirmation, an invalid entry, a wrong state, too many attempts, or a check that comes too early. Each entry has the person, the company, the time, the step, the reason, its code and the role. An attempt at an incident that the company does not have is stored without the incident, only in the log of the person's own company, and names nothing of the other company. The page of an incident cannot show these entries. An entry with characters that cannot be stored, a nested body or no valid JSON is refused with code 400; the log says why and repeats nothing of it. Not in the log, on purpose: requests without a login, requests for a company that the person is not in, and bodies over the size limit. They are refused before a step or a company is known.
 - **Execution history** of the company: who, what, when, dry run or real, result, approval, recovery.
 - **Final report** as Markdown or JSON, only from stored records. It keeps apart: measured facts, conclusions of the rules, recommendations, decisions of people, execution, and the result of the recovery check.
 

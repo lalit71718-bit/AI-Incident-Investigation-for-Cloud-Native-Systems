@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import unicodedata
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import PlainTextResponse
@@ -59,6 +60,19 @@ def _known_id(value) -> str | None:
         return None
 
 
+async def _flat(request: Request) -> dict:
+    """The body of a step: a flat list of short values. Everything else is refused here, with a message that repeats nothing of it."""
+    try:
+        b = await _body(request)
+    except RecursionError:
+        raise _bad("The data is nested too deeply.") from None
+    if any(isinstance(v, (dict, list)) for v in b.values()):
+        raise _bad("The data must not be nested.")
+    if any(unicodedata.category(c) in ("Cc", "Cs") and c not in "\t\n\r" for v in b.values() if isinstance(v, str) for c in v):
+        raise _bad("The text has characters that cannot be stored. Please type it again.")
+    return b
+
+
 async def _do(ctx: Ctx, incident_id: str, step, *a):
     def work():
         with db.read() as conn:
@@ -74,7 +88,7 @@ async def _change(name: str, ctx: Ctx, incident_id: str, request_id: str | None,
     """One step that changes something. `step` gets the body and the checked id. Whatever refuses it, the attempt is in the audit log."""
     b = {}
     try:
-        b = await _body(request) if request else {}
+        b = await _flat(request) if request else {}
         return await _do(ctx, incident_id, *step(b, _uuid(request_id) if request_id is not None else None))
     except (RunError, AccessError) as e:
         decision = b.get("decision")
