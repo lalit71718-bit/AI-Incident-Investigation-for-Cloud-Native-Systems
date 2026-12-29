@@ -40,9 +40,9 @@ PERMISSIONS: dict[str, frozenset[str]] = {
 
 
 class AccessError(Exception):
-    def __init__(self, status: int, message: str, code: str):
+    def __init__(self, status: int, message: str, code: str, more: dict | None = None):
         super().__init__(message)
-        self.status, self.message, self.code = status, message, code
+        self.status, self.message, self.code, self.more = status, message, code, more or {}
 
 
 @dataclass(frozen=True)

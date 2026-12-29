@@ -12,7 +12,7 @@ All start with `/api`. The website passes them on, except the telemetry intake, 
 |---|---|---|
 | `GET /health` | Is the server running? Does not touch the database | open |
 | `POST /auth/signup`, `/auth/login`, `/auth/logout`; `GET /auth/me` | Account and session | open |
-| `POST /orgs`, `/orgs/switch` | Create or choose a company | signed in |
+| `POST /orgs`, `/orgs/switch` | Create (`name`, and `website` if there is one) or choose a company. A website that is already on AEGIS gives 409 `website_taken`, and `companies` lists the ones of this person that have it. A name this person already has in the list gives 409 `name_taken` in the same way | signed in |
 | `GET /orgs/workspace` | People, roles, invitations with their status (only for those who manage people) | read |
 | `PATCH /orgs/current` | Rename the company | manage |
 | `PATCH`, `DELETE /orgs/members/{user}` | Change a role, remove a person. Everyone may leave | manage |
@@ -61,7 +61,7 @@ Rules and answers to senders: [TELEMETRY.md](TELEMETRY.md).
 |---|---|---|
 | `GET /monitoring` | Live checks with their last result, where alerts go. The Slack address is never returned | read |
 | `GET /setup` | How far the set-up of the company is, and which data arrives. Never a key | read |
-| `POST /monitoring/checks`, `DELETE /monitoring/checks/{check}` | Add (`name`, `url`) or remove a live check | manage |
+| `POST /monitoring/checks`, `DELETE /monitoring/checks/{check}` | Add (`name`, `url`) or remove a live check. 409 `website_taken` as for `POST /orgs` | manage |
 | `PATCH /monitoring/alerts` | `email` on or off for the company, `slackUrl` to connect, `null` to disconnect | manage |
 | `POST /monitoring/alerts/test` | A test to Slack and to the person who asks | manage |
 | `POST /monitoring/slack/start`, `/monitoring/slack/finish` | Connect Slack: the address of Slack's page, and the answer (`code`, `state`) | manage |

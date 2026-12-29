@@ -9,6 +9,7 @@ AEGIS opens the public addresses of a company as a visitor would. When one stops
 - Every address is opened once a minute. A status below 400 within 10 seconds is a good answer; redirects are not followed and the page itself is not read.
 - Three failures in a row open one critical incident and send an [urgent message](#the-five-urgent-messages). Two good answers in a row end the trouble. If it fails again within an hour, the same incident is used and nobody is alarmed again.
 - Before an incident is opened, AEGIS checks its own connection, so that a fault of AEGIS alarms nobody.
+- One website belongs to one company, so that nobody sets up the same project twice. The name in the address counts; `http`, `www.` and the page after it do not. Members of that company get a button that opens it with its history. Others learn only that the website is used. Nobody has to prove that a website is theirs, so a stranger could take a name first; the operator must then free it. Companies that shared a website before this rule keep it.
 - At most 5 addresses per company and 200 in all. Ports 80 and 443 only, IPv4 only.
 - An address must be public. It is resolved for every check and the connection goes to exactly the address that was checked, so it cannot be used to reach a private network.
 
