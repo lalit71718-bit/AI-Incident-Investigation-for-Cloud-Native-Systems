@@ -3,7 +3,7 @@
 - The same website means the same name in the address. http or https, "www.", a port, capital letters and the page after the name make no difference.
 - A company may check several pages of its own website. Companies that already shared a website before this rule keep it; nothing is merged or deleted.
 - A person who is a member of the other company is told which one it is and can open it. Everybody else learns only that the website is used, never by whom.
-- Nobody has to prove that a website is theirs. Removing the address from its company makes it free again."""
+- Nobody has to prove that a website is theirs. Removing the address from its company, or closing the company, makes it free again."""
 from __future__ import annotations
 
 import uuid
@@ -29,7 +29,7 @@ async def read(value) -> str:
 
 
 def _taken(conn, org_id: str, user_id: str | None, url: str) -> None:
-    rows = conn.execute("SELECT org_id,url FROM live_checks l WHERE EXISTS (SELECT 1 FROM memberships m WHERE m.org_id=l.org_id)").fetchall()  # nobody can open a company without members
+    rows = conn.execute("SELECT org_id,url FROM live_checks l WHERE EXISTS (SELECT 1 FROM memberships m JOIN organizations o ON o.id=m.org_id WHERE m.org_id=l.org_id AND o.closed_at IS NULL)").fetchall()  # nobody can open a closed company or one without members
     users = {str(r["org_id"]) for r in rows if site(r["url"]) == site(url)}
     if not users or org_id in users:
         return
@@ -54,3 +54,13 @@ def add(conn, org_id: str, user_id: str | None, email: str | None, name: str, ur
     conn.execute("INSERT INTO live_checks (id,org_id,name,url,created_by) VALUES (%s,%s,%s,%s,%s)", (cid, org_id, name, url, email or repo.ACTOR))
     repo.add_audit(conn, org_id, None, "live_check_added", f"Live check added: {name}, {url}", actor=email)
     return cid
+
+
+def reopen(conn, org_id: str, closed_at) -> list[str]:
+    """While a company was closed its websites were free. Those that another company took in the meantime are removed from it."""
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext('live_checks'))")
+    taken = {site(r["url"]) for r in conn.execute("SELECT l.url FROM live_checks l JOIN organizations o ON o.id=l.org_id WHERE l.org_id<>%s AND l.created_at > %s AND o.closed_at IS NULL", (org_id, closed_at)).fetchall()}
+    lost = [r for r in conn.execute("SELECT id,url FROM live_checks WHERE org_id=%s ORDER BY created_at", (org_id,)).fetchall() if site(r["url"]) in taken]
+    for r in lost:
+        conn.execute("DELETE FROM live_checks WHERE id=%s", (r["id"],))
+    return [r["url"] for r in lost]

@@ -133,7 +133,7 @@ def _load() -> None:
     _stale = False
     try:
         with db.read() as conn:
-            rows = conn.execute("SELECT id,org_id,name,url,state FROM live_checks ORDER BY created_at LIMIT %s", (MAX_ALL,)).fetchall()
+            rows = conn.execute("SELECT l.id,l.org_id,l.name,l.url,l.state FROM live_checks l JOIN organizations o ON o.id=l.org_id WHERE o.closed_at IS NULL ORDER BY l.created_at LIMIT %s", (MAX_ALL,)).fetchall()
     except Exception:
         _stale = True
         raise

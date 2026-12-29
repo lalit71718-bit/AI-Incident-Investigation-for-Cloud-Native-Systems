@@ -121,6 +121,13 @@ def known(org: str, environment: str, source: str) -> Stream | None:
     return _streams.get((org, environment, source))
 
 
+def drop(org: str) -> None:
+    """The company was closed: stop watching it."""
+    with _lock:
+        for k in [k for k in _streams if k[0] == org]:
+            del _streams[k]
+
+
 def forget() -> None:
     global _since
     with _lock:

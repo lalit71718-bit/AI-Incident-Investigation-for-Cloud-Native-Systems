@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CardPage } from "@/components/CardPage";
+import { ClosedCompanies } from "@/components/ClosedCompanies";
 import { CreateCompany } from "@/components/CreateCompany";
 import { LogoutButton } from "@/components/LogoutButton";
 import { getSession } from "@/lib/session";
@@ -22,6 +23,7 @@ export default async function WelcomePage() {
         </div>
       )}
       <CreateCompany />
+      <ClosedCompanies className="mt-6 rounded-2xl border border-[rgba(5,5,5,0.15)] p-4" />
       <p className="mt-5 text-xs text-[rgba(5,5,5,0.68)]">Joining a company that already uses AEGIS? Open the invitation link they sent you instead.</p>
       <div className="mt-5 flex flex-wrap items-center gap-4 text-xs">
         {s.org ? <Link href="/dashboard" className="underline">Back to {s.org.name}</Link> : <><span>Signed in as {s.user.email}</span><LogoutButton /></>}

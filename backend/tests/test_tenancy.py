@@ -165,7 +165,7 @@ def test_evaluation_never_uses_company_incidents(two, test_db_url):
 # Endpoints that work without a company. Anything not listed here must depend on tenancy.require(...).
 NO_COMPANY = {
     "/api/health", "/api/auth/signup", "/api/auth/login", "/api/auth/logout", "/api/auth/me", "/api/webhooks/alertmanager", "/api/webhooks/github/{source_id}",
-    "/api/orgs", "/api/orgs/switch", "/api/invitations/preview", "/api/invitations/{answer}",
+    "/api/orgs", "/api/orgs/switch", "/api/orgs/closed", "/api/orgs/reopen", "/api/invitations/preview", "/api/invitations/{answer}",
     "/api/otlp/v1/{signal}",  # for machines: the connection key names the company (test_telemetry.py)
 }
 

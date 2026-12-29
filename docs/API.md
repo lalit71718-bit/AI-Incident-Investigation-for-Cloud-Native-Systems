@@ -15,6 +15,8 @@ All start with `/api`. The website passes them on, except the telemetry intake, 
 | `POST /orgs`, `/orgs/switch` | Create (`name`, and `website` if there is one) or choose a company. A website that is already on AEGIS gives 409 `website_taken`, and `companies` lists the ones of this person that have it. A name this person already has in the list gives 409 `name_taken` in the same way | signed in |
 | `GET /orgs/workspace` | People, roles, invitations with their status (only for those who manage people) | read |
 | `PATCH /orgs/current` | Rename the company | manage |
+| `POST /orgs/close` | Close the company for everyone. Checks, alerts, keys, GitHub messages and invitations stop; nothing is deleted | owner |
+| `GET /orgs/closed`, `POST /orgs/reopen` | The closed companies you own; open one again (`orgId`) | signed in, owner |
 | `PATCH`, `DELETE /orgs/members/{user}` | Change a role, remove a person. Everyone may leave | manage |
 | `POST /orgs/invitations`, `DELETE /orgs/invitations/{invitation}` | Invite (also by email, if set up), withdraw | manage |
 | `POST /orgs/invitations/{invitation}/resend` | New link and new end date for a waiting or expired invitation; the old link stops working | manage |

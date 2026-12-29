@@ -277,7 +277,7 @@ async def github(source_id: str, request: Request):
 
     def work():
         with db.read() as conn:
-            s = conn.execute("SELECT id,org_id,secret FROM code_sources WHERE id=%s", (sid,)).fetchone()
+            s = conn.execute("SELECT s.id,s.org_id,s.secret FROM code_sources s JOIN organizations o ON o.id=s.org_id WHERE s.id=%s AND o.closed_at IS NULL", (sid,)).fetchone()
         if not s or not changes.signed(s["secret"], raw, header):
             return no
         if event not in ("ping", "push"):
