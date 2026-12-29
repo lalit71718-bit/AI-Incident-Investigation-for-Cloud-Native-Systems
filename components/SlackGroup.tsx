@@ -7,6 +7,7 @@ export type SlackState = { slack: boolean; slackButton: boolean; slackGroup: { c
 
 const small = "!px-4 !py-2 text-[13px] disabled:opacity-60";
 const muted = "text-ui-ink2";
+const SIGN_IN = "https://slack.com/signin"; // asks for an email address; the page of the button would ask for the name of a workspace
 
 /** Connect, join or disconnect the company's Slack group. `back` is where the person continues after Slack. */
 export function SlackGroup({ orgId, slack, canManage, back, act, busy }: {
@@ -46,15 +47,27 @@ export function SlackGroup({ orgId, slack, canManage, back, act, busy }: {
         <div className="mt-3 text-sm">
           <p className="break-words">Channel <b>#{slack.slackGroup.channel}</b> in the Slack of <b>{slack.slackGroup.team}</b>.</p>
           <a href={slack.slackGroup.link} target="_blank" rel="noreferrer" className={`btn-primary mt-2 inline-flex ${small}`}>Join the alerts channel</a>
-          <p className={`mt-1 text-xs ${muted}`}>Works for people who are already in that Slack.</p>
+          <p className={`mt-1 text-xs ${muted}`}>Works for people who are already in that Slack. Does it ask for a workspace? <a href={SIGN_IN} target="_blank" rel="noreferrer" className="underline">Sign in to Slack</a> first.</p>
         </div>
       )}
       {!canManage ? !slack.slack && <p className="mt-1 text-sm">An owner or admin can connect it.</p>
         : slack.slack ? <button type="button" disabled={busy} className={`btn-secondary mt-2 ${small}`} onClick={() => change(null, "Slack is disconnected.")}>Disconnect Slack</button>
           : slack.slackButton ? (
             <>
-              <button type="button" disabled={busy} onClick={connect} className={`btn-primary mt-3 ${small}`}>Connect Slack</button>
-              <p className={`mt-2 text-xs ${muted}`}>Slack asks you to allow AEGIS. Then AEGIS makes the channel for you. It can post, but cannot read your messages.</p>
+              <ol className="mt-3 space-y-4 text-sm">
+                <li>
+                  <b>1. Sign in to Slack in this browser</b>
+                  <p className={muted}>Use your email or Google. You do not need a workspace name. Open your Slack in the browser, not in the app, then come back here.</p>
+                  <a href={SIGN_IN} target="_blank" rel="noreferrer" className={`btn-secondary mt-2 inline-flex ${small}`}>Sign in to Slack</a>
+                  <p className={`mt-1 text-xs ${muted}`}>No Slack yet? <a href="https://slack.com/get-started" target="_blank" rel="noreferrer" className="underline">Create one for free</a>.</p>
+                </li>
+                <li>
+                  <b>2. Connect AEGIS</b>
+                  <p className={muted}>Choose <b>Allow</b>. AEGIS makes the alerts channel and adds you to it. It can post, but cannot read your messages.</p>
+                  <button type="button" disabled={busy} onClick={connect} className={`btn-primary mt-2 ${small}`}>Connect Slack</button>
+                  <p className={`mt-1 text-xs ${muted}`}>Does Slack ask for a workspace address? Then step 1 is still missing.</p>
+                </li>
+              </ol>
               <details className="mt-2 text-sm"><summary className="cursor-pointer text-xs underline">Paste a webhook address instead</summary>{paste}</details>
             </>
           ) : paste}

@@ -65,7 +65,7 @@ def test_one_click_makes_the_channel_and_alerts_arrive(app, net, sl, caplog, tes
     boss = person(app, "ana", "Blue Bakery")
     page = urlsplit(boss.post("/api/monitoring/slack/start").json()["url"])
     q = parse_qs(page.query)
-    assert page.netloc == "slack.com" and q["scope"] == ["channels:manage,chat:write"] and q["redirect_uri"] == ["https://aegis.example.com/slack/connected"]
+    assert "team" not in q and page.netloc == "slack.com" and q["scope"] == ["channels:manage,chat:write"] and q["redirect_uri"] == ["https://aegis.example.com/slack/connected"]
     r = connect(boss)
     assert r.status_code == 200 and r.json() == {"channel": "aegis-alerts", "team": "Blue Slack", "link": "https://slack.com/app_redirect?channel=C1&team=T1"}
     assert [c[0] for c in sl.calls] == ["oauth.v2.access", "conversations.create", "conversations.invite", "chat.postMessage"]
@@ -101,6 +101,7 @@ def test_reconnecting_uses_the_same_channel(app, net, sl):  # noqa: F811
     connect(boss)
     boss.patch("/api/monitoring/alerts", json={"slackUrl": None})
     assert boss.get("/api/monitoring").json()["alerts"]["slack"] is False
+    assert parse_qs(urlsplit(boss.post("/api/monitoring/slack/start").json()["url"]).query)["team"] == ["T1"]  # Slack then need not ask which one
     assert connect(boss).json()["channel"] == "aegis-alerts" and sl.n == 1
     sl.team = {"id": "T2", "name": "New Slack"}
     sl.names.clear()
