@@ -45,7 +45,7 @@ try:
     W(lambda x: "/login" not in x.current_url); ok("sign in with email and password", True)
     for name, w, h in (("phone", 390, 844), ("small phone", 320, 640), ("tablet", 820, 1100)):
         d.set_window_size(max(w, 460), h + 60); time.sleep(.5)
-        for path, word in (("", "AEGIS"), ("dashboard", "Can you trust AEGIS?"), ("telemetry", "Services ("), ("company", "People ("), *((f"workbench{p}", w) for p, w in (("", "All incidents"), ("/service-map", "Service map"), ("/timeline", "Timeline"), ("/investigation", "Investigation"), ("/evidence", "Proof"), ("/approval", "Your decision"), ("/remediation", "Repair"), ("/audit-log", "Audit log")))):
+        for path, word in (("", "AEGIS"), ("dashboard", "Failed requests"), ("telemetry", "Services ("), ("company", "People ("), *((f"workbench{p}", w) for p, w in (("", "All incidents"), ("/service-map", "Service map"), ("/timeline", "Timeline"), ("/investigation", "Investigation"), ("/evidence", "Proof"), ("/approval", "Your decision"), ("/remediation", "Repair"), ("/audit-log", "Audit log")))):
             frame(w, h, path); W(has(word)); time.sleep(1)
             r = d.execute_script(WIDE)
             ok(f"{name} ({r['w']} px): /{path} is not wider than the screen", r["scroll"] <= 0 and not r["out"], str(r))
@@ -57,8 +57,8 @@ try:
     ok("an investigated incident opens: cause, map, timeline, checksum", all(t.lower() in body.lower() for t in ("likely cause", "service map", "what happened, in order", "checksum correct")))
     r = d.execute_script(WIDE); ok(f"the opened incident ({r['w']} px) is not wider than the screen", r["scroll"] <= 0 and not r["out"], str(r))
     d.execute_script("document.querySelector('#service-map').scrollIntoView({behavior:'instant'})"); time.sleep(1); d.save_screenshot(f"{SHOTS}/webkit-map.png")
-    frame(390, 844, f"workbench?incident={SEED['ids']['again']}"); W(has("Investigation history"))
-    runs = lambda x: int((x.execute_script("return (document.body.innerText.match(/Investigation history \\((\\d+)/)||[])[1]") or 0))
+    frame(390, 844, f"workbench?incident={SEED['ids']['again']}"); W(has("Earlier results"))
+    runs = lambda x: int((x.execute_script("return (document.body.innerText.match(/Earlier results \\((\\d+)/)||[])[1]") or 0))
     before = runs(d); tap(button("Find the cause")); time.sleep(6); frame(390, 844, f"workbench?incident={SEED['ids']['again']}"); W(lambda x: runs(x) == before + 1); ok("Find the cause works", True)
     tap(button("Report a problem yourself")); W(lambda x: x.find_elements(By.CSS_SELECTOR, "input[type=datetime-local]"))
     r = d.execute_script(WIDE); ok("the report form is not wider than the screen", r["scroll"] <= 0 and not r["out"], str(r))

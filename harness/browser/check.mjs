@@ -575,7 +575,7 @@ const PARTS = {
     ok(`storage ${want}: the warning of the server is on the page`, t.includes({ notice: "Notice: More than 80%", strong: "Warning: The storage for saved evidence is almost full", full: "Warning: The storage for saved evidence of your company is full" }[want]));
     await shot(p, `28-storage-${want}`, "#incidents section[aria-label='Storage for saved evidence']");
     if (want === "full") {
-      const before = (await text(p, "#overview")).match(/Investigation history \((\d+)/)[1];
+      const before = (await text(p, "#overview")).match(/Earlier results \((\d+)/)[1];
       await go(p, "#overview").then(() => p.getByRole("button", { name: "Find the cause" }).click());
       await p.locator("[role=alert]", { hasText: "a new telemetry investigation cannot be saved" }).waitFor();
       await ready(p);
