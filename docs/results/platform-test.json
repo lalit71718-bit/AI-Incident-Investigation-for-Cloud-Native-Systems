@@ -1,0 +1,272 @@
+[
+ {
+  "platform": "FraudScope (Node.js, MongoDB)",
+  "done": "nothing is broken",
+  "truth": "",
+  "brokenAt": 1798504458.6288023,
+  "incidents": [],
+  "requests": 545,
+  "failedRequests": 0,
+  "failedBefore": 0
+ },
+ {
+  "platform": "FraudScope (Node.js, MongoDB)",
+  "done": "the database cannot be reached",
+  "truth": "db:mongodb",
+  "brokenAt": 1798504458.6293135,
+  "incidents": [
+   {
+    "title": "the database mongodb: database trouble (1 more affected)",
+    "seen": 1798504564.8604593,
+    "at": "00:36:04",
+    "ended": 1798505408.232403,
+    "causes": [
+     {
+      "service": "db:mongodb",
+      "failure": "errors",
+      "confidence": "low"
+     }
+    ]
+   }
+  ],
+  "requests": 537,
+  "failedRequests": 537,
+  "failedBefore": 0
+ },
+ {
+  "platform": "FraudScope (Node.js, MongoDB)",
+  "done": "every answer of the database takes 0.4 seconds longer",
+  "truth": "db:mongodb",
+  "brokenAt": 1798504458.6301713,
+  "incidents": [
+   {
+    "title": "the database mongodb: database trouble (1 more affected)",
+    "seen": 1798504564.8633044,
+    "at": "00:36:04",
+    "ended": 1798505408.2351828,
+    "causes": [
+     {
+      "service": "db:mongodb",
+      "failure": "slow",
+      "confidence": "low"
+     }
+    ]
+   }
+  ],
+  "requests": 544,
+  "failedRequests": 0,
+  "failedBefore": 0
+ },
+ {
+  "platform": "FraudScope (Node.js, MongoDB)",
+  "done": "the backend stops completely",
+  "truth": "fraudscope-api",
+  "brokenAt": 1798504458.637888,
+  "incidents": [
+   {
+    "title": "fraudscope-api: stopped sending data",
+    "seen": 1798504807.110046,
+    "at": "00:40:07",
+    "ended": 1798505105.1689973,
+    "causes": []
+   }
+  ],
+  "requests": 545,
+  "failedRequests": 545,
+  "failedBefore": 0
+ },
+ {
+  "platform": "FraudScope (Node.js, MongoDB)",
+  "done": "the secret key for sign-in is changed: all signed-in users are thrown out",
+  "truth": "fraudscope-api",
+  "brokenAt": 1798504463.646873,
+  "incidents": [],
+  "requests": 545,
+  "failedRequests": 216,
+  "failedBefore": 0
+ },
+ {
+  "platform": "Food orders (Python, PostgreSQL)",
+  "done": "nothing is broken",
+  "truth": "",
+  "brokenAt": 1798504463.646988,
+  "incidents": [],
+  "requests": 550,
+  "failedRequests": 0,
+  "failedBefore": 0
+ },
+ {
+  "platform": "Food orders (Python, PostgreSQL)",
+  "done": "a new version of the payment service has a bug",
+  "truth": "payment",
+  "brokenAt": 1798504463.651123,
+  "incidents": [
+   {
+    "title": "payment: requests fail (2 more affected)",
+    "seen": 1798504569.9145513,
+    "at": "00:36:09",
+    "ended": 1798505408.245157,
+    "causes": [
+     {
+      "service": "payment",
+      "failure": "errors",
+      "confidence": "medium"
+     }
+    ]
+   }
+  ],
+  "requests": 550,
+  "failedRequests": 545,
+  "failedBefore": 0
+ },
+ {
+  "platform": "Food orders (Python, PostgreSQL)",
+  "done": "the card bank outside is slow, so payment waits 2 seconds",
+  "truth": "payment",
+  "brokenAt": 1798504463.6513028,
+  "incidents": [
+   {
+    "title": "payment: answers are slow (2 more affected)",
+    "seen": 1798504569.9170356,
+    "at": "00:36:09",
+    "ended": 1798505408.2476244,
+    "causes": [
+     {
+      "service": "payment",
+      "failure": "slow",
+      "confidence": "medium"
+     }
+    ]
+   }
+  ],
+  "requests": 548,
+  "failedRequests": 0,
+  "failedBefore": 0
+ },
+ {
+  "platform": "Food orders (Python, PostgreSQL)",
+  "done": "the database cannot be reached",
+  "truth": "db:postgresql",
+  "brokenAt": 1798504463.6514113,
+  "incidents": [
+   {
+    "title": "orders: requests fail (1 more affected)",
+    "seen": 1798504569.9195218,
+    "at": "00:36:09",
+    "ended": 1798505413.2919343,
+    "causes": [
+     {
+      "service": "orders",
+      "failure": "errors",
+      "confidence": "medium"
+     }
+    ]
+   }
+  ],
+  "requests": 550,
+  "failedRequests": 545,
+  "failedBefore": 0
+ },
+ {
+  "platform": "Food orders (Python, PostgreSQL)",
+  "done": "a small bug: 2 of 100 payments fail",
+  "truth": "payment",
+  "brokenAt": 1798504463.6555667,
+  "incidents": [],
+  "requests": 550,
+  "failedRequests": 12,
+  "failedBefore": 0
+ },
+ {
+  "platform": "Train tickets (Node.js, Java, Python)",
+  "done": "nothing is broken",
+  "truth": "",
+  "brokenAt": 1798504463.6556132,
+  "incidents": [],
+  "requests": 550,
+  "failedRequests": 0,
+  "failedBefore": 0
+ },
+ {
+  "platform": "Train tickets (Node.js, Java, Python)",
+  "done": "the booking service stops completely",
+  "truth": "booking",
+  "brokenAt": 1798504463.6715627,
+  "incidents": [
+   {
+    "title": "site: requests fail",
+    "seen": 1798504569.926812,
+    "at": "00:36:09",
+    "ended": 1798505413.2995834,
+    "causes": [
+     {
+      "service": "site",
+      "failure": "errors",
+      "confidence": "low"
+     }
+    ]
+   }
+  ],
+  "requests": 550,
+  "failedRequests": 545,
+  "failedBefore": 0
+ },
+ {
+  "platform": "Train tickets (Node.js, Java, Python)",
+  "done": "a new version of the booking service is slow (0.9 seconds longer)",
+  "truth": "booking",
+  "brokenAt": 1798504464.0405524,
+  "incidents": [
+   {
+    "title": "booking: answers are slow (1 more affected)",
+    "seen": 1798504569.9291694,
+    "at": "00:36:09",
+    "ended": 1798505413.3020205,
+    "causes": [
+     {
+      "service": "booking",
+      "failure": "slow",
+      "confidence": "medium"
+     }
+    ]
+   }
+  ],
+  "requests": 549,
+  "failedRequests": 3,
+  "failedBefore": 0
+ },
+ {
+  "platform": "Train tickets (Node.js, Java, Python)",
+  "done": "the mail service fails, but the customers do not notice it",
+  "truth": "mail",
+  "brokenAt": 1798504464.0447347,
+  "incidents": [
+   {
+    "title": "mail: requests fail",
+    "seen": 1798504569.9315717,
+    "at": "00:36:09",
+    "ended": 1798505413.3045268,
+    "causes": [
+     {
+      "service": "mail",
+      "failure": "errors",
+      "confidence": "medium"
+     }
+    ]
+   }
+  ],
+  "requests": 551,
+  "failedRequests": 0,
+  "failedBefore": 0
+ },
+ {
+  "platform": "Train tickets (Node.js, Java, Python)",
+  "done": "five times more visitors, and everything works",
+  "truth": "",
+  "brokenAt": 1798504464.0466568,
+  "incidents": [],
+  "requests": 2718,
+  "failedRequests": 0,
+  "failedBefore": 0
+ }
+]

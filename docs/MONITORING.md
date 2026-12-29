@@ -58,6 +58,8 @@ Synthetic data only, replayed minute by minute with [`lab/benchmark/detect.py`](
 | The real services of the [test shop](../lab/README.md), run without Docker, two faults one after the other | Failing payments: alert after 91 s. Slow stock service: alert after 178 s. Both times the right service, and one incident each. "Working again" came 6.5 minutes after the first fault had ended |
 | 6 healthy shops, 65 minutes each, some with many refused requests, warnings and slow requests | No incident |
 
+**Three different platforms** (fraud checker, food orders, train tickets) with real programs and 11 faults: 9 noticed, 6 causes right, no false alarm in 4 copies without a fault. [Full table](results/platform-test.md).
+
 Results of the new scenarios: [`detection-new.json`](../lab/benchmark/results/detection-new.json).
 
 ## Code changes from GitHub

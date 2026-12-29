@@ -252,7 +252,7 @@ With data from the app, as in the picture, the black box says "Likely cause" and
 | Click the black box | "Payment is where the trouble stops. Here is the evidence, and its configuration was changed just before." |
 
 **Likely questions**
-- *Does it work for other platforms?* Yes. We tested it with three different ones: a fraud checker, a food shop and ticket sales. No service name is built in.
+- *Does it work for other platforms?* Yes. We broke three different ones on purpose: a fraud checker, a food shop and ticket sales. AEGIS noticed 9 of 11 faults, named the right cause in 6, and raised no false alarm ([table](results/platform-test.md)). No service name is built in.
 - *Does AI draw this map?* No. Plain code builds it from the recorded calls, so it cannot be invented by the model.
 - *Is the black box the root cause?* It is a hint. The diagnosis is separate, and a person confirms it.
 - *Is this real data?* The two samples are synthetic and labelled "fixture". Use a freshly collected fault to show real data.
