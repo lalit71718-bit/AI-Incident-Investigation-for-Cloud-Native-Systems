@@ -204,7 +204,7 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 
 | Step | Minutes | Show | Say |
 |---|---|---|---|
-| 1 | 1 | Landing page | "When a cloud system breaks, engineers search logs by hand. An AI can guess fast, but it can also invent a cause. AEGIS shows proof for everything it says." |
+| 1 | 1 | Landing page: press **Replay the incident**. It plays a recorded run and needs no server | "When a cloud system breaks, engineers search logs by hand. An AI can guess fast, but it can also invent a cause. AEGIS shows proof for everything it says." |
 | 2 | 1 | Dashboard, tab **Platform confidence** | "First we are honest: this page shows what is proven and what is not." |
 | 3 | 1 | Telemetry page | "This is our test shop with four services. It sends logs, metrics and traces all the time. The data is synthetic, and the page says so." |
 | 4 | 1 | As the developer, page **Incident**: **Report a problem yourself** | "Payments in our shop have started to fail. AEGIS also notices this by itself; here a person reports it, so that you see every step." |

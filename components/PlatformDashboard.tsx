@@ -32,7 +32,7 @@ function Bar({ name, share, text, strong = false }: { name: string; share: numbe
     <>
       <dt className={`text-[15px] ${strong ? "font-bold" : ""}`}>{name}</dt>
       <dd className="flex min-w-0 items-center gap-3">
-        <span aria-hidden="true" className="relative h-4 min-w-0 flex-1 bg-ui-hover"><span className={`absolute inset-y-0 left-0 rounded-r-[2px] ${strong ? "bg-ui-inv" : "bg-ui-ink2"}`} style={{ width: `${share}%` }} /></span>
+        <span aria-hidden="true" className="relative h-4 min-w-0 flex-1 bg-ui-hover"><span className={`absolute inset-y-0 left-0 rounded-r-[2px] ${strong ? "bg-ui-brand" : "bg-ui-ink2"}`} style={{ width: `${share}%` }} /></span>
         <span className="figure w-14 shrink-0 text-right text-[15px] font-bold">{text}</span>
       </dd>
     </>

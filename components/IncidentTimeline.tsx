@@ -64,7 +64,7 @@ export function IncidentTimeline({ a, start }: { a: Analysis; start: string }) {
   );
 }
 
-const LOOK: Record<string, string> = { cause: "bg-ui-inv", direct: "bg-[var(--color-error)]", indirect: "bg-[var(--color-error)] opacity-60", possible: "bg-[var(--color-warning)]", separate: "bg-ui-ink2", ok: "bg-[var(--color-success)]", unknown: "bg-ui-ink2 opacity-50" };
+const LOOK: Record<string, string> = { cause: "bg-ui-brand", direct: "bg-[var(--color-error)]", indirect: "bg-[var(--color-error)] opacity-60", possible: "bg-[var(--color-warning)]", separate: "bg-ui-ink2", ok: "bg-[var(--color-success)]", unknown: "bg-ui-ink2 opacity-50" };
 
 /** The impact as text, for everybody who cannot or does not want to use the drawing. */
 export function ImpactList({ a }: { a: Analysis }) {

@@ -62,7 +62,7 @@ export function AuthForm() {
             role="tab"
             aria-selected={mode === m}
             onClick={() => { setMode(m); setError(null); }}
-            className={`min-h-11 flex-1 rounded-xl px-4 transition-colors ${mode === m ? "bg-[#050505] text-[#fbfaf6]" : "text-[rgba(5,5,5,0.68)] hover:bg-[rgba(5,5,5,0.06)]"}`}
+            className={`min-h-11 flex-1 rounded-xl px-4 transition-colors ${mode === m ? "bg-[#f6dff0] text-[#050505]" : "text-[rgba(5,5,5,0.68)] hover:bg-[rgba(5,5,5,0.06)]"}`}
           >
             {m === "login" ? "Sign in" : "Create account"}
           </button>
