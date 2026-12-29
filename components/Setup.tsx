@@ -66,7 +66,7 @@ export function Setup({ orgId, endpoint }: { orgId: string; endpoint: string }) 
         <>
           <section aria-label="Progress" className="panel p-6">
             <p className="text-sm font-semibold">{Object.values(done!).filter(Boolean).length} of 4 steps done</p>
-            <div className="mt-2 grid grid-cols-4 gap-1.5" aria-hidden="true">{Object.entries(done!).map(([k, on]) => <span key={k} className={`h-2.5 rounded-full ${on ? "bg-ui-inv" : "bg-ui-track"}`} />)}</div>
+            <div className="mt-2 grid grid-cols-4 gap-1.5" aria-hidden="true">{Object.entries(done!).map(([k, on]) => <span key={k} className={`h-2.5 rounded-full ${on ? "bg-ui-brand" : "bg-ui-track"}`} />)}</div>
             <p className="mt-3 text-sm" aria-live="polite">{coverage(state).text}</p>
           </section>
           <Step n={1} title="Your website" done={data.checks.length > 0}>

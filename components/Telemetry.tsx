@@ -288,7 +288,7 @@ export function TraceView({ api, id, tick, back = "All traces", onBack, onOpen }
           return (
             <li key={s.id} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_5rem_4rem] items-center gap-3">
               <span className="truncate" style={{ paddingLeft: Math.min(s.depth, 12) * 14 }} title={`${s.service}: ${s.name}`}>{s.status === "error" && <b>✕ </b>}<b>{s.service}</b> {s.name}{s.parentMissing && <i className={muted}> (caller not received)</i>}</span>
-              <span className="relative h-4 rounded bg-ui-hover" aria-hidden="true"><span className={`absolute inset-y-0 rounded ${s.status === "error" ? "bg-ui-brand" : "bg-ui-inv"}`} style={{ left: `${b.left}%`, width: `${b.width}%` }} /></span>
+              <span className="relative h-4 rounded bg-ui-hover" aria-hidden="true"><span className={`absolute inset-y-0 rounded ${s.status === "error" ? "bg-ui-brand" : "bg-ui-ink2"}`} style={{ left: `${b.left}%`, width: `${b.width}%` }} /></span>
               <span className="text-right">{ms(s.durationMs)}{s.status === "error" && <span className="sr-only">, error</span>}</span>
               <button type="button" className="underline" onClick={() => onOpen(s.id)}>original</button>
             </li>

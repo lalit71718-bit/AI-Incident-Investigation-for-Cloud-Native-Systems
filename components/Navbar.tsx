@@ -6,8 +6,8 @@ import { Logo } from "./Logo";
 
 const links = [
   { href: "/#walkthrough", label: "Example" },
-  { href: "/#overview", label: "Why AEGIS" },
   { href: "/#how", label: "How it works" },
+  { href: "/#proof", label: "Proof" },
   { href: "/#tests", label: "Tests and limits" },
 ];
 
@@ -29,7 +29,7 @@ export function Navbar() {
           {links.map((l) => <a key={l.href} href={l.href} className="rounded-lg px-3 py-2.5 text-[rgba(5,5,5,0.72)] transition-colors hover:bg-[rgba(5,5,5,0.06)] hover:text-[#050505]">{l.label}</a>)}
         </nav>
         <div className="flex items-center gap-2">
-          <Link href="/dashboard" className="btn-ink whitespace-nowrap px-3 py-2.5 text-sm sm:px-4">Open platform</Link>
+          <Link href="/dashboard" className="btn-secondary whitespace-nowrap px-3 py-2.5 text-sm sm:px-4">Open platform</Link>
           <button ref={toggle} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="mobile-nav" className="btn-secondary px-3.5 py-2.5 text-sm md:hidden">{open ? "Close" : "Menu"}</button>
         </div>
       </div>

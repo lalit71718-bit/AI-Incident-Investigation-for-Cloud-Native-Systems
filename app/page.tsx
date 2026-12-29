@@ -1,8 +1,8 @@
 import { WakeApi } from "@/components/WakeApi";
 import { Navbar } from "@/components/Navbar";
 import { Hero } from "@/components/Hero";
-import { Overview } from "@/components/Overview";
-import { PipelineSection } from "@/components/PipelineSection";
+import { Plan } from "@/components/landing/Plan";
+import { Records } from "@/components/landing/Records";
 import { GovernanceFooter } from "@/components/GovernanceFooter";
 
 export default function Home() {
@@ -11,8 +11,8 @@ export default function Home() {
       <WakeApi />
       <Navbar />
       <Hero />
-      <Overview />
-      <PipelineSection />
+      <Plan />
+      <Records />
       <GovernanceFooter />
     </main>
   );

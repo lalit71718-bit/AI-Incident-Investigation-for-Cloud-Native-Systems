@@ -70,7 +70,7 @@ const GLYPH: Record<ServiceId, string> = {
 
 type Look = { top: string; wall: string; edge: string; glyph: string };
 const PORCELAIN: Look = { top: "url(#p-top)", wall: "url(#p-wall)", edge: "rgba(255,255,255,.95)", glyph: "rgba(24,16,26,.42)" };
-const INK: Look = { top: "url(#p-ink)", wall: "url(#p-ink-wall)", edge: "rgba(255,255,255,.28)", glyph: "rgba(255,255,255,.5)" };
+const INK: Look = { top: "url(#p-ink)", wall: "url(#p-ink-wall)", edge: "rgba(255,255,255,.7)", glyph: "rgba(24,16,26,.55)" };
 const GHOST: Look = { top: "url(#p-ghost)", wall: "url(#p-ghost-wall)", edge: "rgba(255,255,255,.8)", glyph: "rgba(24,16,26,.24)" };
 
 const MARK: Record<Role, { sign: string; tone: string }> = {
@@ -111,8 +111,8 @@ export function ShopModel({ roles, damage, selected, play, onSelect }: { roles: 
         <defs>
           <linearGradient id="p-top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffffff" /><stop offset=".55" stopColor="#fbfaf7" /><stop offset="1" stopColor="#ece9e2" /></linearGradient>
           <linearGradient id="p-wall"><stop offset="0" stopColor="#c6c0b6" /><stop offset=".47" stopColor="#d5d0c7" /><stop offset=".55" stopColor="#ebe8e1" /><stop offset="1" stopColor="#ddd9d0" /></linearGradient>
-          <linearGradient id="p-ink" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#3b3140" /><stop offset=".45" stopColor="#1b141e" /><stop offset="1" stopColor="#0e0a10" /></linearGradient>
-          <linearGradient id="p-ink-wall"><stop offset="0" stopColor="#060407" /><stop offset=".47" stopColor="#0f0a11" /><stop offset=".56" stopColor="#2a2130" /><stop offset="1" stopColor="#191320" /></linearGradient>
+          <linearGradient id="p-ink" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f3a3e3" /><stop offset=".45" stopColor="#e765cf" /><stop offset="1" stopColor="#e048c4" /></linearGradient>
+          <linearGradient id="p-ink-wall"><stop offset="0" stopColor="#a02488" /><stop offset=".47" stopColor="#b8259b" /><stop offset=".56" stopColor="#d446b9" /><stop offset="1" stopColor="#c837ac" /></linearGradient>
           <linearGradient id="p-ghost" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f3f1ec" /><stop offset="1" stopColor="#e5e2da" /></linearGradient>
           <linearGradient id="p-ghost-wall"><stop offset="0" stopColor="#cfcac0" /><stop offset=".5" stopColor="#dcd8cf" /><stop offset="1" stopColor="#e4e0d8" /></linearGradient>
           <linearGradient id="p-plate" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fdfcfa" /><stop offset="1" stopColor="#efece5" /></linearGradient>
