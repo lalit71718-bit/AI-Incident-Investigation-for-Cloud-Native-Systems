@@ -53,7 +53,8 @@ def invitation(company: str, role: str, role_label: str, invited_by: str, email:
     """Subject and HTML. Tables and inline styles, because many mail programs ignore everything else."""
     c, r, by, to, url = (escape(x, quote=True) for x in (company, role_label, invited_by, email, link))
     row = '<tr><td style="padding:10px 0;border-bottom:1px solid #e6e1d2;font-size:14px;color:#5b594f;width:120px">{}</td><td style="padding:10px 0;border-bottom:1px solid #e6e1d2;font-size:15px;color:#050505;font-weight:bold;word-break:break-word">{}</td></tr>'
-    chat = f'<p style="margin:18px 0 0;font-size:14px;line-height:1.55;color:#5b594f">Get alerts at once: <a href="{escape(slack["link"], quote=True)}" style="color:#9b1c7f">join the Slack channel #{escape(slack["channel"])}</a>. You need to be in the Slack of {c}.</p>' if slack else ""
+    first = f'New in this Slack? <a href="{escape(slack["invite"], quote=True)}" style="color:#9b1c7f">Join it here</a> first.' if slack and slack.get("invite") else f"You need to be in the Slack of {c}."
+    chat = f'<p style="margin:18px 0 0;font-size:14px;line-height:1.55;color:#5b594f">Get alerts at once: <a href="{escape(slack["link"], quote=True)}" style="color:#9b1c7f">join the Slack channel #{escape(slack["channel"])}</a>. {first}</p>' if slack else ""
     html = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Join {c} on AEGIS</title></head>
 <body style="margin:0;padding:0;background:#ece8dc;font-family:Arial,Helvetica,sans-serif;color:#050505">

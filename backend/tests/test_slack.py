@@ -178,3 +178,25 @@ def test_secret_removed_while_connected_stops_nothing_else(app, net, sl, monkeyp
     net.mails.clear()
     assert alert(boss).status_code == 200 and len(net.mails) == 1
     assert boss.post("/api/monitoring/alerts/test").json()["results"][0]["ok"] is False
+
+
+JOIN = "https://join.slack.com/t/blue-slack/shared_invite/zt-1abc2def3-AbCdEf_gh~IJ"
+
+
+def test_the_invite_link_is_for_members_only(app, net, sl):  # noqa: F811
+    boss, other = person(app, "ana", "Blue Bakery"), person(app, "ben", "Rival & Co")
+    save = lambda c, v: c.patch("/api/monitoring/alerts", json={"slackInvite": v}).status_code  # noqa: E731
+    assert save(boss, JOIN) == 409  # no Slack yet
+    connect(boss)
+    for bad in ("https://evil.example.com/t/x/shared_invite/zt-1abc2def3", "javascript:alert(1)", JOIN + '"><b>', "http" + JOIN[5:], 5, ""):
+        assert save(boss, bad) == 400, bad
+    assert save(boss, JOIN) == 200
+    net.mails.clear()
+    dev = join(app, boss, "dev", "developer")
+    assert JOIN in net.mails[0]["htmlContent"] and dev.get("/api/monitoring").json()["alerts"]["slackGroup"]["invite"] == JOIN
+    assert save(dev, None) == 403 and JOIN not in other.get("/api/monitoring").text
+    connect(boss)
+    assert boss.get("/api/monitoring").json()["alerts"]["slackGroup"]["invite"] == JOIN  # the same Slack again
+    sl.team = {"id": "T2", "name": "New Slack"}
+    connect(boss)
+    assert boss.get("/api/monitoring").json()["alerts"]["slackGroup"]["invite"] is None  # the link belongs to the old one
