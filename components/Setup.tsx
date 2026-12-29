@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { makeApi } from "@/lib/api";
+import { fullAddress, makeApi } from "@/lib/api";
 import { coverage, doneSteps, type SetupState } from "@/lib/setupSteps";
 import { SlackGroup, type SlackState } from "./SlackGroup";
 import { TelemetrySetup } from "./TelemetrySetup";
+import { takenBy, WebsiteTaken, type Taken } from "./WebsiteTaken";
 
 type Data = { checks: { id: string; name: string; url: string }[]; canManage: boolean; alerts: SlackState };
 
@@ -26,6 +27,7 @@ export function Setup({ orgId, endpoint }: { orgId: string; endpoint: string }) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
+  const [taken, setTaken] = useState<Taken | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -41,13 +43,13 @@ export function Setup({ orgId, endpoint }: { orgId: string; endpoint: string }) 
   }, [load, api]);
 
   async function act(work: () => Promise<string>) {
-    setBusy(true); setError(""); setNote("");
-    try { setNote(await work()); await load(); } catch (e) { setError((e as Error).message); }
+    setBusy(true); setError(""); setNote(""); setTaken(null);
+    try { setNote(await work()); await load(); } catch (e) { const t = takenBy(e); if (t) setTaken(t); else setError((e as Error).message); }
     setBusy(false);
   }
   /** "shop.example.com" is enough; the name comes from the address. */
   const add = () => act(async () => {
-    const full = /^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`;
+    const full = fullAddress(url);
     let name = "Website";
     try { name = new URL(full).hostname.replace(/^www\./, "").slice(0, 80); } catch { /* the server explains what is wrong */ }
     await api.send("POST", "/api/monitoring/checks", { name, url: full });
@@ -79,6 +81,7 @@ export function Setup({ orgId, endpoint }: { orgId: string; endpoint: string }) 
                 <button type="submit" disabled={busy} className="btn-primary !px-4 !py-2 text-[13px] disabled:opacity-60">Add</button>
               </form>
             )}
+            {taken && <WebsiteTaken taken={taken} onClose={() => { setTaken(null); setUrl(""); }} />}
           </Step>
           <Step n={2} title="Your app" done={done!.telemetry}>
             <TelemetrySetup orgId={orgId} state={state} endpoint={endpoint} act={act} busy={busy} />

@@ -67,7 +67,7 @@ app.include_router(monitoring_routes.router)
 
 @app.exception_handler(AccessError)
 async def access_error(_: Request, e: AccessError):
-    return JSONResponse({"error": e.message, "code": e.code}, status_code=e.status)
+    return JSONResponse({**e.more, "error": e.message, "code": e.code}, status_code=e.status)
 
 
 def _lookup_user(token: str, fresh: bool):
