@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-export type PickerGroup = { title?: string; items: { id: string; label: string }[] };
+export type PickerGroup = { title?: string; items: { id: string; label: string; hint?: string }[] };
 
 /** One choice from a list. Our own list opens below the field; the one of the system lies over it and looks different on every computer. */
 export function Picker({ label, value, groups, onPick, disabled, className = "", icon, placeholder = "", required }: { label: string; value: string; groups: PickerGroup[]; onPick: (id: string) => void; disabled?: boolean; className?: string; icon?: ReactNode; placeholder?: string; required?: boolean }) {
@@ -60,7 +60,7 @@ export function Picker({ label, value, groups, onPick, disabled, className = "",
             {g.items.map((i) => (
               <div key={i.id} role="option" tabIndex={-1} aria-selected={i.id === value} data-value={i.id} onClick={() => pick(i.id)}
                 className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-medium text-ui-ink hover:bg-ui-hover focus:bg-ui-hover focus-visible:!outline-none">
-                <span className="min-w-0 flex-1 break-words">{i.label}</span>{i.id === value && <span aria-hidden="true">✓</span>}
+                <span className="min-w-0 flex-1 break-words">{i.label}{i.hint && <span className="block text-[13px] font-normal text-ui-ink2">{i.hint}</span>}</span>{i.id === value && <span aria-hidden="true">✓</span>}
               </div>
             ))}
           </div>

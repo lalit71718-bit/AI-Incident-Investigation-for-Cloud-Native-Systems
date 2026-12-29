@@ -2,7 +2,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 export type SessionUser = { id: string; email: string; name: string };
-export type OrgRef = { id: string; name: string; role: string };
+/** created and site help to tell companies with the same name apart; an older server does not send them. */
+export type OrgRef = { id: string; name: string; role: string; created?: string; site?: string | null };
 /** The company that is open, and what this person may do in it. The server checks every request again. */
 export type Org = OrgRef & { roleLabel: string; permissions: string[] };
 

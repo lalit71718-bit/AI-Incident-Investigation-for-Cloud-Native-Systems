@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import auth, body, db, guard, mail, repo, slack
+from . import auth, body, db, guard, live_checks, mail, repo, slack, websites
 from .tenancy import RANK, ROLES, AccessError, Ctx, current, require, set_cookie
 
 router = APIRouter(prefix="/api")
@@ -72,21 +72,42 @@ async def _tx(fn):
 
 # ---------- companies ----------
 
+def _name_is_free(conn, user_id: str | None, name: str, org_id: str) -> None:
+    """Nobody gets two companies with one name: in the list of companies they could not be told apart."""
+    if not user_id:
+        return
+    conn.execute("SELECT 1 FROM users WHERE id=%s FOR UPDATE", (user_id,))  # two attempts at the same moment: the second one waits and sees the first
+    same = conn.execute("""SELECT o.id,o.name,m.role,o.created_at,(SELECT c.url FROM live_checks c WHERE c.org_id=o.id ORDER BY c.created_at LIMIT 1) AS site
+                           FROM memberships m JOIN organizations o ON o.id=m.org_id WHERE m.user_id=%s AND lower(o.name)=lower(%s) AND o.id<>%s ORDER BY o.created_at""", (user_id, name, org_id)).fetchall()
+    if same:
+        raise AccessError(409, f"You already have a company called {same[0]['name']}. Open it, or use another name.", "name_taken",
+                          {"companies": [{"id": str(o["id"]), "name": o["name"], "role": o["role"], "created": o["created_at"].isoformat(), "site": o["site"]} for o in same]})
+
+
 @router.post("/orgs")
 async def create_org(request: Request):
+    """`website` may be left out. If it is already on AEGIS, no company is made and the answer says how to use the existing one."""
     user = _user(request)
     _limit(request, "org-create", 5, 30)
-    name = _name((await _body(request)).get("name"), "The company name")
+    b = await _body(request)
+    name = _name(b.get("name"), "The company name")
     if sum(1 for o in user["orgs"] if o["role"] == "owner") >= MAX_OWNED:
         raise _bad(f"One account can own at most {MAX_OWNED} companies.")
+    url = await websites.read(b["website"]) if b.get("website") not in (None, "") else None
     oid = str(uuid.uuid4())
 
     def work(conn):
+        conn.execute("SELECT 1 FROM users WHERE id=%s FOR UPDATE", (user["id"],))  # before the first INSERT, which would hold a weaker lock on the same row
         conn.execute("INSERT INTO organizations (id,name,created_by) VALUES (%s,%s,%s)", (oid, name, user["id"]))
         conn.execute("INSERT INTO memberships (org_id,user_id,role) VALUES (%s,%s,'owner')", (oid, user["id"]))
         repo.add_audit(conn, oid, None, "organization_created", f"Company created: {name}", actor=user["email"])
+        if url:
+            websites.add(conn, oid, user["id"], user["email"], websites.site(url)[:80], url)
+        _name_is_free(conn, user["id"], name, oid)  # last: a website that is taken says more
 
     await _tx(work)
+    if url:
+        live_checks.changed()
     auth.forget_user(user["id"])
     resp = JSONResponse({"org": {"id": oid, "name": name, "role": "owner"}}, status_code=201)
     set_cookie(resp, oid)
@@ -130,6 +151,7 @@ async def update_org(request: Request, ctx: Ctx = Depends(require("org:update"))
     name = _name((await _body(request)).get("name"), "The company name")
 
     def work(conn):
+        _name_is_free(conn, ctx.user_id, name, ctx.org_id)
         conn.execute("UPDATE organizations SET name=%s WHERE id=%s", (name, ctx.org_id))
         repo.add_audit(conn, ctx.org_id, None, "organization_updated", f"Company renamed from {ctx.org_name} to {name}", actor=ctx.email)
 
