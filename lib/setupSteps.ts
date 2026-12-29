@@ -43,6 +43,40 @@ export function start(l: Language, o: { way: Way; endpoint: string; key: string;
   ].join("\n");
 }
 
+/** auto: one command does everything. assistant: a text for Claude Code, Cursor or Copilot. hand: every command, for every language. */
+export type How = "auto" | "assistant" | "hand";
+export const HOWS: [How, string][] = [["auto", "One command (Node.js, Next.js)"], ["assistant", "My coding assistant does it"], ["hand", "By hand (every language)"]];
+
+type Target = { endpoint: string; key: string; environment: string };
+/** Two lines and no "&&", so that they also work in the terminals of Windows. */
+export const connectCommand = (site: string, o: Target) => `curl -fsSL ${site}/connect.mjs -o aegis-connect.mjs
+node aegis-connect.mjs --to ${o.endpoint} --as ${o.environment} --key ${o.key}`;
+
+/** The settings in the form of a .env file, which hosts take as a whole. The rest has good values in the helper of the command. */
+export const settings = (o: Target) => `OTEL_EXPORTER_OTLP_ENDPOINT=${o.endpoint}
+OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer%20${o.key}
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=${o.environment}`;
+
+export type Host = "here" | "render" | "vercel" | "other";
+export const HOSTS: [Host, string][] = [["here", "On this computer"], ["render", "Render"], ["vercel", "Vercel"], ["other", "Another server"]];
+export const PASTE: Record<Exclude<Host, "here">, { text: string; link?: string; last: string }> = {
+  render: { text: "Open your service on Render, then Environment. Click Add variable, choose Import from .env and paste the settings.", link: "https://dashboard.render.com/", last: "Save and deploy. The start command on Render must be: npm start" },
+  vercel: { text: "Open your project on Vercel, then Settings, then Environment Variables. Paste the settings into the field Key. Vercel makes one line of each.", link: "https://vercel.com/dashboard", last: "Save, then deploy again. This way is made for Next.js apps." },
+  other: { text: "Add the settings as environment variables of your app.", last: "Start the app again with: npm start" },
+};
+
+/** For a coding assistant. The key is not in it: an assistant sends what it reads to its maker. */
+export const assistantPrompt = (environment: string) => `Connect this app to AEGIS, a monitoring service that receives OpenTelemetry data (OTLP over HTTP, protobuf).
+
+1. Find every service in this project that runs on a server, and its language and start command.
+2. Add the official OpenTelemetry automatic instrumentation for that language, so that traces, metrics and logs are sent. For Next.js use @vercel/otel in the file instrumentation.ts. Do not change what the app does.
+3. Give every service its own short name in OTEL_SERVICE_NAME, for example "payment".
+4. Read the address and the key only from these environment variables: OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS, OTEL_EXPORTER_OTLP_PROTOCOL, OTEL_RESOURCE_ATTRIBUTES (deployment.environment.name=${environment}). I add their values myself. Do not ask me for the key, and never write it into the code or into git.
+5. Without these variables the app must start and work as before.
+6. Do not send passwords, tokens or data of customers in the telemetry.
+7. At the end, tell me in simple words what you changed, how I start the app, and where I add the four variables.`;
+
 export const collectorFile = (endpoint: string, environment: string) => `receivers:
   otlp:
     protocols:
