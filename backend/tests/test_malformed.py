@@ -12,7 +12,7 @@ PW, HOOK = "correct horse battery", "/api/webhooks/alertmanager"
 NOBODY = "00000000-0000-0000-0000-000000000009"
 ADDRESSES = [("POST", "/api/auth/signup"), ("POST", "/api/auth/login"), ("POST", "/api/orgs"), ("POST", "/api/orgs/switch"), ("POST", "/api/orgs/reopen"), ("PATCH", "/api/orgs/current"), ("PATCH", f"/api/orgs/members/{NOBODY}"),
              ("POST", "/api/orgs/invitations"), ("POST", "/api/invitations/preview"), ("POST", "/api/invitations/accept"), ("POST", "/api/incidents"), ("POST", "/api/investigate"),
-             ("POST", "/api/decisions"), ("POST", "/api/recovery"), ("POST", "/api/monitoring/checks"), ("PATCH", "/api/monitoring/alerts"), ("PATCH", "/api/monitoring/me"), ("PATCH", "/api/monitoring/detection"), ("POST", "/api/monitoring/slack/finish"), ("POST", "/api/telemetry/connections"), ("POST", "/api/incidents/INCIDENT/related/OTHER"),
+             ("POST", "/api/decisions"), ("POST", "/api/recovery"), ("POST", "/api/monitoring/checks"), ("PATCH", "/api/monitoring/alerts"), ("PATCH", "/api/monitoring/me"), ("PATCH", "/api/monitoring/detection"), ("POST", "/api/monitoring/rehearsal"), ("POST", "/api/monitoring/slack/finish"), ("POST", "/api/telemetry/connections"), ("POST", "/api/incidents/INCIDENT/related/OTHER"),
              ("POST", "/api/incidents/INCIDENT/remediation"), ("POST", f"/api/incidents/INCIDENT/remediation/{NOBODY}/decision"), ("POST", f"/api/incidents/INCIDENT/remediation/{NOBODY}/execute"), ("POST", HOOK)]
 LINES = "10:02:14 [log] cart: ERROR timeout\n10:02:15 [span] cart: Call = 2900"
 

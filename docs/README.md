@@ -12,6 +12,7 @@ Start with the [main README](../README.md). **Current** documents describe the a
 | [TELEMETRY_INVESTIGATIONS.md](TELEMETRY_INVESTIGATIONS.md) | Rule-based investigation: answers, impact, timeline, evidence, related incidents |
 | [AI_AGENT.md](AI_AGENT.md) | The AI agent: how it works, what it cannot do, results |
 | [MONITORING.md](MONITORING.md) | Live checks, automatic detection, code changes, alerts |
+| [FAILURE_REHEARSAL.md](FAILURE_REHEARSAL.md) | Would AEGIS find the cause? Pretend failures on a copy of the normal data, and how the predictions were checked |
 | [STAGE_3_REMEDIATION.md](STAGE_3_REMEDIATION.md) | Recommendation, approval, dry run, execution, recovery check, report |
 | [RELEASE_STORY.md](RELEASE_STORY.md) | The story for the demo: a bad release, an alert, the cause, the way back through Git and the pipeline |
 | [API.md](API.md) | All addresses of the backend and who may use them |

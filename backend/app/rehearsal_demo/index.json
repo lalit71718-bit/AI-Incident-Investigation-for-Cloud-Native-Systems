@@ -1,0 +1,92 @@
+[
+  {
+    "id": "gaps",
+    "name": "Dummy shop, with missing data",
+    "text": "A small food shop: menu, orders, payment and a database. Its calls do not say which service they go to, and there are no health readings.",
+    "recorded": "2026-12-29",
+    "normal": "gaps-normal",
+    "outside": [
+      "127.0.0.1:22006"
+    ],
+    "failures": [
+      {
+        "target": "payment",
+        "kind": "errors",
+        "recording": "gaps-payment-errors",
+        "what": "A new version of payment with a programming mistake was started."
+      },
+      {
+        "target": "payment",
+        "kind": "slow",
+        "recording": "gaps-payment-slow",
+        "what": "The bank behind payment took 2 seconds longer."
+      },
+      {
+        "target": "payment",
+        "kind": "down",
+        "recording": "gaps-payment-down",
+        "what": "The payment program was killed."
+      },
+      {
+        "target": "orders",
+        "kind": "down",
+        "recording": "gaps-orders-down",
+        "what": "The orders program was killed."
+      },
+      {
+        "target": "db:postgresql",
+        "kind": "down",
+        "recording": "gaps-database-down",
+        "what": "The connection to the database was cut."
+      }
+    ]
+  },
+  {
+    "id": "full",
+    "name": "Same dummy shop, with the data added",
+    "text": "The same shop after following the advice: calls name their service, connecting to the database is recorded, and every service has a health reading.",
+    "recorded": "2026-12-29",
+    "normal": "full-normal",
+    "outside": [
+      "127.0.0.1:22006"
+    ],
+    "failures": [
+      {
+        "target": "payment",
+        "kind": "errors",
+        "recording": "full-payment-errors",
+        "what": "A new version of payment with a programming mistake was started."
+      },
+      {
+        "target": "payment",
+        "kind": "slow",
+        "recording": "full-payment-slow",
+        "what": "The bank behind payment took 2 seconds longer."
+      },
+      {
+        "target": "payment",
+        "kind": "down",
+        "recording": "full-payment-down",
+        "what": "The payment program was killed."
+      },
+      {
+        "target": "orders",
+        "kind": "down",
+        "recording": "full-orders-down",
+        "what": "The orders program was killed."
+      },
+      {
+        "target": "menu",
+        "kind": "down",
+        "recording": "full-menu-down",
+        "what": "The menu program was killed."
+      },
+      {
+        "target": "db:postgresql",
+        "kind": "down",
+        "recording": "full-database-down",
+        "what": "The connection to the database was cut."
+      }
+    ]
+  }
+]

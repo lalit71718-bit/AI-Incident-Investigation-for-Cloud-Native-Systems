@@ -140,14 +140,7 @@ def read(org_id: str, incident_scope: dict | Scope, control: Control) -> Evidenc
             limit.start()
             try:
                 conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-                # Right after a large intake PostgreSQL has no statistics yet, expects a handful of rows and compares every row with every
-                # other one: measured with 60,000 spans, over 5 s instead of 0.2 s. Applies to this transaction only.
-                conn.execute("SET LOCAL enable_nestloop = off")
-                # A merge join can do the same inside one long trace: it matched only the trace, not the step (600 steps: 35 million pairs).
-                conn.execute("SET LOCAL enable_mergejoin = off")
-                # For the same reason it can think a query is worth compiling first. Measured: over 5 s of compiling for a query of 0.2 s.
-                conn.execute("SET LOCAL jit = off")
-                return _read(_Reader(conn, control), org_id, incident_scope)
+                return read_on(conn, org_id, incident_scope, control)
             finally:
                 limit.cancel()
                 control.done()
@@ -159,6 +152,18 @@ def read(org_id: str, incident_scope: dict | Scope, control: Control) -> Evidenc
         if control.cancelled:
             raise too_slow() from None
         raise
+
+
+def read_on(conn, org_id: str, incident_scope: dict | Scope, control: Control) -> EvidenceSet:
+    """The reading inside a transaction that the caller opened. The failure rehearsal reads its temporary copy this way."""
+    # Right after a large intake PostgreSQL has no statistics yet, expects a handful of rows and compares every row with every
+    # other one: measured with 60,000 spans, over 5 s instead of 0.2 s. Applies to this transaction only.
+    conn.execute("SET LOCAL enable_nestloop = off")
+    # A merge join can do the same inside one long trace: it matched only the trace, not the step (600 steps: 35 million pairs).
+    conn.execute("SET LOCAL enable_mergejoin = off")
+    # For the same reason it can think a query is worth compiling first. Measured: over 5 s of compiling for a query of 0.2 s.
+    conn.execute("SET LOCAL jit = off")
+    return _read(_Reader(conn, control), org_id, incident_scope)
 
 
 def _ref(r: dict) -> Ref:

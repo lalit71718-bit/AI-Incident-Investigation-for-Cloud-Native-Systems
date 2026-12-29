@@ -69,6 +69,8 @@ Rules and answers to senders: [TELEMETRY.md](TELEMETRY.md).
 | `POST /monitoring/slack/start`, `/monitoring/slack/finish` | Connect Slack: the address of Slack's page, and the answer (`code`, `state`) | manage |
 | `PATCH /monitoring/me` | `muted`: no alert emails for me | read |
 | `PATCH /monitoring/detection` | Automatic detection on or off (`watch`) for one `environment` and `source` | manage |
+| `GET /monitoring/rehearsal` | The newest failure rehearsal of the company (kept in memory only), the dummy shops, and the environments that send data | read |
+| `POST /monitoring/rehearsal` | Start one: `environment` and `source`, or `demo` (a dummy shop), and then `demo` with `real: true` to compare with the real failures. 409 `busy` | investigate |
 | `POST /monitoring/github`, `DELETE /monitoring/github/{id}` | Prepare a GitHub repository (the answer holds the address and, once, the secret) or remove it | manage |
 | `POST /webhooks/github/{id}` | For GitHub: `push` and `ping` | signature |
 | `GET /incidents/{incident}/agent`, `POST /incidents/{incident}/agent` | The newest report of the [AI agent](AI_AGENT.md); ask for a new one (answer 202, it runs in the background) | read; investigate |

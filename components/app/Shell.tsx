@@ -16,14 +16,14 @@ import { Logo } from "../Logo";
 import { SetupHint } from "@/components/SetupHint";
 import { OrgSwitcher } from "../OrgSwitcher";
 import { hrefOf, MENU, pageOf, PHASES } from "../workbench/pages";
-import { CompanyIcon, DashboardIcon, MonitoringIcon, MoonIcon, PageIcon, SearchIcon, SignOutIcon, SunIcon, TelemetryIcon } from "./icons";
+import { CompanyIcon, DashboardIcon, MonitoringIcon, MoonIcon, PageIcon, RehearsalIcon, SearchIcon, SignOutIcon, SunIcon, TelemetryIcon } from "./icons";
 
-export type Page = "dashboard" | "workbench" | "telemetry" | "monitoring" | "company" | "start";
+export type Page = "dashboard" | "workbench" | "telemetry" | "monitoring" | "rehearsal" | "company" | "start";
 type Entry = { label: string; href: string; icon: React.ReactNode; company?: boolean };
 const GROUPS: { title: string; items: Entry[] }[] = [
   { title: "", items: [{ label: "Dashboard", href: "/dashboard", icon: <DashboardIcon /> }] },
   ...PHASES.map((title) => ({ title, items: MENU.filter((p) => p.phase === title).map((p) => ({ label: p.label, href: hrefOf(p.id), icon: <PageIcon id={p.id} /> })) })),
-  { title: "Platform", items: [{ label: "Telemetry", href: "/telemetry", icon: <TelemetryIcon /> }, { label: "Monitoring", href: "/monitoring", icon: <MonitoringIcon />, company: true }, { label: "Company", href: "/company", icon: <CompanyIcon />, company: true }] },
+  { title: "Platform", items: [{ label: "Telemetry", href: "/telemetry", icon: <TelemetryIcon /> }, { label: "Monitoring", href: "/monitoring", icon: <MonitoringIcon />, company: true }, { label: "Rehearsal", href: "/rehearsal", icon: <RehearsalIcon />, company: true }, { label: "Company", href: "/company", icon: <CompanyIcon />, company: true }] },
 ];
 
 type Mode = "light" | "dark";

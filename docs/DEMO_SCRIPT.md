@@ -13,7 +13,7 @@ The menu is on the left; on a phone, it opens with the menu button. Every part o
 | Find the cause | **Investigation**, **Proof**, **AI agent** |
 | Decide and repair | **Your decision**, **Repair** |
 | Learn | **Similar incidents**, **Audit log** |
-| Platform | **Telemetry**, **Monitoring**, **Company** |
+| Platform | **Telemetry**, **Monitoring**, **Rehearsal**, **Company** |
 
 The button **Find the cause** is only on the pages Incident and Investigation. Timeline, AI agent, Repair and Similar incidents need data from the app: for a sample or pasted text they stay empty and say so. Pick light or dark with the moon or sun at the bottom of the menu, before the show. Pictures 08 and 15 to 18 in this document show the older look with the same content.
 
@@ -397,6 +397,20 @@ With data from the app, as in the picture, the black box says "Likely cause" and
 **Do not claim**
 - That the restart is proven to be the reason for the recovery, or that it repairs the reason behind the failure. If the fault comes back, AEGIS says "Not recovered", although the restart worked ([report of such a run](results/stage3/final/not-recovered.md)).
 - That other faults were repaired live. Only errors and once slowness in `payment-service` were tested.
+
+## Feature 8: failure rehearsal
+
+Works on the live site, needs no preparation and uses only dummy data. About three minutes. Do it once before the show: the free server may be asleep. Details: [FAILURE_REHEARSAL.md](FAILURE_REHEARSAL.md).
+
+1. Open **Rehearsal**. Say: "Every tool explains a failure after it happened. We ask before: if payment dies tomorrow, will we find it?"
+2. **Dummy shop, with missing data**, button **Rehearse**. The boxes fill one by one: 7 of 11 are green.
+3. Click the red box **payment / Stops completely**. AEGIS says that it would blame *orders*, which is wrong, and which data is missing. "It tested this advice."
+4. **Compare with the real failures**. "We really killed these programs and recorded it." 5 of 5 are the same, also the wrong answers.
+5. **Same dummy shop, with the data added**, **Rehearse**, then compare again. The red boxes are green, 10 of 11, and 6 of 6 real failures are as predicted.
+
+If a judge asks about the yellow box: nobody inside the shop calls the menu, so no request fails. AEGIS says that it does not know. The live check on **Monitoring** covers this case.
+
+Do not claim: that nobody in the world has this, that a green box is a promise, or that it was measured on a large system.
 
 ## Setting up a new company
 

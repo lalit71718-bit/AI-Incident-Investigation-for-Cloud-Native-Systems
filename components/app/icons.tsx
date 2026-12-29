@@ -5,6 +5,7 @@ const I = ({ d }: { d: string }) => <svg viewBox="0 0 20 20" width="18" height="
 export const DashboardIcon = () => <I d="M3 3.5h6v7H3zM11 3.5h6v4h-6zM11 9.5h6v7h-6zM3 12.5h6v4H3z" />;
 export const TelemetryIcon = () => <I d="M2.5 11h3l2-6 4 11 2.5-7 1 2h2.5" />;
 export const MonitoringIcon = () => <I d="M10 17s6.5-3.2 6.5-8V4.800L10 3 3.5 4.800V9c0 4.8 6.5 8 6.5 8zM7.3 9.800l2 2 3.5-3.8" />;
+export const RehearsalIcon = () => <I d="M3 3.5h5v5H3zM12 3.5h5v5h-5zM3 11.5h5v5H3zM12.5 14l1.700 1.700 3-3.400" />;
 export const CompanyIcon = () => <I d="M3.5 17V4.500h7V17M10.5 8.500h6V17M2.5 17h15M6 7.500h2M6 10.500h2M6 13.500h2M13 11.500h1.500M13 14h1.5" />;
 export const SearchIcon = () => <I d="M9 14.500a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM13 13l4 4" />;
 export const SunIcon = () => <I d="M10 13.200a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.400zM10 2.500v1.500M10 16v1.500M2.5 10H4M16 10h1.500M4.7 4.700l1 1M14.3 14.300l1 1M4.7 15.300l1-1M14.3 5.700l1-1" />;

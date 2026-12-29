@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import alerts, body, changes, db, detection, guard, live_checks, mail, repo, slack, telemetry_store, websites
+from . import alerts, body, changes, db, detection, guard, live_checks, mail, rehearsal, repo, slack, telemetry_store, websites
 from .org_routes import _bad, _name, _tx, _uuid
 from .tenancy import AccessError, Ctx, require
 
@@ -300,3 +300,39 @@ def incident_changes(incident_id: str, ctx: Ctx = Depends(require("read"))):
         if not repo.get_incident(conn, ctx.org_id, incident_id):
             raise _bad("Not found.", 404)
         return {"changes": changes.near(conn, ctx.org_id, incident_id), "connected": bool(conn.execute("SELECT 1 FROM code_sources WHERE org_id=%s LIMIT 1", (ctx.org_id,)).fetchone())}
+
+
+# ---------- failure rehearsal ----------
+
+@router.get("/monitoring/rehearsal")
+def rehearsal_state(ctx: Ctx = Depends(require("read"))):
+    with db.read() as conn:
+        rows = conn.execute("""SELECT DISTINCT environment, data_class AS source FROM telemetry_connections WHERE org_id=%s AND data_class <> 'historical' AND last_received_at IS NOT NULL ORDER BY 1, 2""", (ctx.org_id,)).fetchall()
+    return {"last": rehearsal.last(ctx.org_id), "demos": rehearsal.demos(), "environments": rows, "canRun": ctx.can("investigate")}
+
+
+@router.post("/monitoring/rehearsal")
+async def rehearsal_start(request: Request, ctx: Ctx = Depends(require("investigate"))):
+    """Pretend failures on a copy of the normal telemetry. Nothing is stored and nothing is broken."""
+    b = await body.read(request)
+    demo, env, source, real = b.get("demo"), b.get("environment"), b.get("source"), b.get("real", False)
+    if not isinstance(real, bool):
+        raise _bad("real must be true or false.")
+    if demo is not None:
+        if demo not in [d["id"] for d in rehearsal.demos()]:
+            raise _bad("Unknown dummy shop.")
+    elif real:
+        raise _bad("Only the dummy shop has recordings of real failures.")
+    elif not isinstance(env, str) or not isinstance(source, str) or not await run_in_threadpool(_sends, ctx.org_id, env, source):
+        raise _bad("Choose one of your environments that sends data.")
+    if wait := guard.limiter.check(f"rehearsal:{ctx.org_id}", 12, 600):
+        return JSONResponse({"error": f"Too many rehearsals. Try again in {wait} seconds."}, status_code=429, headers={"Retry-After": str(wait)})
+    r = rehearsal.start(ctx.org_id, env or "dummy-shop", source or "synthetic", demo, real)
+    if not r:
+        return JSONResponse({"error": "Another rehearsal is at work, or the predictions are not there any more. Please wait a moment, then start again.", "code": "busy"}, status_code=409)
+    return {"last": r}
+
+
+def _sends(org: str, env: str, source: str) -> bool:
+    with db.read() as conn:
+        return bool(conn.execute("SELECT 1 FROM telemetry_connections WHERE org_id=%s AND environment=%s AND data_class=%s AND data_class <> 'historical' LIMIT 1", (org, env, source)).fetchone())
