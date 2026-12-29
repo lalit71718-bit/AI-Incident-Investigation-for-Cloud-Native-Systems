@@ -120,7 +120,7 @@ def user_for_token(conn, token: str | None) -> dict | None:
         """SELECT u.id,u.email,u.display_name,s.expires_at,
                   (SELECT coalesce(json_agg(json_build_object('id',o.id,'name',o.name,'role',m.role,'created',o.created_at,
                       'site',(SELECT c.url FROM live_checks c WHERE c.org_id=o.id ORDER BY c.created_at LIMIT 1)) ORDER BY m.created_at, o.id), '[]'::json)
-                   FROM memberships m JOIN organizations o ON o.id = m.org_id WHERE m.user_id = u.id) AS orgs
+                   FROM memberships m JOIN organizations o ON o.id = m.org_id WHERE m.user_id = u.id AND o.closed_at IS NULL) AS orgs
            FROM sessions s JOIN users u ON u.id = s.user_id
            WHERE s.token_hash=%s AND s.expires_at > now()""",
         (_digest(token),),

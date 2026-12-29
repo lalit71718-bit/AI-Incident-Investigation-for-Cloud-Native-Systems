@@ -89,14 +89,14 @@ def write_failures(conn, org_id: str, connection_id: str | None = None, kind: st
 # ---------- keys ----------
 
 def all_keys(conn) -> dict[str, dict]:
-    """hash of the key -> connection, for all keys in use and those revoked lately."""
-    rows = conn.execute("SELECT token_hash,id,org_id,name,environment,data_class,revoked_at FROM telemetry_connections WHERE revoked_at IS NULL OR revoked_at > now() - interval '7 days'").fetchall()
+    """hash of the key -> connection, for all keys in use and those revoked lately. The keys of a closed company count as revoked until it is opened again."""
+    rows = conn.execute("SELECT c.token_hash,c.id,c.org_id,c.name,c.environment,c.data_class,coalesce(c.revoked_at,o.closed_at) AS revoked_at FROM telemetry_connections c JOIN organizations o ON o.id=c.org_id WHERE c.revoked_at IS NULL OR c.revoked_at > now() - interval '7 days'").fetchall()
     return {r.pop("token_hash"): {**r, "id": str(r["id"]), "org_id": str(r["org_id"])} for r in rows}
 
 
 def lock_connection(conn, token: str) -> dict | None:
     """The connection of this key as it is now. It cannot be revoked or get another key until the transaction ends."""
-    r = conn.execute("SELECT id,org_id,name,environment,data_class,revoked_at FROM telemetry_connections WHERE token_hash=%s FOR UPDATE", (digest(token),)).fetchone()
+    r = conn.execute("SELECT c.id,c.org_id,c.name,c.environment,c.data_class,coalesce(c.revoked_at,o.closed_at) AS revoked_at FROM telemetry_connections c JOIN organizations o ON o.id=c.org_id WHERE c.token_hash=%s FOR UPDATE OF c", (digest(token),)).fetchone()
     return r and {**r, "id": str(r["id"]), "org_id": str(r["org_id"])}
 
 

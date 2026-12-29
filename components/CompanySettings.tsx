@@ -1,6 +1,7 @@
 "use client";
 
 import { Select } from "@/components/app/Picker";
+import { ClosedCompanies } from "@/components/ClosedCompanies";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { makeApi } from "@/lib/api";
@@ -42,6 +43,7 @@ export function CompanySettings({ org }: { org: Org }) {
   const [invite, setInvite] = useState({ email: "", role: "sre" });
   const [sent, setSent] = useState<Sent | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [closing, setClosing] = useState(false);
   const can = (p: string) => (data?.org ?? org).permissions.includes(p);
 
   const load = useCallback(async () => {
@@ -177,6 +179,22 @@ export function CompanySettings({ org }: { org: Org }) {
               )}
             </section>
           )}
+
+          {can("org:close") && (
+            <section aria-labelledby="close" className="panel p-6">
+              <h2 id="close" className="font-display text-xl">Close company</h2>
+              <p className="mt-1 text-sm text-ui-ink2"><b className="text-ui-ink">{data.org.name}</b> disappears from the list of {data.members.length > 1 ? `all ${data.members.length} people` : "companies"}. Its website checks, alerts, app data and invitations stop. Nothing is deleted: an owner can open it again.</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {closing ? (
+                  <>
+                    <button type="button" disabled={busy} className={`btn-ink ${small}`} onClick={() => act(async () => { await api.send("POST", "/api/orgs/close"); window.location.assign("/dashboard"); }, "Company closed.")}>Yes, close {data.org.name}</button>
+                    <button type="button" disabled={busy} className={`btn-secondary ${small}`} onClick={() => setClosing(false)}>Cancel</button>
+                  </>
+                ) : <button type="button" disabled={busy} className={`btn-secondary ${small}`} onClick={() => setClosing(true)}>Close company</button>}
+              </div>
+            </section>
+          )}
+          <ClosedCompanies className="panel p-6" />
         </>
       )}
     </div>

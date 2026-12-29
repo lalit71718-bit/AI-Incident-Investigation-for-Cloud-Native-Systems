@@ -9,12 +9,12 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import auth, body, db, guard, live_checks, mail, repo, slack, websites
-from .tenancy import RANK, ROLES, AccessError, Ctx, current, require, set_cookie
+from . import auth, body, db, detection, guard, live_checks, mail, repo, slack, websites
+from .tenancy import ORIGINAL_ORG, RANK, ROLES, AccessError, Ctx, current, require, set_cookie
 
 router = APIRouter(prefix="/api")
 INVITE_DAYS = 7
-MAX_OWNED, MAX_PEOPLE = 10, 200  # against abuse; plan limits come later
+MAX_OWNED, MAX_CLOSED, MAX_PEOPLE = 10, 40, 200  # against abuse; plan limits come later
 
 
 def _bad(message: str, status: int = 400):
@@ -78,7 +78,7 @@ def _name_is_free(conn, user_id: str | None, name: str, org_id: str) -> None:
         return
     conn.execute("SELECT 1 FROM users WHERE id=%s FOR UPDATE", (user_id,))  # two attempts at the same moment: the second one waits and sees the first
     same = conn.execute("""SELECT o.id,o.name,m.role,o.created_at,(SELECT c.url FROM live_checks c WHERE c.org_id=o.id ORDER BY c.created_at LIMIT 1) AS site
-                           FROM memberships m JOIN organizations o ON o.id=m.org_id WHERE m.user_id=%s AND lower(o.name)=lower(%s) AND o.id<>%s ORDER BY o.created_at""", (user_id, name, org_id)).fetchall()
+                           FROM memberships m JOIN organizations o ON o.id=m.org_id WHERE m.user_id=%s AND lower(o.name)=lower(%s) AND o.id<>%s AND o.closed_at IS NULL ORDER BY o.created_at""", (user_id, name, org_id)).fetchall()
     if same:
         raise AccessError(409, f"You already have a company called {same[0]['name']}. Open it, or use another name.", "name_taken",
                           {"companies": [{"id": str(o["id"]), "name": o["name"], "role": o["role"], "created": o["created_at"].isoformat(), "site": o["site"]} for o in same]})
@@ -158,6 +158,74 @@ async def update_org(request: Request, ctx: Ctx = Depends(require("org:update"))
     await _tx(work)
     auth.forget_everyone()  # the name is part of every member's cached entry
     return {"org": {"id": ctx.org_id, "name": name}}
+
+
+# ---------- closing a company ----------
+# Closed: in nobody's list, no live checks, no alerts, no telemetry, no GitHub messages, no invitations. Everything stored stays, and an owner can open it again.
+
+def _changed(org_id: str) -> None:
+    from .telemetry_routes import keys  # it imports this file
+
+    auth.forget_everyone()
+    keys.forget()
+    detection.drop(org_id)
+    live_checks.changed()
+
+
+@router.post("/orgs/close")
+async def close_org(ctx: Ctx = Depends(require("org:close"))):
+    if ctx.org_id == ORIGINAL_ORG:
+        raise _bad("This is the first workspace of this server. It receives alerts from outside and cannot be closed.", 409)
+
+    def work(conn):
+        if conn.execute("SELECT count(*) AS n FROM memberships m JOIN organizations o ON o.id=m.org_id WHERE m.user_id=%s AND m.role='owner' AND o.closed_at IS NOT NULL", (ctx.user_id,)).fetchone()["n"] >= MAX_CLOSED:
+            raise _bad(f"One account can have at most {MAX_CLOSED} closed companies.", 409)
+        if not conn.execute("UPDATE organizations SET closed_at=now() WHERE id=%s AND closed_at IS NULL RETURNING 1", (ctx.org_id,)).fetchone():
+            raise _bad("This company is closed already.", 409)
+        repo.add_audit(conn, ctx.org_id, None, "organization_closed", f"Company closed: {ctx.org_name}", actor=ctx.email)
+
+    await _tx(work)
+    _changed(ctx.org_id)
+    return {"ok": True}
+
+
+@router.get("/orgs/closed")
+def closed_orgs(request: Request):
+    """The closed companies that this person owns and can open again."""
+    with db.read() as conn:
+        rows = conn.execute("""SELECT o.id,o.name,m.role,o.created_at,o.closed_at,(SELECT c.url FROM live_checks c WHERE c.org_id=o.id ORDER BY c.created_at LIMIT 1) AS site
+                               FROM memberships m JOIN organizations o ON o.id=m.org_id WHERE m.user_id=%s AND m.role='owner' AND o.closed_at IS NOT NULL ORDER BY o.closed_at DESC""", (_user(request)["id"],)).fetchall()
+    return {"companies": [{"id": str(o["id"]), "name": o["name"], "role": o["role"], "created": o["created_at"].isoformat(), "closed": o["closed_at"].isoformat(), "site": o["site"]} for o in rows]}
+
+
+@router.post("/orgs/reopen")
+async def reopen_org(request: Request):
+    user = _user(request)
+    _limit(request, "org-create", 5, 30)
+    oid = _uuid((await _body(request)).get("orgId"))
+    if sum(1 for o in user["orgs"] if o["role"] == "owner") >= MAX_OWNED:
+        raise _bad(f"One account can own at most {MAX_OWNED} companies.")
+
+    def work(conn):
+        conn.execute("SELECT 1 FROM users WHERE id=%s FOR UPDATE", (user["id"],))
+        o = conn.execute("""SELECT o.name,o.closed_at FROM organizations o JOIN memberships m ON m.org_id=o.id
+                            WHERE o.id=%s AND m.user_id=%s AND m.role='owner' AND o.closed_at IS NOT NULL FOR UPDATE OF o""", (oid, user["id"])).fetchone()
+        if not o:
+            raise _bad("Not found.", 404)
+        try:
+            _name_is_free(conn, user["id"], o["name"], oid)
+        except AccessError:
+            raise _bad(f"You have an open company called {o['name']}. Rename or close that one first.", 409) from None
+        lost = websites.reopen(conn, oid, o["closed_at"])
+        conn.execute("UPDATE organizations SET closed_at=NULL WHERE id=%s", (oid,))
+        repo.add_audit(conn, oid, None, "organization_reopened", f"Company opened again: {o['name']}" + (f". Used by another company now, so no longer checked: {', '.join(lost)}" if lost else ""), actor=user["email"])
+        return o["name"], lost
+
+    name, lost = await _tx(work)
+    _changed(oid)
+    resp = JSONResponse({"org": {"id": oid, "name": name, "role": "owner"}, "websitesLost": lost})
+    set_cookie(resp, oid)
+    return resp
 
 
 # ---------- members ----------
@@ -295,7 +363,7 @@ async def revoke_invitation(invitation_id: str, ctx: Ctx = Depends(require("memb
 def _open_invitation(conn, token) -> dict:
     r = conn.execute(
         """SELECT i.id,i.org_id,i.email,i.role,i.invited_by,o.name FROM invitations i JOIN organizations o ON o.id=i.org_id
-           WHERE i.token_hash=%s AND i.status='pending' AND i.expires_at > now() FOR UPDATE OF i""", (_digest(token),)).fetchone()
+           WHERE i.token_hash=%s AND i.status='pending' AND i.expires_at > now() AND o.closed_at IS NULL FOR UPDATE OF i""", (_digest(token),)).fetchone()
     if not r:
         raise _bad("This invitation is not valid any more. Ask for a new link.", 404)
     return r

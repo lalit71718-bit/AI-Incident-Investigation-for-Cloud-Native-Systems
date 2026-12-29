@@ -108,7 +108,7 @@ def to_slack(org_id: str, url: str | None, head: str, lines: list[str], to: Link
 def send(org_id: str, incident_id: str, head: str, lines: list[str], *, emails: bool = True, ask: str | None = None) -> None:
     """`ask`: the page where AEGIS suggests something. The message then has two links: one for the person who takes it, one for the suggestion."""
     with db.read() as conn:
-        s = conn.execute("SELECT o.name, coalesce(a.email_on, true) AS email_on, a.slack_url FROM organizations o LEFT JOIN alert_settings a ON a.org_id=o.id WHERE o.id=%s", (org_id,)).fetchone()
+        s = conn.execute("SELECT o.name, coalesce(a.email_on, true) AS email_on, a.slack_url FROM organizations o LEFT JOIN alert_settings a ON a.org_id=o.id WHERE o.id=%s AND o.closed_at IS NULL", (org_id,)).fetchone()
         people = conn.execute(
             """SELECT u.email FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.org_id=%s AND m.role = ANY(%s)
                AND NOT EXISTS (SELECT 1 FROM alert_mutes x WHERE x.org_id=m.org_id AND x.user_id=m.user_id) ORDER BY m.created_at LIMIT %s""", (org_id, list(ROLES), MAX_PEOPLE)).fetchall() if emails else []
