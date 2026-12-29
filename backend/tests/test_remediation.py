@@ -629,10 +629,14 @@ def test_another_company_sees_and_changes_nothing(shop):
 # ---------- recovery ----------
 
 def executed(a, minutes=7):
-    """As if the execution had been `minutes` ago, so that the window after it is over. The trouble goes on until then."""
+    """As if the execution had been `minutes` ago, so that the window after it is over. The trouble goes on until then.
+
+    Its time is counted from the test data (a.now), not from the clock. A request fails every 8 seconds, so the 5 minutes before the execution hold
+    37 or 38 failed ones, depending on where they begin: with the clock, the seconds that the steps above take decided it. Two seconds later than
+    the data puts the edges of the window between two requests, and it always holds 38 of 75."""
     q = ready(a)
     assert execute(a, a, q).status_code == 200
-    a.at = moment(0) - minutes * MIN
+    a.at = a.now + 2 * SEC - minutes * MIN
     a.sql("ALTER TABLE remediation_runs DISABLE TRIGGER USER; UPDATE remediation_runs SET started_at=%(t)s, ended_at=%(t)s::timestamptz + interval '4 seconds', deadline_at=%(t)s::timestamptz + interval '60 seconds' WHERE kind='execution' AND org_id='ORG'; ALTER TABLE remediation_runs ENABLE TRIGGER USER".replace("%(t)s", f"'{a.at.isoformat()}'"))
     a.sql("DELETE FROM telemetry_records WHERE org_id=%s AND ts >= %s", a.org, a.at)
     return q
