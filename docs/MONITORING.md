@@ -63,7 +63,7 @@ An owner or admin chooses **Connect a repository** on the Monitoring page and pa
 
 - Sent for critical and high incidents, whether a live check, the automatic detection, a person or Alertmanager reported them.
 - **Email:** every member of the company, at most 20 people per incident. The company can switch emails off; each person can stop their own. At most `AEGIS_ALERT_MAIL_PER_DAY` (150) for all companies, counted since the server started.
-- **Slack:** one channel per company, in the company's own Slack. An owner or admin chooses **Connect Slack** and allows AEGIS; AEGIS makes the channel `aegis-alerts` (or `aegis-alerts-[company]` if the name is taken), adds that person and shows everyone in the company a link to join. The link lets in only people who are in that Slack already. A company's incidents go only to its own channel.
+- **Slack:** one channel per company, in the company's own Slack. An owner or admin chooses **Connect Slack** and allows AEGIS; AEGIS makes the channel `aegis-alerts` (or `aegis-alerts-[company]` if the name is taken), adds that person and shows everyone in the company a link to join. The link lets in only people who are in that Slack already. For new people an owner or admin can paste Slack's own invite link once; members of the company then see **Join our Slack**, and it is in the invitation email. AEGIS cannot make that link, and Slack ends it after some time. A company's incidents go only to its own channel.
 - Without the button (see below) a webhook address can be pasted instead. It is a secret, and is stored in the database without encryption of its own.
 - **I'm on it** in the Workbench shows who works on an incident, and tells Slack once.
 - An alert that fails is not sent again. The reason is in the server log.

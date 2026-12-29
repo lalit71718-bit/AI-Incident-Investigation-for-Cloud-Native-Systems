@@ -25,6 +25,7 @@ from . import db, mail, repo
 log = logging.getLogger("aegis.slack")
 API = "https://slack.com/api/"
 SCOPES = "channels:manage,chat:write"
+INVITE = re.compile(r"https://join\.slack\.com/t/[a-z0-9-]{1,80}/shared_invite/[A-Za-z0-9_~-]{10,200}")  # what "Copy invite link" in Slack gives
 VALID_S = 900
 GONE = {"token_revoked", "token_expired", "account_inactive", "invalid_auth", "not_authed", "channel_not_found", "is_archived", "not_in_channel"}
 
@@ -145,7 +146,7 @@ def finish(org_id: str, company: str, code: str, who: str) -> dict:
         conn.execute(
             """INSERT INTO slack_connections (org_id,team_id,team_name,channel_id,channel_name,token,connected_by) VALUES (%s,%s,%s,%s,%s,%s,%s)
                ON CONFLICT (org_id) DO UPDATE SET team_id=excluded.team_id, team_name=excluded.team_name, channel_id=excluded.channel_id, channel_name=excluded.channel_name,
-               token=excluded.token, connected_by=excluded.connected_by, connected_at=now()""",
+               token=excluded.token, invite=CASE WHEN slack_connections.team_id=excluded.team_id THEN slack_connections.invite END, connected_by=excluded.connected_by, connected_at=now()""",
             (org_id, team["id"], str(team.get("name") or "Slack")[:80], *channel, _box().encrypt(token.encode()).decode(), who))
         conn.execute("UPDATE alert_settings SET slack_url=NULL WHERE org_id=%s", (org_id,))  # one place only, or every alert would come twice
         repo.add_audit(conn, org_id, None, "alerts_changed", f"Slack connected for alerts: channel {channel[1]}", actor=who)
@@ -158,8 +159,8 @@ def link(team: str, channel: str) -> str:
 
 
 def group(conn, org_id: str) -> dict | None:
-    r = conn.execute("SELECT team_id,team_name,channel_id,channel_name FROM slack_connections WHERE org_id=%s AND token IS NOT NULL", (org_id,)).fetchone()
-    return {"channel": r["channel_name"], "team": r["team_name"], "link": link(r["team_id"], r["channel_id"])} if r else None
+    r = conn.execute("SELECT team_id,team_name,channel_id,channel_name,invite FROM slack_connections WHERE org_id=%s AND token IS NOT NULL", (org_id,)).fetchone()
+    return {"channel": r["channel_name"], "team": r["team_name"], "link": link(r["team_id"], r["channel_id"]), "invite": r["invite"]} if r else None
 
 
 def post(org_id: str, head: str, lines: list[str], to: str | None = None) -> tuple[bool, str] | None:

@@ -108,14 +108,17 @@ async def remove_check(check_id: str, ctx: Ctx = Depends(require("telemetry:mana
 
 @router.patch("/monitoring/alerts")
 async def change_alerts(request: Request, ctx: Ctx = Depends(require("telemetry:manage"))):
-    """`email`: on or off for the company. `slackUrl`: a new address, or null to disconnect."""
+    """`email`: on or off for the company. `slackUrl`: a new address, or null to disconnect. `slackInvite`: Slack's link for new members, or null."""
     b = await body.read(request)
     if "email" in b and not isinstance(b["email"], bool):
         raise _bad("email must be true or false.")
     url = b.get("slackUrl")
     if url is not None and not (isinstance(url, str) and alerts.SLACK.fullmatch(url := url.strip())):
         raise _bad("This is not a Slack webhook address. It begins with https://hooks.slack.com/services/.")
-    if "email" not in b and "slackUrl" not in b:
+    invite = b.get("slackInvite")
+    if invite is not None and not (isinstance(invite, str) and slack.INVITE.fullmatch(invite := invite.strip())):
+        raise _bad("This is not an invite link of Slack. It begins with https://join.slack.com/t/.")
+    if not {"email", "slackUrl", "slackInvite"} & set(b):
         raise _bad("Nothing to change.")
 
     def work(conn):
@@ -132,6 +135,10 @@ async def change_alerts(request: Request, ctx: Ctx = Depends(require("telemetry:
             conn.execute("UPDATE alert_settings SET slack_url=%s, updated_by=%s, updated_at=now() WHERE org_id=%s", (url, who, ctx.org_id))
             conn.execute("UPDATE slack_connections SET token=NULL WHERE org_id=%s", (ctx.org_id,))  # a pasted address replaces the button, and null means no Slack at all
             repo.add_audit(conn, ctx.org_id, None, "alerts_changed", "Slack connected for alerts" if url else "Slack disconnected", actor=ctx.email)
+        if "slackInvite" in b:
+            if not conn.execute("UPDATE slack_connections SET invite=%s WHERE org_id=%s AND token IS NOT NULL RETURNING 1", (invite, ctx.org_id)).fetchone():
+                raise HTTPException(409, "Connect Slack first.")
+            repo.add_audit(conn, ctx.org_id, None, "alerts_changed", "Slack invite link saved for the members" if invite else "Slack invite link removed", actor=ctx.email)
 
     await _tx(work)
     return {"ok": True}
