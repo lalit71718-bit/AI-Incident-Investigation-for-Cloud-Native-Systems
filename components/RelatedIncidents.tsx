@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/app/Picker";
 import { useCallback, useEffect, useState } from "react";
 import type { makeApi } from "@/lib/api";
 import { RELATION, utc, type Compared, type Related, type RelatedList, type RelReason } from "@/lib/workbenchView";
@@ -117,7 +118,7 @@ export function RelatedIncidents({ api, incident, others, canDecide, role, tick,
       <Card title="Compare with any other incident" note="The comparison is only shown. Nothing is saved." aria-label="Compare">
         {others.length ? (
           <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); compare(); }}>
-            <label className="min-w-[14rem] flex-1 text-sm font-semibold">Other incident<select required value={other} onChange={(e) => { setOther(e.target.value); setCompared(null); }} className="mt-1.5 min-h-11 w-full min-w-0 rounded-lg border border-ui-line2 bg-ui-field px-3 py-2 text-[15px] font-normal outline-none focus:ring-2 focus:ring-ui-focus"><option value="" disabled>Choose</option>{others.map((o) => <option key={o.id} value={o.id}>{o.title} ({utc(o.scope!.start)})</option>)}</select></label>
+            <Select label="Other incident" required value={other} onChange={(id) => { setOther(id); setCompared(null); }} placeholder="Choose" options={others.map((o) => [o.id, `${o.title} (${utc(o.scope!.start)})`])} className="min-w-[14rem] flex-1 text-sm font-semibold" />
             <button type="submit" disabled={busy || !other} className="btn-secondary !min-h-11 text-sm">Compare</button>
           </form>
         ) : <p className={`text-[15px] ${muted}`}>There is no other incident to compare with.</p>}

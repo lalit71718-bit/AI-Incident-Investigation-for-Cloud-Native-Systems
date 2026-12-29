@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/app/Picker";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { makeApi } from "@/lib/api";
 import { evidenceSize } from "@/lib/telemetryView";
@@ -148,8 +149,7 @@ export function SavedEvidence({ saved, cited, about }: { saved: SavedRun; cited:
       </Card>
       {content && (
         <Card title={tab === "*" ? `Behind the cause${about ? `: ${about}` : ""}` : tabs.find((t) => t.key === tab)?.label ?? "Evidence"} note="Select an item to see its values, its checksum and the original record." flush
-          action={<label className="flex items-center gap-2 text-sm font-medium">Service
-            <select value={service} onChange={(e) => { setService(e.target.value); setMany(FIRST); }} className="h-9 rounded-lg border border-ui-line2 bg-ui-field px-2 text-sm font-medium outline-none focus:ring-2 focus:ring-ui-focus"><option value="">All</option>{services.map((s) => <option key={s}>{s}</option>)}</select></label>}>
+          action={services.length > 1 && <Select quiet label="Service" value={service} onChange={(s) => { setService(s); setMany(FIRST); }} options={[["", "All services"], ...services.map((s) => [s, s] as const)]} className="w-56 max-w-full" />}>
           <div className="grid lg:grid-cols-[15rem_minmax(0,1fr)]">
             <div role="group" aria-label="Kind of evidence" className="no-scrollbar flex gap-1 overflow-x-auto border-ui-line p-3 max-lg:border-b lg:flex-col lg:border-r">
               {[...(cited.length ? [{ key: "*", label: "Behind the cause", rows: cited as unknown[] }] : []), ...tabs].map((t) => (
