@@ -113,7 +113,7 @@ def _make_channel(token: str, company: str) -> tuple[str, str]:
     raise SlackError("name_taken")
 
 
-def _text(head: str, lines: list[str], to: str | None) -> dict:
+def _text(head: str, lines: list[str], to) -> dict:
     from .alerts import message
     return message(head, lines, to)
 
@@ -163,7 +163,7 @@ def group(conn, org_id: str) -> dict | None:
     return {"channel": r["channel_name"], "team": r["team_name"], "link": link(r["team_id"], r["channel_id"]), "invite": r["invite"]} if r else None
 
 
-def post(org_id: str, head: str, lines: list[str], to: str | None = None) -> tuple[bool, str] | None:
+def post(org_id: str, head: str, lines: list[str], to=None) -> tuple[bool, str] | None:
     """None: this company has not used the button."""
     with db.read() as conn:
         r = conn.execute("SELECT channel_id,token FROM slack_connections WHERE org_id=%s AND token IS NOT NULL", (org_id,)).fetchone()

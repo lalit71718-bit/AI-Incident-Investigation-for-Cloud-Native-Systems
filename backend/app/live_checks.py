@@ -23,7 +23,7 @@ from urllib.parse import urlsplit
 import httpx
 from starlette.concurrency import run_in_threadpool
 
-from . import alerts, db, repo
+from . import alerts, db, repo, urgent
 from .core import parse_telemetry_text, redact, redact_items
 from .investigate import investigate
 
@@ -208,7 +208,9 @@ async def step(c: Check, r: Result) -> None:
         new = await run_in_threadpool(_open, c)
         c.down = True
         if new:
-            alerts.later(alerts.send, c.org, new[0], f"Critical: {new[1]}", [f"Address: {c.url}", f"Failed {c.fails} times in a row since {c.recent[-min(c.fails, len(c.recent))].at:%H:%M} UTC.", "Nobody is working on it yet. Open it and choose \"I'm on it\"."])
+            since, said = c.recent[-min(c.fails, len(c.recent))].at, c.recent[-1].said
+            text = [f"Address: {c.url}", *urgent.lines([f"The website failed {c.fails} checks in a row since {since:%H:%M} UTC."], urgent.website(said), [], urgent.CHECK["website"], [])]
+            alerts.later(lambda: alerts.send(c.org, new[0], f"URGENT: The website does not open: {c.name}", text, ask="/investigation"))
     elif c.down and c.good >= GOOD:
         done = await run_in_threadpool(_close, c)
         c.down = False

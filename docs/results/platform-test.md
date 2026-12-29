@@ -31,6 +31,22 @@ Fifteen copies ran at the same time, each as its own company: 36 minutes of norm
 | Train tickets | Mail fails, customers do not notice | 1 min 45 s | mail: requests fail | Yes |
 | All three | Nothing broken (3 copies), five times more visitors (1 copy) | | nothing | Yes |
 
+The table is the first try and stays as it was.
+
+## After the improvements
+
+After this test the detection learned to notice refused sign-ins and to name a service or database that its callers cannot reach. Then the **recorded data of the same run** was replayed through the new rules. The rules were written with this data in view, so this is **no blind test** and no new measurement of accuracy.
+
+| | First try | Replay |
+|---|---|---|
+| Noticed | 9 of 11 | 10 of 11 (2 of 100 failing payments are still missed) |
+| Right part named in the message | 7 of 11 | 10 of 11 |
+| Cause also named, not left open | 6 of 11 | 8 of 11 (open: the stopped backend and the sign-in fault) |
+| Message sent | after about 1 min 46 s, the stopped backend after 5 min 48 s | after 33 to 103 s, the sign-in fault after 2 min 47 s, the stopped backend after 3 min 40 s |
+| False alarms in 4 copies without a fault | 0 | 0 |
+
+The replay counts data as arrived 10 seconds after it happened. The investigation page was not changed: for booking and PostgreSQL it still names the service in front of them.
+
 ## Why the misses happened
 
 - **Sign-in key:** the backend answers "please sign in" (401). AEGIS does not count answers 400 to 499 as failures, because wrong passwords and wrong addresses are normal.

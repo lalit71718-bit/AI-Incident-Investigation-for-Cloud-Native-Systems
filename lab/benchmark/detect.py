@@ -86,7 +86,7 @@ def main() -> None:
     web_app.DATA_DIR = pathlib.Path("/nonexistent")
     sent: list = []
     alerts.later = lambda f, *a: f(*a)
-    alerts.send = lambda org, iid, head, lines, emails=True: sent.append((head, lines))
+    alerts.send = lambda org, iid, head, lines, emails=True, ask=None: sent.append((head, lines))
 
     async def nobody():
         pass
@@ -121,7 +121,7 @@ def main() -> None:
                     if detection.known(*k).incident and opened is None:
                         opened = t + 7
                 mine = [i for i in web.get("/api/investigate", headers=h).json()["incidents"] if i["source"] == "submitted"]
-                causes = sorted({x.split(": ", 1)[1].split(" (")[0].replace("the database ", "db:") for _, lines in sent for x in lines if x.startswith("Suspected cause: ")})
+                causes = sorted({("db:" + c[13:].lower().replace("sql server", "mssql")) if (c := x.split(": ", 1)[1].split(" (")[0]).startswith("the database ") else c for _, lines in sent for x in lines if x.startswith("Suspected cause: ")})
                 rows.append({"id": s["id"], "faults": [f"{f['service']} {f['kind']}" for f in s["faults"]], "wanted": sorted(c["service"] for c in s["expected"]["causes"]), "opened_after_s": opened, "incidents": [f"{i['severity']}: {i['title']}" for i in mine], "causes": causes,
                              "messages": [m[0] for m in sent], "looks": looks, "slowest_look_s": round(slowest, 2)})
                 if a.agent and mine:

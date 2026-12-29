@@ -19,7 +19,7 @@ def shop(app, monkeypatch, test_db_url, request):  # noqa: F811
     s = type("Shop", (), {})()
     s.sent, s.url, s.at = [], test_db_url, moment(90)
     monkeypatch.setattr(alerts, "later", lambda fn, *a: fn(*a))
-    monkeypatch.setattr(alerts, "send", lambda org, iid, head, lines, emails=True: s.sent.append((head, lines, emails)))
+    monkeypatch.setattr(alerts, "send", lambda org, iid, head, lines, emails=True, ask=None: s.sent.append((head, lines, emails)))
     s.source = getattr(request, "param", "live")
     detection.forget()
     s.boss = person(app, "ana", "Blue Bakery")
@@ -82,7 +82,7 @@ def test_failures_open_one_incident_name_the_service_and_close_it(shop):
     (i,) = incidents(shop)
     assert i["title"] == f"{NAMES['below']}: requests fail (2 more affected)" and i["severity"] in ("high", "critical") and i["scope"]["end"] is None
     head, lines, emails = shop.sent[0]
-    assert head.endswith(i["title"]) and emails and lines[0] == "Environment: staging"
+    assert head == f"URGENT: Server errors in {NAMES['below']}" and emails and lines[0] == "Environment: staging"
     assert any(x.startswith(f"Suspected cause: {NAMES['below']} (errors)") for x in lines)
     for m in range(3, 9):
         assert shop.look(m).said == "trouble"

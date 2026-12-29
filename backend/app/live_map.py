@@ -21,16 +21,15 @@ LATE = timedelta(seconds=90)  # the caller's own step can arrive after the step 
 MAX_SPANS, KEEP_S, MAX_KEPT = 60_000, 10, 200
 FAILS, SHARE, REQUESTS = detection.FAILS, detection.FAIL_SHARE, 20
 VISITORS = "visitors"
-UNMEASURED = {"health": "not reachable", "crash": "crashed", "silent": "no data", "memory": "memory full", "logs": "many errors", "cpu": "CPU high"}  # most serious first
+UNMEASURED = {"health": "not reachable", "gone": "not reachable", "crash": "crashed", "signin": "sign-in fails", "silent": "no data", "memory": "memory full", "logs": "many errors", "cpu": "CPU high"}  # most serious first
 
-_PORT = "coalesce(r.attributes->>'server.port', r.attributes->>'net.peer.port', substring(coalesce(r.attributes->>'url.full', r.attributes->>'http.url') FROM '^[a-z]+://[^/?#]*:([0-9]{1,5})'))"
 _MS = "percentile_cont(0.95) WITHIN GROUP (ORDER BY dur)"
 _COUNTS = f"""count(*) AS n, count(*) FILTER (WHERE fresh) AS now, count(*) FILTER (WHERE fresh AND failed) AS bad, count(*) FILTER (WHERE NOT fresh) AS before, max(ts) AS last,
               {_MS} FILTER (WHERE fresh AND NOT failed) AS ms, {_MS} FILTER (WHERE NOT fresh AND NOT failed) AS usual"""
 _QUERY = f"""
 WITH s AS MATERIALIZED (
   SELECT r.trace_id, r.span_id, r.parent_span_id, r.service, r.ts, r.duration_ms AS dur, coalesce({FAILED}, false) AS failed, coalesce(r.attributes->>'span.kind', '') AS kind,
-         coalesce(r.attributes->>'db.system.name', r.attributes->>'db.system') AS db, r.attributes->>'messaging.system' AS queue, coalesce({PEER}, r.attributes->>'net.peer.name') AS host, {_PORT} AS port, r.ts >= %(fresh)s AS fresh
+         coalesce(r.attributes->>'db.system.name', r.attributes->>'db.system') AS db, r.attributes->>'messaging.system' AS queue, coalesce({PEER}, r.attributes->>'net.peer.name') AS host, {detection.PORT} AS port, r.ts >= %(fresh)s AS fresh
   FROM telemetry_records r WHERE r.org_id=%(org)s AND r.kind='span' AND r.environment=%(env)s AND r.data_class=%(cls)s AND r.ts >= %(from)s AND r.ts < %(at)s ORDER BY r.ts DESC LIMIT {MAX_SPANS}),
 j AS MATERIALIZED (
   SELECT s.*, p.span_id IS NOT NULL AS known, p.service AS caller, p.kind AS ckind, p.db AS cdb, p.host AS chost, p.port AS cport, p.failed AS cfailed, p.dur AS cdur
