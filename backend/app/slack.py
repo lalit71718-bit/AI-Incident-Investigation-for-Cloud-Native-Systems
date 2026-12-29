@@ -56,10 +56,13 @@ def _sign(secret: str, text: str) -> str:
 
 
 def start(org_id: str, user_id: str | None) -> str:
-    """The address of Slack's own page where the person allows AEGIS. The signed state ties the answer to this person and company."""
+    """The address of Slack's own page where the person allows AEGIS. The signed state ties the answer to this person and company.
+    A Slack that was connected before is named, so that Slack opens it directly. That is only a wish: finish() looks which one it became."""
     cid, secret, back = _need()
     text = f"{org_id}.{user_id or ''}.{int(time.time()) + VALID_S}"
-    return "https://slack.com/oauth/v2/authorize?" + urlencode({"client_id": cid, "scope": SCOPES, "redirect_uri": back, "state": f"{text}.{_sign(secret, text)}"})
+    with db.read() as conn:
+        old = conn.execute("SELECT team_id FROM slack_connections WHERE org_id=%s", (org_id,)).fetchone()
+    return "https://slack.com/oauth/v2/authorize?" + urlencode({"client_id": cid, "scope": SCOPES, "redirect_uri": back, "state": f"{text}.{_sign(secret, text)}"} | ({"team": old["team_id"]} if old else {}))
 
 
 def check_state(state: str, org_id: str, user_id: str | None) -> None:
