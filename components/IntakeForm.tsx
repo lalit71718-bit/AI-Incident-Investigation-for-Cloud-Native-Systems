@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/app/Picker";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { makeApi } from "@/lib/api";
@@ -68,18 +69,14 @@ export function IntakeForm({ api, stored, onSaved }: { api: ReturnType<typeof ma
       <label className="block font-medium">Alerts (one per line)
         <textarea required rows={3} value={form.alerts} onChange={set("alerts")} className={field} />
       </label>
-      {stored && <label className="block font-medium">How serious is it?
-        <select value={form.severity} onChange={set("severity")} className={field}><option value="">Not known</option>{["Critical", "High", "Medium", "Low"].map((s) => <option key={s} value={s.toLowerCase()}>{s}</option>)}</select>
-      </label>}
+      {stored && <Select label="How serious is it?" value={form.severity} onChange={(severity) => setForm({ ...form, severity })} options={[["", "Not known"], ["critical", "Critical"], ["high", "High"], ["medium", "Medium"], ["low", "Low"]]} className="font-medium" />}
       {paste ? <>
         <label className="block font-medium">Telemetry (optional)
           <textarea rows={5} placeholder="10:02:14 [log] paymentservice: ERROR upstream timeout&#10;10:03 [metric] paymentservice: p95_latency_ms = 2890" value={form.telemetryText} onChange={set("telemetryText")} className={`${field} font-mono-ui text-xs`} />
         </label>
         <p className="text-xs text-ui-ink2">Format: <code>[HH:MM:SS ][kind] service: text [= number]</code>, kind is log, metric, span or event. Known secrets are hidden first. What you save is stored in this demo&apos;s database, and when the model is used it is sent to Google Gemini on a free tier, where inputs may be used by Google to improve its products. Do not paste real, client or employer data.</p>
       </> : <>
-        <label className="block font-medium">Environment and kind of data
-          <select required value={form.target} onChange={set("target")} className={field}><option value="" disabled>{targets === null ? "Loading…" : "Choose"}</option>{targets?.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select>
-        </label>
+        <Select label="Environment and kind of data" required value={form.target} onChange={(target) => setForm({ ...form, target })} placeholder={targets === null ? "Loading…" : "Choose"} options={(targets ?? []).map((t) => [t.value, t.label])} className="font-medium" />
         {targets?.length === 0 && <p role="note" className="text-xs font-semibold">No data has arrived yet. <Link href="/start" className="underline">Connect your app</Link> or paste text.</p>}
         <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
           <label className="block font-medium">Began<input required type="datetime-local" step={1} value={form.start} onChange={set("start")} className={field} /><InUtc time={form.start} /></label>

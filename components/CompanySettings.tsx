@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/app/Picker";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { makeApi } from "@/lib/api";
@@ -117,10 +118,8 @@ export function CompanySettings({ org }: { org: Org }) {
                     <span className="min-w-0 break-words"><b>{m.name}</b>{me && " (you)"}<br /><span className="text-xs text-ui-ink2">{m.email}</span></span>
                     <span className="flex flex-wrap items-center gap-2">
                       {mayChange(m.role) ? (
-                        <select aria-label={`Role of ${m.name}`} disabled={busy} value={m.role} className={field}
-                          onChange={(e) => { const role = e.target.value; act(() => api.send("PATCH", `/api/orgs/members/${m.id}`, { role }), `${m.name} is now ${label(role)}.`); }}>
-                          {data.roles.filter((r) => r.canGive).map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-                        </select>
+                        <Select quiet label={`Role of ${m.name}`} disabled={busy} value={m.role} className="w-52" options={data.roles.filter((r) => r.canGive).map((r) => [r.id, r.label])}
+                          onChange={(role) => { act(() => api.send("PATCH", `/api/orgs/members/${m.id}`, { role }), `${m.name} is now ${label(role)}.`); }} />
                       ) : <span className="badge">{label(m.role)}</span>}
                       {(me || mayChange(m.role)) && (removing === m.id ? (
                         <>
@@ -144,11 +143,7 @@ export function CompanySettings({ org }: { org: Org }) {
                 deliver("/api/orgs/invitations", invite, "Invitation created.", () => setInvite({ ...invite, email: "" }));
               }}>
                 <label className="max-w-full text-sm font-medium">Email<br /><input type="email" required value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} className={`${field} mt-1 w-72 max-w-full`} /></label>
-                <label className="text-sm font-medium">Role<br />
-                  <select value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })} className={`${field} mt-1`}>
-                    {data.roles.filter((r) => r.canGive).map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-                  </select>
-                </label>
+                <Select label="Role" value={invite.role} onChange={(role) => setInvite({ ...invite, role })} options={data.roles.filter((r) => r.canGive).map((r) => [r.id, r.label])} className="w-52 text-sm font-medium" />
                 <button type="submit" disabled={busy} className={`btn-primary ${small}`}>{data.sendsEmail ? "Send invitation" : "Create invitation link"}</button>
               </form>
               <p className="mt-2 text-xs text-ui-ink2">{ROLE_HELP[invite.role]}</p>

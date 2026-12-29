@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/app/Picker";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { makeApi } from "@/lib/api";
 import { copyText } from "@/lib/copy";
@@ -71,11 +72,11 @@ export function Telemetry({ orgId, intake }: { orgId?: string | null; intake: st
 
       {tab !== "health" && tab !== "connections" && !(tab === "traces" && traceId) && (
         <div className="panel flex flex-wrap items-end gap-3 p-4 text-[13px] font-semibold">
-          <label>Time<br /><select className={`${field} mt-1`} value={f.range} onChange={(e) => setF({ ...f, range: e.target.value })}>{RANGES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <Select label="Time" value={f.range} onChange={(range) => setF({ ...f, range })} options={RANGES} className="w-44" />
           {f.range === "custom" && (["from", "to"] as const).map((k) => <label key={k}>{k === "from" ? "From" : "To"}<br /><input type="datetime-local" className={`${field} mt-1`} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>)}
-          <label>Service<br /><select className={`${field} mt-1`} value={f.service} onChange={(e) => setF({ ...f, service: e.target.value })}><option value="">All</option>{services.map((s) => <option key={s}>{s}</option>)}</select></label>
-          <label>Environment<br /><select className={`${field} mt-1`} value={f.environment} onChange={(e) => setF({ ...f, environment: e.target.value })}><option value="">All</option>{environments.map((s) => <option key={s}>{s}</option>)}</select></label>
-          <label>Kind of data<br /><select className={`${field} mt-1`} value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })}><option value="">All</option>{view && Object.entries(view.classes).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          <Select label="Service" value={f.service} onChange={(service) => setF({ ...f, service })} options={[["", "All"], ...services.map((s) => [s, s] as const)]} className="w-52" />
+          <Select label="Environment" value={f.environment} onChange={(environment) => setF({ ...f, environment })} options={[["", "All"], ...environments.map((s) => [s, s] as const)]} className="w-40" />
+          <Select label="Kind of data" value={f.source} onChange={(source) => setF({ ...f, source })} options={[["", "All"], ...Object.entries(view?.classes ?? {})]} className="w-44" />
         </div>
       )}
 
@@ -201,7 +202,7 @@ function Logs({ api, f, tick, onTrace, onOpen }: { api: Api; f: Filters; tick: n
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="text-xs font-semibold">Level<br /><select className={`${field} mt-1`} value={level} onChange={(e) => setLevel(e.target.value)}>{LEVELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+        <Select label="Level" value={level} onChange={setLevel} options={LEVELS} className="w-44 text-xs font-semibold" />
         <SearchBox label="Search in text and attributes" onSearch={setQ} />
       </div>
       <Status loading={loading} error={error} empty={!params ? "Choose both times." : data && !rows.length && "No logs match these filters."} />
@@ -231,8 +232,7 @@ function Metrics({ api, f, tick }: { api: Api; f: Filters; tick: number }) {
   return (
     <div className="space-y-4">
       <Status loading={list.loading && !known.length} error={list.error} empty={!params ? "Choose both times." : list.data && !names.length && "No metrics match these filters."} />
-      {known.length > 0 && <label className="block text-xs font-semibold">Metric<br />
-        <select className={`${field} mt-1 max-w-full`} value={shown} onChange={(e) => setName(e.target.value)}>{known.map((m) => <option key={m.name + m.type + m.unit} value={m.name}>{m.name} ({m.series} series)</option>)}</select></label>}
+      {known.length > 0 && <Select label="Metric" value={shown} onChange={setName} options={known.map((m) => [m.name, `${m.name} (${m.series} series)`])} className="max-w-md text-xs font-semibold" />}
       {shown && <Status loading={loading} error={error} empty={data && !data.series.length && "No readings of this metric in this time range."} />}
       {data && data.series.length > 0 && <section aria-label={shown}>
         <h2 className="font-display break-words text-lg">{shown}</h2>
@@ -350,7 +350,7 @@ function Connections({ api, o, intake, onChange }: { api: Api; o: Overview; inta
         <form className="mt-4 flex flex-wrap items-end gap-3 text-sm font-medium" onSubmit={(e) => { e.preventDefault(); setCopied(""); setMade(null); act(async () => { const r = await api.send("POST", "/api/telemetry/connections", form); setMade(r); setForm({ name: "", environment: "", source: "" }); }); }}>
           <label>Name<br /><input required minLength={2} maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={`${field} mt-1`} /></label>
           <label>Environment<br /><input required maxLength={40} placeholder="staging" value={form.environment} onChange={(e) => setForm({ ...form, environment: e.target.value })} className={`${field} mt-1 w-36`} /></label>
-          <label>Kind of data<br /><select required value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} className={`${field} mt-1`}><option value="" disabled>Choose</option>{Object.entries(o.classes).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          <Select label="Kind of data" required value={form.source} onChange={(source) => setForm({ ...form, source })} placeholder="Choose" options={Object.entries(o.classes)} className="w-44" />
           <button type="submit" disabled={busy} className={`btn-primary ${small}`}>Create connection</button>
         </form>
         {made && <div className="mt-4 rounded-2xl bg-ui-well p-4 text-sm" role="status">
