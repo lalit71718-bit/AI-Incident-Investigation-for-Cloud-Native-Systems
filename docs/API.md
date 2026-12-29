@@ -49,6 +49,7 @@ Under `/incidents/{incident}/remediation`, and `GET /orgs/remediation-history`. 
 |---|---|---|
 | `POST /otlp/v1/logs`, `/metrics`, `/traces` | Intake (OTLP over HTTP) | connection key |
 | `GET /telemetry/overview`, `/logs`, `/metrics`, `/traces`, `/traces/{trace}`, `/records/{record}` | Read telemetry | read |
+| `GET /telemetry/map` | The live map of one environment (`environment`, `source`; without them the one that sent data last): parts, calls, and where the trouble is | read |
 | `GET /telemetry/snapshots` | Storage used by saved evidence | read |
 | `POST /telemetry/connections`, `DELETE /telemetry/connections/{connection}`, `POST /telemetry/connections/{connection}/key` | Create, revoke, new key | manage |
 

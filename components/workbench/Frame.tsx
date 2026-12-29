@@ -63,7 +63,7 @@ export function PageTop({ children }: { children?: ReactNode }) {
 /** The frame of every workbench page: the incident, the title with one sentence, the content, and the way on. */
 export function WorkbenchFrame({ children }: { children: ReactNode }) {
   const { incident, listed, error, linkTo } = useWorkbench();
-  const page = pageOf(usePathname()), free = page.id === "evaluation" || page.id === "incident"; // these two have something to show without an incident
+  const page = pageOf(usePathname()), free = page.id === "evaluation" || page.id === "incident" || page.id === "service-map"; // these have something to show without an incident
   return (
     <>
       <a href="#main" className="sr-only z-50 rounded-lg bg-ui-inv px-4 py-2 text-sm font-bold text-ui-oninv focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to the content</a>

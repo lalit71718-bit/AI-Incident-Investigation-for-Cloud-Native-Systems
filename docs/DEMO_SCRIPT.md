@@ -231,11 +231,13 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 
 ![Service map: black is the likely cause, red has trouble because of it](screenshots/05-service-map.png)
 
-**What it does.** Shows which service called which, where calls failed, and the last service in the chain that shows trouble.
+**What it does.** The page has two maps.
+- **Your platform now** (top): all parts of the company's own platform and how they are doing now. It draws itself from the data that arrives, for any kind of platform. For FraudScope it shows only the website until its backend sends data.
+- **In the incident** (below): which service called which in the chosen incident, where calls failed, and the last service in the chain that shows trouble.
 
 **Check it**
 1. Page **Incident**: choose *Checkout latency spike* under "Samples" in the bar at the top, and click **Find the cause**.
-2. Open **Service map** in the menu. `frontend` and `checkoutservice` are light red, `paymentservice` is black and marked "Deepest trouble · changed".
+2. Open **Service map** in the menu and go down to **In the incident**. `frontend` and `checkoutservice` are light red, `paymentservice` is black and marked "Deepest trouble · changed".
 3. Click `paymentservice`. The evidence behind its status is listed next to or below the map.
 4. Choose *Cart service restarts*, go back to **Incident** or **Investigation** and click **Find the cause** again. On the map, `cartservice` should be the black box.
 
@@ -250,6 +252,7 @@ With data from the app, as in the picture, the black box says "Likely cause" and
 | Click the black box | "Payment is where the trouble stops. Here is the evidence, and its configuration was changed just before." |
 
 **Likely questions**
+- *Does it work for other platforms?* Yes. We tested it with three different ones: a fraud checker, a food shop and ticket sales. No service name is built in.
 - *Does AI draw this map?* No. Plain code builds it from the recorded calls, so it cannot be invented by the model.
 - *Is the black box the root cause?* It is a hint. The diagnosis is separate, and a person confirms it.
 - *Is this real data?* The two samples are synthetic and labelled "fixture". Use a freshly collected fault to show real data.
