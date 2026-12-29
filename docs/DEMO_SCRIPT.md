@@ -137,6 +137,10 @@ The same steps also worked on Linux, from a fresh copy: 110 failed orders, and A
 
 ![The live incident after the recovery](screenshots/15-live-test-shop.png)
 
+## Three websites to break in front of the judges
+
+The easiest way to show AEGIS on the live site: no Docker, only Node.js. A shop, a hospital and a money wallet run on your computer, and a control page breaks and repairs them. Start, connect and show them with [lab/demo-sites](../lab/demo-sites/README.md). Begin 35 minutes before the show.
+
 ## The story for the final: one bad release
 
 One failure, one question, one decision, one checked recovery. What each part does: [RELEASE_STORY.md](RELEASE_STORY.md).

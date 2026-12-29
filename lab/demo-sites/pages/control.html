@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Demo control page</title>
+<style>
+:root{--ink:#050505;--soft:rgba(5,5,5,.68);--line:rgba(5,5,5,.18);--pink:#e048c4;--deep:#9b1580}
+*{box-sizing:border-box}body{margin:0;background:#ebe8e0;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1320px;margin:auto;padding:32px 20px 60px}h1{font-size:clamp(1.7rem,3vw,2.4rem);line-height:1.1;margin:0;letter-spacing:-.02em}h2{font-size:1.35rem;margin:0;letter-spacing:-.01em}
+.intro{max-width:70ch;color:var(--soft);margin:10px 0 26px}.sites{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-items:start}
+article{background:#fbfaf6;border:1px solid var(--line);border-radius:14px;padding:20px}.top{display:flex;justify-content:space-between;gap:12px;align-items:start}.kind,.small{color:var(--soft);font-size:.88rem;margin:0}
+button,.open{font:inherit;font-weight:600;font-size:.95rem;line-height:1.25;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid rgba(5,5,5,.45);background:#fbfaf6;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button:hover,.open:hover{background:rgba(5,5,5,.05)}button:disabled{opacity:.5;cursor:default}.main{background:var(--pink);border-color:var(--pink)}.main:hover{background:#ea62d1}:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+.parts{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 10px;padding:0;list-style:none}.parts li{border:1px solid var(--line);border-radius:8px;padding:4px 10px;font:.85rem ui-monospace,Consolas,monospace}.parts .down{border:1px dashed var(--deep);color:var(--deep);font-weight:700}
+.visits{display:flex;gap:3px;height:34px;align-items:end;margin-top:10px}.visits i{flex:1;max-width:7px;background:rgba(5,5,5,.38);height:40%}.visits .slow{height:100%}.visits .bad{background:var(--pink);height:100%}
+.faults{display:grid;gap:8px;margin:14px 0}.faults button{justify-content:flex-start;text-align:left}.now{border-left:3px solid var(--pink);padding:2px 0 2px 14px;margin:16px 0}.now p{margin:0 0 10px}
+details{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}summary{cursor:pointer;font-weight:600;min-height:32px}textarea{width:100%;height:92px;border:1px solid rgba(5,5,5,.45);border-radius:10px;padding:10px;font:.82rem ui-monospace,Consolas,monospace;margin:8px 0;background:#fff}
+.err{color:var(--deep);font-weight:600}.row{display:flex;flex-wrap:wrap;gap:8px}.top .row{flex-wrap:nowrap}.top button,.top .open{white-space:nowrap;padding:10px 13px}
+</style></head><body><main>
+<h1>Break a website. AEGIS should find out why.</h1>
+<p class="intro">Three small platforms run on this computer. Automatic visitors use them all the time. Connect a platform to AEGIS, then break it. No message tells AEGIS what you did: it must find it in the data.</p>
+<p id="lost" class="err" role="alert"></p>
+<div class="sites" id="sites"></div></main>
+<script>
+const $ = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null && k !== false)); return e; };
+const time = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`; };
+const cards = {}; let busy = false;
+async function act(what, site, more = {}) {
+  if (busy) return; busy = true; cards[site].problem = what === "connect" ? "" : cards[site].problem; cards[site].wait = what === "connect" ? "Asking AEGIS. If its server sleeps, this takes up to a minute." : ""; await look();
+  try { const r = await fetch("/" + what, { method: "POST", headers: { "x-demo": "1" }, body: JSON.stringify({ site, ...more }) }); cards[site].problem = (await r.json()).problem ?? ""; if (what === "connect" && !cards[site].problem) { cards[site].text = ""; cards[site].open = false; } } catch { cards[site].problem = "The demo program does not answer."; }
+  cards[site].wait = ""; busy = false; await look();
+}
+function card(s, now) {
+  const c = cards[s.id] ??= { text: "", open: false, tell: false, problem: "" }, f = s.faults.find((x) => x.id === s.fault), ready = s.since && now - s.since > 31 * 60000;
+  if (!s.fault) c.tell = false;
+  const box = $("textarea", { value: c.text, spellcheck: false, placeholder: "node aegis-connect.mjs --to … --as … --key …", oninput: (e) => (c.text = e.target.value) }); box.setAttribute("aria-label", `Command from AEGIS for ${s.name}`);
+  const visits = $("div", { className: "visits" }, ...s.last.map((v) => $("i", { className: !v.ok ? "bad" : v.ms > 1000 ? "slow" : "" }))), bad = s.last.slice(-10).filter((v) => !v.ok).length;
+  return $("article", {},
+    $("div", { className: "top" }, $("div", {}, $("h2", { textContent: s.name }), $("p", { className: "kind", textContent: s.kind })), s.on ? $("div", { className: "row" }, $("a", { className: "open", href: s.url, target: "_blank", textContent: "Open website" }), $("button", { disabled: busy, onclick: () => act("off", s.id), textContent: "Stop" })) : $("button", { className: "main", disabled: busy, onclick: () => act("on", s.id), textContent: "Start" })),
+    $("ul", { className: "parts" }, ...s.parts.map((p) => $("li", { className: s.on && !p.up ? "down" : "", textContent: p.name + (s.on && !p.up ? ": stopped" : "") }))),
+    s.rested && $("p", { className: "small", textContent: "It stopped by itself after 90 minutes, to save room in AEGIS. Press Start to go on." }),
+    s.on && $("p", { className: "small", textContent: s.last.length ? `Last visitors: ${bad ? `${bad} of the last ${Math.min(10, s.last.length)} got an error` : s.last.slice(-3).some((v) => v.ms > 1000) ? "they wait a long time" : "all fine"}` : "The first visitors arrive now." }), s.on && visits,
+    s.on && s.connected && !f && $("p", { className: "small", style: "margin-top:12px", textContent: ready ? "Ready: AEGIS knows how this platform normally works." : `AEGIS learns what is normal: ${time(now - s.since)} of 31 minutes.` }),
+    s.on && (f ? $("div", { className: "now" }, $("p", {}, $("b", { textContent: f.name }), $("br"), `since ${time(now - s.faultAt)}`),
+        c.tell ? $("p", {}, $("b", { textContent: "AEGIS should say: " }), f.say) : null,
+        $("div", { className: "row" }, $("button", { className: "main", disabled: busy, onclick: () => act("repair", s.id), textContent: "Repair" }), !c.tell && $("button", { onclick: () => { c.tell = true; look(); }, textContent: "Show the right answer" })))
+      : $("div", { className: "faults" }, ...s.faults.map((x) => $("button", { disabled: busy, onclick: () => act("break", s.id, { fault: x.id }), textContent: x.name })))),
+    s.on && !f && s.repairedAt && $("p", { className: "small", textContent: `Repaired ${time(now - s.repairedAt)} ago. AEGIS says "Working again" after about 7 minutes.` }),
+    (() => { const d = $("details", { open: c.open, ontoggle: (e) => (c.open = e.target.open) }, $("summary", { textContent: s.connected ? `Connected to AEGIS as "${s.connected.environment}"` : "Connect to AEGIS" }),
+      s.connected ? $("div", {}, $("p", { className: "small", textContent: `Sends its health data to ${s.connected.aegis}. The key is saved only on this computer.` }), $("button", { style: "margin-top:8px", disabled: busy, onclick: () => act("disconnect", s.id), textContent: "Disconnect" }))
+        : $("div", {}, $("p", { className: "small", textContent: `In AEGIS: Set-up, step 2, "A test app", name it "${s.id}", then "Connect my app". Copy the command and paste it here, not in a terminal.` }), box, $("button", { className: "main", disabled: busy, onclick: () => act("connect", s.id, { text: c.text }), textContent: "Connect" }))); return d; })(),
+    c.wait && $("p", { className: "small", role: "status", textContent: c.wait }), c.problem && $("p", { className: "err", role: "alert", textContent: c.problem }));
+}
+async function look() {
+  try {
+    const d = await (await fetch("/state")).json(); document.getElementById("lost").textContent = "";
+    const at = document.activeElement, box = document.getElementById("sites");
+    if (at?.tagName === "TEXTAREA" && !busy) return; // do not disturb somebody who types
+    const where = at && box.contains(at) ? [...box.querySelectorAll("button,a,summary")].indexOf(at) : -1;
+    box.replaceChildren(...d.sites.map((s) => card(s, d.now)));
+    if (where >= 0) box.querySelectorAll("button,a,summary")[where]?.focus();
+  } catch { document.getElementById("lost").textContent = "The demo program has stopped. Start it again with: npm start"; }
+}
+look(); setInterval(() => busy || look(), 1500);
+</script></body></html>

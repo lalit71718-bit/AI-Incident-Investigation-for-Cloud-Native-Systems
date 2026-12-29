@@ -1,0 +1,13 @@
+{
+  "name": "aegis-demo-sites",
+  "private": true,
+  "description": "Three small websites with Break and Repair buttons, to show AEGIS at work",
+  "engines": { "node": ">=22.15.0" },
+  "scripts": { "start": "node start.js", "test": "node --test" },
+  "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.85.0",
+    "ioredis": "^6.2.0",
+    "pino": "^10.4.0"
+  }
+}

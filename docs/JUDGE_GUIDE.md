@@ -4,7 +4,7 @@
 
 Live site: https://aegis-incident-investigation.vercel.app. Source: this repository. The free API sleeps when idle, so open the site a few minutes early.
 
-This guide is for the **live site** and its older way: pasted text with Gemini, shown with the built-in samples. The live site follows `main`. It has no test shop, so the investigation of stored telemetry and the repair are shown locally: see the [mentor demo](DEMO_SCRIPT.md#mentor-demo-in-10-minutes).
+This guide is for the **live site** and its older way: pasted text with Gemini, shown with the built-in samples. The live site follows `main`. To show the live site with real programs that break, use the [three demo websites](../lab/demo-sites/README.md). It has no test shop of its own, so the investigation of stored telemetry and the repair are shown locally: see the [mentor demo](DEMO_SCRIPT.md#mentor-demo-in-10-minutes).
 
 AEGIS is a decision-support prototype. The live site does not run actions and is not production-ready. Where something is unproven, the platform says so. This guide points at exactly that.
 
