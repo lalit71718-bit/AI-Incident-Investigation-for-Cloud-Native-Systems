@@ -98,7 +98,7 @@ None of this shows how good AEGIS is on a real company's system.
 | **AI agent** | A second opinion with Gemini, for synthetic data |
 | **Code changes** | From GitHub and from your pipeline: what was changed shortly before the trouble |
 | **Decision and repair** | Suggestion, approval, dry run, execution in the test shop, check with new data, report |
-| **Companies and roles** | Separate workspaces, six roles, invitations by private link |
+| **Companies and roles** | Separate workspaces, six roles, invitations by private link. One website belongs to one company, so nobody sets up the same project twice |
 | **Set-up in four steps** | Website, app, Slack, team, with ready commands |
 | **Audit log** | Can only grow; export as CSV or JSON |
 
@@ -307,7 +307,7 @@ There was no outside security audit. Known gaps are under [Limitations](#limitat
 | [harness/browser](harness/browser/README.md) | Pages in a real browser, Chromium and WebKit (the engine of the iPhone) |
 | `harness/end-to-end.py` | From arriving telemetry to a person's decision; usage in the file |
 
-**Latest state, 29 December 2026:** the backend suite has 1,420 tests, and GitHub Actions passed on `main`. 294 of 294 page checks passed in Chromium, on desktop, tablet and phone sizes; they were run on the new pages just before the last backend change was merged. One page check (two people deciding at once) depends on timing and failed in some earlier runs. The accepted Stage 3 version has its own [record](docs/milestones/STAGE_3_IMPLEMENTATION.md#last-corrections-after-the-acceptance-audit).
+**Latest state, 29 December 2026:** GitHub Actions passed on `main` at commit `7fae273`, with 1,420 backend tests. 294 of 294 page checks passed in Chromium, on desktop, tablet and phone sizes; they were run on the new pages just before the last backend changes were merged. One page check (two people deciding at once) depends on timing and failed in some earlier runs. The accepted Stage 3 version has its own [record](docs/milestones/STAGE_3_IMPLEMENTATION.md#last-corrections-after-the-acceptance-audit).
 
 GitHub Actions runs the secret scan, types, page logic, harness, build and backend tests for pull requests and for pushes to `main`. It does not run the browser, end-to-end or benchmark-tool tests.
 
