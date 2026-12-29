@@ -414,7 +414,7 @@ Do not claim: that nobody in the world has this, that a green box is a promise, 
 
 ## Setting up a new company
 
-**What it does.** After a company was created, the Set-up page opens with four steps: website, app, Slack, team. The owner copies ready commands, and the page notices by itself when the app sends data.
+**What it does.** After a company was created, the Set-up page opens with four steps: website, app, Slack, team. The owner copies one command for the app, and the page notices by itself when the app sends data.
 
 **Say it in simple words**
 
@@ -422,7 +422,7 @@ Do not claim: that nobody in the world has this, that a green box is a promise, 
 |---|---|
 | The four steps | "A new company is ready in four easy steps." |
 | Step 2 | "This is like a health check. The app tells AEGIS how it is doing: messages, numbers, and the path of each request." |
-| The commands | "The engineer copies these commands. They do not change their code, and we never enter their system." |
+| The commands | "The engineer pastes one command. It sets everything up on their side, and we never enter their system." |
 | "Connected" | "The page sees by itself that data arrives, and which parts of the app it found." |
 | The line at the top of the other pages | "We say honestly what AEGIS cannot see yet." |
 
