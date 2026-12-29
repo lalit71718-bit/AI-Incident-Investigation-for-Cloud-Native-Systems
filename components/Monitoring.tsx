@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { makeApi } from "@/lib/api";
 import { CodeSources, DetectionPanel, type Source, type Watched } from "./Detection";
 import { SlackGroup, type SlackState } from "./SlackGroup";
+import { takenBy, WebsiteTaken, type Taken } from "./WebsiteTaken";
 
 type Check = { id: string; name: string; url: string; state: "up" | "down" | "waiting"; since: string | null; incidentId: string | null; last: { at: string; ok: boolean; ms: number; said: string } | null };
 type Data = { detection: Watched[]; code: Source[]; checks: Check[]; canManage: boolean; maxChecks: number; alerts: SlackState & { email: boolean; emailReady: boolean; youGetThem: boolean; muted: boolean } };
@@ -21,6 +22,7 @@ export function Monitoring({ orgId, server }: { orgId: string; server: string })
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  const [taken, setTaken] = useState<Taken | null>(null);
   const [busy, setBusy] = useState(false);
   const [check, setCheck] = useState({ name: "", url: "" });
   const [removing, setRemoving] = useState<string | null>(null);
@@ -42,11 +44,13 @@ export function Monitoring({ orgId, server }: { orgId: string; server: string })
     setBusy(true);
     setError("");
     setDone("");
+    setTaken(null);
     try {
       setDone(await work());
       await load();
     } catch (e) {
-      setError((e as Error).message);
+      const t = takenBy(e);
+      if (t) setTaken(t); else setError((e as Error).message);
     }
     setBusy(false);
   }
@@ -93,6 +97,7 @@ export function Monitoring({ orgId, server }: { orgId: string; server: string })
                 <button type="submit" disabled={busy} className={`btn-primary ${small}`}>Check this address</button>
               </form>
             )}
+            {taken && <WebsiteTaken taken={taken} onClose={() => { setTaken(null); setCheck({ name: "", url: "" }); }} />}
             <p className={`mt-3 text-xs ${muted}`}>The free server can fall asleep, and then it does not check. The time of the last check shows it.</p>
           </section>
 

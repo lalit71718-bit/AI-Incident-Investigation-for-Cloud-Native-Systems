@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import alerts, body, changes, db, detection, guard, live_checks, mail, repo, slack, telemetry_store
+from . import alerts, body, changes, db, detection, guard, live_checks, mail, repo, slack, telemetry_store, websites
 from .org_routes import _bad, _name, _tx, _uuid
 from .tenancy import AccessError, Ctx, require
 
@@ -65,28 +65,10 @@ SEEN = {"ok": "on", "suspicious": "on", "trouble": "on", "off": "off", "too much
 async def add_check(request: Request, ctx: Ctx = Depends(require("telemetry:manage"))):
     b = await body.read(request)
     name = _name(b.get("name"), "The name")
-    try:
-        url = live_checks.clean_url(b.get("url"))
-        await live_checks.public_ip(url.split("/")[2].split(":")[0])
-    except live_checks.Refused as e:
-        raise _bad(str(e).rstrip(".") + ".") from None
+    url = await websites.read(b.get("url"))
     if guard.limiter.check(f"live-check:{ctx.org_id}", 20, 3600):
         raise _bad("Too many changes. Try again in an hour.", 429)
-    cid = str(uuid.uuid4())
-
-    def work(conn):
-        conn.execute("SELECT pg_advisory_xact_lock(hashtext('live_checks'))")
-        n = conn.execute("SELECT count(*) AS n, count(*) FILTER (WHERE org_id=%s) AS mine, count(*) FILTER (WHERE org_id=%s AND url=%s) AS same FROM live_checks", (ctx.org_id, ctx.org_id, url)).fetchone()
-        if n["same"]:
-            raise _bad("This address is already checked.", 409)
-        if n["mine"] >= live_checks.MAX_PER_COMPANY:
-            raise _bad(f"A company can have at most {live_checks.MAX_PER_COMPANY} live checks for now.", 409)
-        if n["n"] >= live_checks.MAX_ALL:
-            raise _bad("AEGIS has no room for more live checks at the moment.", 409)
-        conn.execute("INSERT INTO live_checks (id,org_id,name,url,created_by) VALUES (%s,%s,%s,%s,%s)", (cid, ctx.org_id, name, url, ctx.email or repo.ACTOR))
-        repo.add_audit(conn, ctx.org_id, None, "live_check_added", f"Live check added: {name}, {url}", actor=ctx.email)
-
-    await _tx(work)
+    cid = await _tx(lambda conn: websites.add(conn, ctx.org_id, ctx.user_id, ctx.email, name, url))
     live_checks.changed()
     return JSONResponse({"id": cid, "name": name, "url": url}, status_code=201)
 

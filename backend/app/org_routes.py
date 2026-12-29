@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import auth, body, db, guard, mail, repo, slack
+from . import auth, body, db, guard, live_checks, mail, repo, slack, websites
 from .tenancy import RANK, ROLES, AccessError, Ctx, current, require, set_cookie
 
 router = APIRouter(prefix="/api")
@@ -74,19 +74,26 @@ async def _tx(fn):
 
 @router.post("/orgs")
 async def create_org(request: Request):
+    """`website` may be left out. If it is already on AEGIS, no company is made and the answer says how to use the existing one."""
     user = _user(request)
     _limit(request, "org-create", 5, 30)
-    name = _name((await _body(request)).get("name"), "The company name")
+    b = await _body(request)
+    name = _name(b.get("name"), "The company name")
     if sum(1 for o in user["orgs"] if o["role"] == "owner") >= MAX_OWNED:
         raise _bad(f"One account can own at most {MAX_OWNED} companies.")
+    url = await websites.read(b["website"]) if b.get("website") not in (None, "") else None
     oid = str(uuid.uuid4())
 
     def work(conn):
         conn.execute("INSERT INTO organizations (id,name,created_by) VALUES (%s,%s,%s)", (oid, name, user["id"]))
         conn.execute("INSERT INTO memberships (org_id,user_id,role) VALUES (%s,%s,'owner')", (oid, user["id"]))
         repo.add_audit(conn, oid, None, "organization_created", f"Company created: {name}", actor=user["email"])
+        if url:
+            websites.add(conn, oid, user["id"], user["email"], websites.site(url)[:80], url)
 
     await _tx(work)
+    if url:
+        live_checks.changed()
     auth.forget_user(user["id"])
     resp = JSONResponse({"org": {"id": oid, "name": name, "role": "owner"}}, status_code=201)
     set_cookie(resp, oid)
