@@ -34,6 +34,18 @@ As soon as a company sends [telemetry](TELEMETRY.md), AEGIS looks at every envir
 - Data marked "historical" is never watched. An owner or admin can switch the detection off per environment.
 - The rules of the investigation and its scoring were not changed. The limits above are in [`detection.py`](../backend/app/detection.py).
 
+### The live map
+
+The page **Service map** starts with "Your platform now": every part of the platform, who calls whom, and how each part is doing. It works for any kind of platform, because it is drawn from the data that arrives and no name is special.
+
+- **Parts:** the website (from the live check), services, databases, queues, and external services such as a payment provider. The last three send no data themselves, so AEGIS shows what their callers see.
+- **Arrows** come only from traces. An app that sends only logs or metrics gets boxes without arrows.
+- **Trouble** means: at least 5 requests and 5% failed in the last 5 minutes, or 20 requests with a 95% time that is much slower than in the 25 minutes before. Silence, a crash and full memory come from the automatic detection.
+- **"Look here"** marks a part in trouble that calls no other part in trouble. It is a hint, not a proven cause.
+- A service that stopped keeps its place for 30 minutes. A part that nobody has used yet is not on the map.
+- **Not seen:** a connection that a library gives up without writing a step. Then the service in front of the database is marked, not the database. Wrong logins (answers 400 to 499) do not count as failures.
+- The page loads the map again every 20 seconds while it is open. The code is in [`live_map.py`](../backend/app/live_map.py).
+
 ### Measured
 
 Synthetic data only, replayed minute by minute with [`lab/benchmark/detect.py`](../lab/benchmark/detect.py) on 28 December 2026. This says nothing certain about real systems.

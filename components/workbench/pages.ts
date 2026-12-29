@@ -4,7 +4,7 @@ export type WorkbenchPage = { id: PageId; label: string; text: string; phase: st
 
 export const PAGES: WorkbenchPage[] = [
   { id: "incident", label: "Incident", phase: "Understand", text: "What was reported, when it began and which data AEGIS received. Nothing here is a judgement about the cause." },
-  { id: "service-map", label: "Service map", phase: "Understand", text: "Which service calls which, and how far the failure travelled." },
+  { id: "service-map", label: "Service map", phase: "Understand", text: "All parts of your platform and how they are doing now. Below it: how far the failure of the chosen incident travelled." },
   { id: "timeline", label: "Timeline", phase: "Understand", text: "What happened when, from the first sign to the recovery.", telemetryOnly: true },
   { id: "investigation", label: "Investigation", phase: "Find the cause", text: "What AEGIS saw, which service it suspects, and why yes or why not." },
   { id: "evidence", label: "Proof", phase: "Find the cause", text: "The saved data behind every sentence of the investigation." },

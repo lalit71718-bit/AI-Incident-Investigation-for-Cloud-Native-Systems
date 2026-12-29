@@ -1,11 +1,12 @@
 "use client";
 
 import { mapOf, type Analysis } from "@/lib/workbenchView";
+import { LiveMap } from "../LiveMap";
 import { ImpactList } from "../IncidentTimeline";
 import { Cite } from "../SavedEvidence";
 import { ServiceMap } from "../ServiceMap";
 import { useWorkbench } from "./state";
-import { Card, Empty } from "./ui";
+import { Card, Empty, Pill, short } from "./ui";
 
 const names = (all: string[]) => all.map((s, i) => <span key={s}>{i > 0 && (i === all.length - 1 ? " and " : ", ")}<b>{s}</b></span>);
 
@@ -19,7 +20,7 @@ function InShort({ a }: { a: Analysis }) {
   </p>;
 }
 
-export function MapPage() {
+function IncidentMap() {
   const { analysis, result, sel, hyp, opening, loading } = useWorkbench();
   if (!result) return <Empty title={opening || loading ? "Loading the map…" : "No map yet"}>{!opening && !loading && "Press “Find the cause” to see which services work together and where it breaks."}</Empty>;
   return (
@@ -35,6 +36,20 @@ export function MapPage() {
         </Card>
         <ImpactList a={analysis} />
       </> : <Card><ServiceMap key={`${sel}-${result.latencyMs}`} map={result.serviceMap} diagnosed={hyp?.service} items={result.telemetry} hasResult /></Card>}
+    </div>
+  );
+}
+
+/** First the company's own platform as it is now, then the map of the chosen incident. */
+export function MapPage() {
+  const { api, incident } = useWorkbench();
+  return (
+    <div className="grid gap-4">
+      <LiveMap api={api} incidentHref={(id) => `/workbench/investigation?incident=${encodeURIComponent(id)}`} />
+      {incident && <>
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5"><h2 className="min-w-0 text-[17px] font-semibold">In the incident: {short(incident.title)}</h2>{incident.source !== "submitted" && <Pill>Sample, not your platform</Pill>}</div>
+        <IncidentMap />
+      </>}
     </div>
   );
 }

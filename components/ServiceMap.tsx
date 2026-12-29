@@ -5,7 +5,7 @@ import type { Tone } from "@/lib/workbenchView";
 import { Table } from "./workbench/ui";
 
 type Node = { service: string; status: "trouble" | "ok" | "no-data"; reasons: string[]; evidence: string[]; changed: boolean; role?: string; tone?: Tone }; // role and tone: the impact found in stored telemetry
-type Edge = { from: string; to: string; calls: number; errors: number; maxMs: number | null; evidence?: string[] };
+type Edge = { from: string; to: string; calls: number; errors: number; maxMs: number | null; evidence?: string[]; bad?: boolean; note?: string }; // bad: enough calls failed to call it trouble; without it every failed call counts
 export type ServiceMapData = { source: "measured" | "inferred" | "none"; nodes: Node[]; edges: Edge[]; deepest: string[] };
 type Item = { id: string; kind: string; service: string; ts: string; text: string; value?: number };
 
@@ -14,6 +14,7 @@ const LOOK: Record<Tone, { fill: string; stroke: string; dash?: string; dark?: b
   cause: { fill: "var(--color-text-primary)", stroke: "var(--color-text-primary)", dark: true }, direct: { fill: "var(--color-error-muted)", stroke: "var(--color-text-error)" }, indirect: { fill: "var(--ui-bad-soft)", stroke: "var(--color-text-error)" }, possible: { fill: "var(--color-background-popover)", stroke: "var(--color-text-error)", dash: "5 4" },
   separate: { fill: "var(--color-background-popover)", stroke: "var(--color-text-primary)", dash: "2 3" }, ok: { fill: "var(--color-background-popover)", stroke: "var(--color-border-control)" }, unknown: { fill: "var(--color-on-accent)", stroke: "var(--color-icon-secondary)", dash: "5 4" },
 };
+const broken = (e: Edge) => e.bad ?? e.errors > 0;
 const W = 168, H = 66, GAP_X = 58, GAP_Y = 34;
 
 // Columns run from callers (left) to the services they call (right). The pass limit keeps call cycles from looping forever.
@@ -48,18 +49,21 @@ function layout(nodes: Node[], edges: Edge[]) {
   return { pos, lanes, head, width: columns.length * (W + GAP_X) - GAP_X + 16, height: tallest * (H + GAP_Y) - GAP_Y + 22 + head };
 }
 
-/** `details` and `cite` are given for stored telemetry: what is known about the selected service, and links to saved evidence. */
-export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: { map?: ServiceMapData; diagnosed?: string; items: Item[]; hasResult: boolean; details?: (service: string) => ReactNode; cite?: (ids: string[]) => ReactNode }) {
+/** `details` and `cite` are given for stored telemetry: what is known about the selected service, and links to saved evidence. `all` also draws parts without an arrow. */
+export function ServiceMap({ map, diagnosed, items, hasResult, details, cite, all, legend }: { map?: ServiceMapData; diagnosed?: string; items: Item[]; hasResult: boolean; details?: (service: string) => ReactNode; cite?: (ids: string[]) => ReactNode; all?: boolean; legend?: string }) {
   const [picked, setPicked] = useState<string | null>(null);
   const linked = useMemo(() => new Set((map?.edges ?? []).flatMap((e) => [e.from, e.to])), [map]);
-  const drawn = useMemo(() => (map?.nodes ?? []).filter((n) => linked.has(n.service)), [map, linked]);
+  const drawn = useMemo(() => (map?.nodes ?? []).filter((n) => all || linked.has(n.service)), [map, linked, all]);
   const { pos, lanes, head, width, height } = useMemo(() => layout(drawn, map?.edges ?? []), [drawn, map]);
-  const loose = (map?.nodes ?? []).filter((n) => !linked.has(n.service));
+  const loose = all ? [] : (map?.nodes ?? []).filter((n) => !linked.has(n.service));
   const box = useRef<HTMLDivElement>(null);
   const main = useMemo(() => drawn.find((n) => n.tone === "cause") ?? drawn.find((n) => map?.deepest.includes(n.service)), [drawn, map]);
+  const shown = useRef(""); // a map that loads again must not move under the finger
   useEffect(() => { // on a phone the map is wider than the screen: start at the cause, not at the first caller
     const p = main && pos.get(main.service), el = box.current;
     const drawing = el?.querySelector("svg");
+    if (main?.service === shown.current) return;
+    shown.current = main?.service ?? "";
     if (el && p && drawing && el.scrollWidth > el.clientWidth) el.scrollLeft = ((p.x + W / 2) * drawing.getBoundingClientRect().width) / width - el.clientWidth / 2;
   }, [main, pos, width]);
   const node = map?.nodes.find((n) => n.service === picked);
@@ -68,10 +72,10 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
     <>
       {!hasResult && <p className="mt-2 text-sm text-ui-ink2">Press “Find the cause” to see which services work together and where it breaks.</p>}
       {hasResult && !map && <p className="mt-2 text-sm text-ui-ink2">The service map needs the AEGIS backend.</p>}
-      {map && map.edges.length === 0 && <p className="mt-2 text-sm text-ui-ink2">This incident has no information about which service called which, so no map can be drawn.</p>}
-      {map && map.edges.length > 0 && (
+      {map && map.edges.length === 0 && !all && <p className="mt-2 text-sm text-ui-ink2">This incident has no information about which service called which, so no map can be drawn.</p>}
+      {map && (map.edges.length > 0 || all) && (
         <>
-          <p className={details ? "hidden" : "text-[15px] leading-relaxed"}>
+          <p className={details || !map.edges.length ? "hidden" : "text-[15px] leading-relaxed"}>
             {details ? null : map.source === "inferred" ? (
               <>This incident was collected before service calls were recorded. These links come from request names only, so some are missing.</>
             ) : map.deepest.length > 0 ? (
@@ -98,11 +102,11 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
                 const route = lane === undefined
                   ? `M${x1} ${y1}C${mid} ${y1} ${mid} ${y2} ${x2} ${y2}`
                   : `M${x1} ${y1 - 10}Q${l} ${y1 - 10} ${l} ${y1 - 24}V${ly + 14}Q${l} ${ly} ${l + dir} ${ly}H${r - dir}Q${r} ${ly} ${r} ${ly + 14}V${y2 - 24}Q${r} ${y2 - 10} ${x2} ${y2 - 10}`;
-                const dim = picked && e.from !== picked && e.to !== picked;
+                const red = broken(e), dim = picked && e.from !== picked && e.to !== picked;
                 return (
                   <g key={`${e.from}>${e.to}`} opacity={dim ? 0.2 : 1}>
-                    <path d={route} fill="none" stroke={e.errors ? "var(--color-text-error)" : "var(--color-icon-secondary)"} strokeWidth={e.errors ? 2.5 : 1.25} markerEnd={`url(#arrow-${e.errors ? "bad" : "ok"})`}>
-                      <title>{`${e.from} calls ${e.to}: ${e.calls} calls, ${e.errors} failed`}</title>
+                    <path d={route} fill="none" stroke={red ? "var(--color-text-error)" : "var(--color-icon-secondary)"} strokeWidth={red ? 2.5 : 1.25} markerEnd={`url(#arrow-${red ? "bad" : "ok"})`}>
+                      <title>{e.note ? `${e.to}: ${e.note}` : `${e.from} calls ${e.to}: ${e.calls} calls, ${e.errors} failed`}</title>
                     </path>
                   </g>
                 );
@@ -131,16 +135,16 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
               })}
             </svg>
           </div>
-          <p className="mt-2 text-[13px] text-ui-ink2">An arrow points from a service to the one it calls. Red arrows had failed calls.{map.source === "measured" ? details ? " Every call is proven by traces." : " The calls were recorded with the incident." : " The calls are inferred and incomplete."} Select a service for details.<span className="sm:hidden"> Move the map sideways to see every service.</span></p>
+          <p className="mt-2 text-[13px] text-ui-ink2">{legend ?? <>An arrow points from a service to the one it calls. Red arrows had failed calls.{map.source === "measured" ? details ? " Every call is proven by traces." : " The calls were recorded with the incident." : " The calls are inferred and incomplete."} Select a service for details.</>}<span className="sm:hidden"> Move the map sideways to see everything.</span></p>
           </div>
           <div className="min-w-0">
           {!node && (
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl border border-dashed border-ui-line2 px-5 py-4 text-[15px]">
-              <p className="min-w-0 leading-relaxed"><b>Ask a service.</b> <span className="text-ui-ink2">Select one in the map. What is known about it appears here, with the proof behind it.</span></p>
+              <p className="min-w-0 leading-relaxed"><b>{all ? "How is a part doing?" : "Ask a service."}</b> <span className="text-ui-ink2">{all ? "Select it in the map. What AEGIS knows about it appears here." : "Select one in the map. What is known about it appears here, with the proof behind it."}</span></p>
               {main && <button type="button" onClick={() => setPicked(main.service)} className="btn-secondary text-sm">Why {main.service}?</button>}
             </div>
           )}
-          {node && <div className="flex items-center justify-between gap-3 rounded-t-xl border border-b-0 border-ui-line bg-ui-field px-5 pt-3"><span className="text-[13px] font-semibold text-ui-ink2">Selected service</span><button type="button" onClick={() => setPicked(null)} className="btn-quiet px-1 text-sm">Close</button></div>}
+          {node && <div className="flex items-center justify-between gap-3 rounded-t-xl border border-b-0 border-ui-line bg-ui-field px-5 pt-3"><span className="text-[13px] font-semibold text-ui-ink2">{all ? "Selected part" : "Selected service"}</span><button type="button" onClick={() => setPicked(null)} className="btn-quiet px-1 text-sm">Close</button></div>}
           {node && details && <div className="rounded-b-xl border border-t-0 border-ui-line bg-ui-field px-5 pb-5 pt-1 text-[15px] leading-relaxed" role="status">{details(node.service)}</div>}
           {node && !details && (
             <div className="rounded-b-xl border border-t-0 border-ui-line bg-ui-field px-4 pb-4 text-sm leading-relaxed" role="status">
@@ -155,12 +159,12 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite }: 
           )}
           </div>
           </div>
-          <details className="mt-5 border-t border-ui-line pt-4" open>
+          {map.edges.length > 0 && <details className="mt-5 border-t border-ui-line pt-4" open={!all}>
             <summary className="w-fit cursor-pointer text-[15px] font-semibold">All calls</summary>
             <div className="mt-3 overflow-hidden rounded-xl border border-ui-line"><Table label="All calls" head={["Caller", "Calls", "How often", "Failed", cite ? "Proof" : "Slowest"]} min="36rem">
-              {map.edges.map((e) => <tr key={`${e.from}>${e.to}`}><th scope="row">{e.from}</th><td>{e.to}</td><td className="figure">{e.calls.toLocaleString("en")}</td><td className={`figure ${e.errors ? "font-semibold text-ui-bad" : ""}`}>{e.errors.toLocaleString("en")}{e.errors > 0 && e.calls > 0 && ` (${Math.round((e.errors / e.calls) * 100)}%)`}</td><td>{cite ? cite(e.evidence ?? []) : e.maxMs == null ? "Not known" : `${e.maxMs} ms`}</td></tr>)}
+              {map.edges.map((e) => <tr key={`${e.from}>${e.to}`}><th scope="row">{e.from}</th><td>{e.to}</td><td className="figure">{e.note ?? e.calls.toLocaleString("en")}</td><td className={`figure ${broken(e) ? "font-semibold text-ui-bad" : ""}`}>{e.note ? (e.bad ? "Yes" : "No") : e.errors.toLocaleString("en")}{e.errors > 0 && e.calls > 0 && ` (${Math.round((e.errors / e.calls) * 100)}%)`}</td><td>{cite ? cite(e.evidence ?? []) : e.maxMs == null ? "Not known" : `${e.maxMs} ms`}</td></tr>)}
             </Table></div>
-          </details>
+          </details>}
           {loose.length > 0 && <p className="mt-3 text-sm text-ui-ink2">Not linked to any recorded call: {loose.map((n) => n.service).join(", ")}.</p>}
         </>
       )}

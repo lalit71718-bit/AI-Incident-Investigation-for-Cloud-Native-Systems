@@ -20,7 +20,7 @@ from psycopg_pool import PoolTimeout
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-from . import db, detection, guard, otlp, repo
+from . import db, detection, guard, live_map, otlp, repo
 from . import telemetry_store as store
 from .org_routes import _bad, _body, _name, _tx, _uuid
 from .tenancy import AccessError, Ctx, require
@@ -387,6 +387,15 @@ def filters(minutes: int = 60, start: str = "", end: str = "", service: str = ""
     if "\x00" in service + environment + source + q:
         raise _bad("Invalid character in a filter.")
     return {"start": begin, "end": stop, "service": service.strip().lower()[:120] or None, "environment": environment.strip().lower()[:40] or None, "source": source or None, "q": q.strip()[:200] or None}
+
+
+@router.get("/telemetry/map")
+def live(environment: str = "", source: str = "", ctx: Ctx = Depends(require("read"))):
+    """The company's own platform as it is now: its parts, who calls whom, and where the trouble is."""
+    if "\x00" in environment + source:
+        raise _bad("Invalid character in a filter.")
+    with db.read() as conn:
+        return live_map.read(conn, ctx.org_id, environment.strip().lower()[:40], source[:40])
 
 
 @router.get("/telemetry/logs")
