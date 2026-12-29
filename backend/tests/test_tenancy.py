@@ -293,6 +293,31 @@ def test_invitation_rules(app, test_db_url):
     assert "sam@example.com" in a.get("/api/orgs/workspace").text
 
 
+def test_no_second_company_with_the_same_name(app):
+    from concurrent.futures import ThreadPoolExecutor
+
+    a, b = person(app, "ana", "FraudScope"), person(app, "bob")
+    for name in ("FraudScope", " fraudscope ", "FRAUDSCOPE"):
+        r = a.post("/api/orgs", json={"name": name})
+        assert r.status_code == 409 and r.json()["code"] == "name_taken" and [c["id"] for c in r.json()["companies"]] == [a.org]
+    assert b.post("/api/orgs", json={"name": "FraudScope"}).status_code == 201  # another person may use the name, and nobody learns that it exists
+    with ThreadPoolExecutor(4) as pool:  # pressed several times at the same moment
+        assert sorted(pool.map(lambda _: a.post("/api/orgs", json={"name": "Second"}).status_code, range(4))) == [201, 409, 409, 409]
+    second = next(o for o in a.get("/api/auth/me").json()["orgs"] if o["name"] == "Second")
+    here = {"x-aegis-org": second["id"]}
+    assert a.patch("/api/orgs/current", json={"name": "fraudscope"}, headers=here).status_code == 409
+    assert a.patch("/api/orgs/current", json={"name": "SECOND"}, headers=here).status_code == 200  # its own name, written differently
+
+
+def test_the_list_of_companies_tells_them_apart(app, test_db_url):
+    a = person(app, "ana", "FraudScope")
+    with psycopg.connect(test_db_url) as c:
+        c.execute("insert into live_checks (id,org_id,name,url,created_by) values (gen_random_uuid(),%s,'Shop','https://shop.example/','ana')", (a.org,))
+    auth.forget_everyone()
+    o, = a.get("/api/auth/me").json()["orgs"]
+    assert o["site"] == "https://shop.example/" and o["created"]
+
+
 def test_input_is_checked(app):
     a = person(app, "ana", "Company A")
     assert a.post("/api/orgs", json={"name": " "}).status_code == 400

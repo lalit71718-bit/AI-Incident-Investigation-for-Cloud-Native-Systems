@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { makeApi } from "@/lib/api";
 import { Picker } from "./app/Picker";
+import { companyItems } from "@/lib/companies";
 import type { Org, OrgRef } from "@/lib/session";
 
 export function OrgSwitcher({ org, orgs }: { org: Org | null; orgs: OrgRef[] }) {
@@ -25,7 +26,7 @@ export function OrgSwitcher({ org, orgs }: { org: Org | null; orgs: OrgRef[] }) 
 
   return (
     <div className="min-w-0">
-      <Picker label="Company" value={org.id} disabled={busy} onPick={change} groups={[{ items: orgs.map((o) => ({ id: o.id, label: o.name })) }, { items: [{ id: "new", label: "New company…" }] }]} />
+      <Picker label="Company" value={org.id} disabled={busy} onPick={change} groups={[{ items: companyItems(orgs) }, { items: [{ id: "new", label: "New company…" }] }]} />
       {error && <span role="alert" className="mt-1 block text-[13px] font-semibold text-ui-bad">{error}</span>}
     </div>
   );
