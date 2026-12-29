@@ -531,7 +531,7 @@ const PARTS = {
   /** The other pages on small screens: nothing sticks out, and the browser reports no error. */
   async pages() {
     for (const [size, width, height] of [["phone", 390, 844], ["small phone", 320, 640], ["tablet", 820, 1180]]) {
-      for (const [path, word, who] of [["", "AEGIS", null], ["login", "Sign in", null], ["dashboard", "Can you trust AEGIS?", "owner"], ["telemetry", "Services (", "owner"], ["company", "People (", "owner"], ["monitoring", "Who gets the alarm?", "owner"], ["start", "Your team", "owner"]]) {
+      for (const [path, word, who] of [["", "AEGIS", null], ["login", "Sign in", null], ["dashboard", "Can you trust AEGIS?", "owner"], ["telemetry", "Services (", "owner"], ["company", "People (", "owner"], ["monitoring", "Who gets the alarm?", "owner"], ["rehearsal", "What do you want to rehearse?", "owner"], ["start", "Your team", "owner"]]) {
         const p = await as(who, { viewport: { width, height }, hasTouch: true, isMobile: width < 500 });
         await p.goto(`${WEB}/${path}`);
         await p.getByText(word).first().waitFor({ state: "attached" });
