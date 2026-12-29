@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Tone } from "@/lib/workbenchView";
 import { Table } from "./workbench/ui";
 
@@ -11,8 +11,8 @@ type Item = { id: string; kind: string; service: string; ts: string; text: strin
 
 // Never by colour alone: every box also carries its label.
 const LOOK: Record<Tone, { fill: string; stroke: string; dash?: string; dark?: boolean }> = {
-  cause: { fill: "var(--color-text-primary)", stroke: "var(--color-text-primary)", dark: true }, direct: { fill: "var(--color-error-muted)", stroke: "var(--color-text-error)" }, indirect: { fill: "var(--ui-bad-soft)", stroke: "var(--color-text-error)" }, possible: { fill: "var(--color-background-popover)", stroke: "var(--color-text-error)", dash: "5 4" },
-  separate: { fill: "var(--color-background-popover)", stroke: "var(--color-text-primary)", dash: "2 3" }, ok: { fill: "var(--color-background-popover)", stroke: "var(--color-border-control)" }, unknown: { fill: "var(--color-on-accent)", stroke: "var(--color-icon-secondary)", dash: "5 4" },
+  cause: { fill: "var(--color-ui-brand)", stroke: "#9b1580", dark: true }, direct: { fill: "var(--color-error-muted)", stroke: "var(--color-text-error)" }, indirect: { fill: "var(--ui-bad-soft)", stroke: "var(--color-text-error)" }, possible: { fill: "var(--color-background-popover)", stroke: "var(--color-text-error)", dash: "5 4" },
+  separate: { fill: "var(--color-background-popover)", stroke: "var(--color-text-primary)", dash: "2 3" }, ok: { fill: "var(--color-background-popover)", stroke: "var(--color-border-control)" }, unknown: { fill: "var(--color-background-surface)", stroke: "var(--color-icon-secondary)", dash: "5 4" },
 };
 const broken = (e: Edge) => e.bad ?? e.errors > 0;
 const W = 168, H = 66, GAP_X = 58, GAP_Y = 34;
@@ -52,6 +52,7 @@ function layout(nodes: Node[], edges: Edge[]) {
 /** `details` and `cite` are given for stored telemetry: what is known about the selected service, and links to saved evidence. `all` also draws parts without an arrow. */
 export function ServiceMap({ map, diagnosed, items, hasResult, details, cite, all, legend }: { map?: ServiceMapData; diagnosed?: string; items: Item[]; hasResult: boolean; details?: (service: string) => ReactNode; cite?: (ids: string[]) => ReactNode; all?: boolean; legend?: string }) {
   const [picked, setPicked] = useState<string | null>(null);
+  const mark = `arrow${useId().replace(/[^a-zA-Z0-9]/g, "")}`; // two maps can stand on one page
   const linked = useMemo(() => new Set((map?.edges ?? []).flatMap((e) => [e.from, e.to])), [map]);
   const drawn = useMemo(() => (map?.nodes ?? []).filter((n) => all || linked.has(n.service)), [map, linked, all]);
   const { pos, lanes, head, width, height } = useMemo(() => layout(drawn, map?.edges ?? []), [drawn, map]);
@@ -90,7 +91,7 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite, al
             <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="mx-auto block" style={{ width: "100%", height: "auto", minWidth: Math.round(width * 0.8), maxWidth: Math.round(width * 1.25) }}>
               <defs>
                 {[["ok", "var(--color-icon-secondary)"], ["bad", "var(--color-text-error)"]].map(([id, fill]) => (
-                  <marker key={id} id={`arrow-${id}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8z" fill={fill} /></marker>
+                  <marker key={id} id={`${mark}-${id}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8z" fill={fill} /></marker>
                 ))}
               </defs>
               {map.edges.map((e) => {
@@ -105,7 +106,7 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite, al
                 const red = broken(e), dim = picked && e.from !== picked && e.to !== picked;
                 return (
                   <g key={`${e.from}>${e.to}`} opacity={dim ? 0.2 : 1}>
-                    <path d={route} fill="none" stroke={red ? "var(--color-text-error)" : "var(--color-icon-secondary)"} strokeWidth={red ? 2.5 : 1.25} markerEnd={`url(#arrow-${red ? "bad" : "ok"})`}>
+                    <path d={route} fill="none" stroke={red ? "var(--color-text-error)" : "var(--color-icon-secondary)"} strokeWidth={red ? 2.5 : 1.25} markerEnd={`url(#${mark}-${red ? "bad" : "ok"})`}>
                       <title>{e.note ? `${e.to}: ${e.note}` : `${e.from} calls ${e.to}: ${e.calls} calls, ${e.errors} failed`}</title>
                     </path>
                   </g>
@@ -127,9 +128,9 @@ export function ServiceMap({ map, diagnosed, items, hasResult, details, cite, al
                     className="cursor-pointer outline-none [&:focus-visible>rect]:stroke-[4]"
                   >
                     <rect x={p.x} y={p.y + 5} width={W} height={H} rx={14} fill={deep ? "var(--color-border)" : "var(--color-border)"} aria-hidden="true" />
-                    <rect x={p.x} y={p.y} width={W} height={H} rx={14} fill={look?.fill ?? (deep ? "var(--color-text-primary)" : bad ? "var(--ui-bad-soft)" : "var(--color-background-popover)")} stroke={picked === n.service ? "var(--focus-outline-color)" : look?.stroke ?? (bad ? "var(--color-text-error)" : "var(--color-border-control)")} strokeWidth={picked === n.service ? 3 : 1.5} strokeDasharray={look ? look.dash : n.status === "no-data" ? "5 4" : undefined} />
-                    <text x={p.x + 12} y={p.y + 27} fontSize={14} fontWeight={700} fill={deep ? "var(--color-on-accent)" : "var(--color-text-primary)"}>{n.service.length > 20 ? `${n.service.slice(0, 19)}…` : n.service}</text>
-                    <text x={p.x + 12} y={p.y + 46} fontSize={12} fill={deep ? "var(--color-on-accent)" : "var(--color-text-secondary)"}>{word}{n.changed ? " · changed" : ""}</text>
+                    <rect x={p.x} y={p.y} width={W} height={H} rx={14} fill={look?.fill ?? (deep ? "var(--color-ui-brand)" : bad ? "var(--ui-bad-soft)" : "var(--color-background-popover)")} stroke={picked === n.service ? "var(--focus-outline-color)" : look?.stroke ?? (bad ? "var(--color-text-error)" : "var(--color-border-control)")} strokeWidth={picked === n.service ? 3 : 1.5} strokeDasharray={look ? look.dash : n.status === "no-data" ? "5 4" : undefined} />
+                    <text x={p.x + 12} y={p.y + 27} fontSize={14} fontWeight={700} fill={deep ? "#17131a" : "var(--color-text-primary)"}>{n.service.length > 20 ? `${n.service.slice(0, 19)}…` : n.service}</text>
+                    <text x={p.x + 12} y={p.y + 46} fontSize={12} fill={deep ? "#17131a" : "var(--color-text-secondary)"}>{word}{n.changed ? " · changed" : ""}</text>
                   </g>
                 );
               })}
