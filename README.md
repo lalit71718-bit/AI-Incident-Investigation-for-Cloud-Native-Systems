@@ -1,184 +1,171 @@
-# AEGIS: evidence-backed incident investigation for cloud-native systems
+# AEGIS
+
+**When a cloud system breaks, AEGIS finds the service that started it, shows the proof, and waits for a person before anything changes.**
 
 Team **404BRAIN** · CODERED'26 · Problem Statement 02, *AI Incident Investigation for Cloud-Native Systems* (NTT DATA / Niveus)
 
-AEGIS helps a team through a cloud incident, from a reported problem to a checked repair. It collects logs, metrics and traces, names a suspected cause with fixed rules, and links every statement to saved evidence. An AI agent (Gemini) reads the same evidence as a second opinion, and plain code checks what it cites. A person confirms the cause and approves the repair. AEGIS then checks new telemetry to see whether the trouble is really over.
+[**Open the live site**](https://aegis-incident-investigation.vercel.app) · [Judge guide, 10 minutes](docs/JUDGE_GUIDE.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Test results](#results) · [Try it](#try-it)
 
-![A checked recovery in the Workbench](docs/screenshots/08-remediation-recovered.png)
+![The first page replays a real run of the test shop: three services report errors, and only payment-service started it](docs/screenshots/19-home.png)
 
-> **Honest status: a prototype, not ready for production.**
-> - It notices faults by itself only in what a company sends or lets it open ([live checks and automatic detection](docs/MONITORING.md)). Tested with synthetic data; it does not find everything.
-> - Only **two** actions can really be executed, and only in our isolated test shop: taking a new version back through Git and the pipeline, and restarting a service. All others are a dry run.
-> - Stages 2.2 and 3 were tested with **synthetic data on development machines**. No customer and no on-call engineer has validated AEGIS.
-> - The [live site](https://aegis-incident-investigation.vercel.app) follows `main` and has these stages since 28 December 2026. It has no test shop, so nothing can be executed there. For the full demo, [run AEGIS locally](#local-installation).
+> **Honest status: a prototype, not ready for production.** It was tested only with our own test systems and synthetic customers. It can really repair only our own test shop, on one computer. The live site has no test shop, so nothing can be repaired there.
 
-**Contents:** [Problem](#the-problem) · [Features](#what-works-today) · [Architecture](#architecture) · [Investigation](#how-an-investigation-works) · [Repair](#how-a-repair-works) · [Security](#companies-and-security) · [Installation](#local-installation) · [Configuration](#environment-variables) · [Tests](#tests) · [Roadmap](#roadmap) · [Limitations](#limitations) · [Contributing](#contributors-and-contributing) · [All documents](docs/README.md)
+## Contents
+
+| Part | Sections |
+|---|---|
+| **What it is** | [Problem](#the-problem) · [How it works](#how-it-works) · [In pictures](#in-pictures) · [Features](#what-works-today) · [Where Gemini is used](#where-gemini-is-used) · [Results](#results) |
+| **Use it** | [Try it](#try-it) · [Connect your app](#connect-your-app) · [Local installation](#local-installation) · [Test shop](#test-shop-and-demo) · [Settings](#environment-variables) |
+| **How it is built** | [Architecture](#architecture) · [Security](#companies-and-security) · [Project structure](#project-structure) · [Tests](#tests) |
+| **Status** | [Roadmap](#roadmap) · [Limitations](#limitations) · [Contributing](#contributors-and-contributing) · [All documents](docs/README.md) |
 
 ## The problem
 
-When a cloud system breaks, engineers search logs, metrics and traces of many services by hand while alerts keep coming. The service that raises the alert is often only a victim of another one. Asking a language model about pasted logs is fast, but it can invent a cause, and nobody can see where a claim came from.
+One service breaks, and every service in front of it reports errors too. The alert comes from a victim, not from the cause. Engineers then search logs, metrics and traces of many services by hand. A language model that reads pasted logs is fast, but it can invent a cause, and nobody can see where its claim came from.
 
-AEGIS answers with three rules: **show the evidence for every claim, say so when the evidence is not enough, and let a person decide.**
+AEGIS follows three rules:
+
+1. **Show the proof** for every claim.
+2. **Say so** when the proof is not enough.
+3. **Let a person decide.**
+
+## How it works
+
+```mermaid
+flowchart LR
+  S["Your app, your website,<br/>your code changes"] --> D["1 · Notice<br/>the trouble"]
+  D --> I["2 · Follow it<br/>to the start"]
+  I --> P["3 · Save<br/>the proof"]
+  P --> H{"4 · A person<br/>decides"}
+  H -->|yes| R["5 · Repair through<br/>Git and the pipeline"]
+  R --> C["6 · Check<br/>with new data"]
+  C -.-> S
+  P -.-> G["Gemini:<br/>second opinion"]
+  P -.-> M["Slack and email"]
+```
+
+| Step | What happens |
+|---|---|
+| **1.&nbsp;Notice** | Once a minute AEGIS checks every service that sends data, and opens your website. A sign must be there twice in a row; a website must fail three times |
+| **2.&nbsp;Follow** | Fixed rules compare the time of the trouble with the time before. The traces prove which service calls which. A service whose errors are explained by another one loses points |
+| **3.&nbsp;Save** | Every sentence links to the record behind it. The saved proof has a checksum, and the database refuses to change it |
+| **4.&nbsp;Decide** | A person confirms, corrects or rejects the cause. A person with the right role approves the repair |
+| **5.&nbsp;Repair** | First a dry run that changes nothing. Then, only in our test shop, AEGIS takes the bad version back or restarts a service |
+| **6.&nbsp;Check** | "The repair worked" is not enough. AEGIS compares up to five minutes of new requests with the time before, and only then says *recovered* |
+
+An investigation has one of three answers: **a suspected cause**, **not enough evidence** (AEGIS says what is missing), or **no fault found**. How sure it is, it says in a word with reasons, never as a probability.
+
+Read more: [investigation](docs/TELEMETRY_INVESTIGATIONS.md) · [detection and messages](docs/MONITORING.md) · [repair](docs/STAGE_3_REMEDIATION.md) · [the whole story of one bad release](docs/RELEASE_STORY.md)
+
+## In pictures
+
+One recorded incident of our test shop, 28 December 2026. A new version could not handle UPI payments. The customers were synthetic, the crash was real, and a test script pressed the buttons.
+
+| Find the cause | See who was only affected |
+|---|---|
+| ![Investigation: payment-service is the cause, with the measured facts](docs/screenshots/20-investigation.png) | ![Service map: the failure starts in payment-service and travels back to two other services](docs/screenshots/21-service-map.png) |
+| **Open the proof** | **Repair, and check that it works again** |
+| ![Saved proof with a correct checksum](docs/screenshots/22-proof.png) | ![Repair: 41 percent of the payments failed before, none after](docs/screenshots/23-repair.png) |
 
 ## What works today
 
-| Feature | Stage | Notes |
-|---|---|---|
-| Accounts, companies, six roles, invitations by private link | 1 | Every company has its own separate workspace. Emails with the link are [optional](docs/DEPLOYMENT.md#invitation-emails-optional) |
-| Continuous intake of logs, metrics and traces (OpenTelemetry) | 2.1 | One connection key per sender; the Telemetry page shows health, logs, metrics and traces |
-| Investigation of stored telemetry with fixed rules | 2.2 | Suspected cause, service impact, timeline, recovery, related incidents. **No AI model** |
-| **AI agent** (Gemini): what happened, likely cause, next steps, missing data | 2.3 | A second opinion next to the rules; read-only; [synthetic data only](docs/AI_AGENT.md) |
-| Automatic detection in all services, live checks, alerts, code changes from GitHub | | [How it works and what it misses](docs/MONITORING.md) |
-| Saved evidence with a checksum | 2.2 | The database refuses to change or delete it |
-| Recommendation, approval, dry run, execution, recovery check, report | 3 | Execution only for a restart and for taking a release back, only in the test shop |
-| **From the bad release back to a healthy shop** | after 3 | The pipeline tells AEGIS what changed, an alert opens the incident, and after a yes the change goes back through Git and the pipeline. [The story](docs/RELEASE_STORY.md) |
-| Audit log that can only grow | 1 to 3 | With export as CSV or JSON |
-| Investigation of **pasted text** with Gemini, or offline rules without a key | 1 | A separate, older path; [low accuracy](#limitations) |
+**Notice**
 
-### In pictures
-
-The test shop, 28 December 2026, local run, synthetic data. More in the [demo script](docs/DEMO_SCRIPT.md).
-
-| The incident at a glance | Observed facts and suspected cause |
+| Feature | Notes |
 |---|---|
-| ![Workbench overview](docs/screenshots/08-workbench-overview.png) | ![Suspected cause](docs/screenshots/09-suspected-cause.png) |
-| **Who was only affected** | **What happened when** |
-| ![Service map with impact](docs/screenshots/10-service-map-impact.png) | ![Timeline](docs/screenshots/11-timeline.png) |
-| **Evidence with checksum** | **On a phone** |
-| ![Saved evidence](docs/screenshots/12-saved-evidence.png) | ![Three phone screens](docs/screenshots/13-phone.png) |
+| **Automatic detection** in every service that sends data | Failed requests, slow answers, new errors, crashes, full memory, silence, refused sign-ins ([rules and limits](docs/MONITORING.md)) |
+| **Website checks** | Up to 5 public addresses per company, opened every minute |
+| **Messages in Slack and by email** | For critical and high problems. Five serious faults begin with **URGENT** and say what broke, why probably, and what to check first |
 
-## Architecture
+**Understand**
 
-```mermaid
-flowchart TB
-  U([Engineer]) --> W[Next.js website]
-  W -->|/api, same address| F[FastAPI backend]
-  S[Your services] --> C[OpenTelemetry Collector]
-  C -->|OTLP + connection key| F
-  subgraph B[Inside the backend]
-    T[Telemetry intake]
-    I[Rule-based investigation]
-    R[Remediation]
-    O[AI agent, read only<br/>checked by code]
-    G[Pasted-text investigation]
-  end
-  F --> B
-  B --> D[(PostgreSQL)]
-  O -.->|measured values, synthetic data only| M[[Gemini, optional]]
-  G -.->|redacted text only| M
-  R -.->|restart, or take a release back| A[Agent of the test shop<br/>same computer only]
-```
-
-| Layer | Technology |
+| Feature | Notes |
 |---|---|
-| Website | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
-| Backend | Python 3.12, FastAPI, psycopg 3 |
-| Database | PostgreSQL; tested on 16.16 and 18.7 |
-| Telemetry | OpenTelemetry (OTLP over HTTP), OpenTelemetry Collector |
-| AI | Google Gemini: the [AI agent](docs/AI_AGENT.md) and pasted text (there with an optional Google ADK agent) |
-| Test environment | Docker Compose: a four-service test shop, Collector, Jaeger |
-| Hosting | Vercel (website), Render (backend), Neon (database) |
+| **Investigation with fixed rules** | Likely cause, reasons for and against, who is affected, timeline, similar incidents. The same data always gives the same answer |
+| **Live service map** | Draws itself from the data, for any kind of platform |
+| **Code changes** | From GitHub and from your pipeline: what was changed shortly before the trouble |
+| **AI agent** | A second opinion with Gemini, for synthetic data |
 
-More diagrams (the way of an incident, the parts, the data model, the evaluation): [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Decide and repair**
 
-## How telemetry is collected
-
-1. An owner or admin creates a **connection** on the Telemetry page and gets a key, which is shown once. AEGIS stores only its hash.
-2. An OpenTelemetry Collector sends logs, metrics and traces to `/api/otlp/v1/{logs,metrics,traces}` with this key.
-3. The key alone decides the company, the environment and the kind of data: live, synthetic or historical.
-4. AEGIS hides known patterns of secrets **before** it stores a record, and keeps the original record next to its common form.
-
-Records are kept for 7 days, with exact limits per company. All rules and limits: [TELEMETRY.md](docs/TELEMETRY.md).
-
-## How an investigation works
-
-1. A person reports an incident: start, optional end, environment and kind of data.
-2. AEGIS reads the telemetry of that time and of the time before it.
-3. Fixed rules mark what is abnormal: errors, response time, CPU, memory, reachability, database, log lines.
-4. The traces prove which service calls which. AEGIS never connects two services only because they failed at the same time.
-5. Each possible cause gets points for and against it. The result is one of three answers:
-
-| Answer | Meaning |
+| Feature | Notes |
 |---|---|
-| Suspected cause | The evidence fits. It is a hypothesis until a person confirms it |
-| Insufficient evidence | No cause is named; AEGIS says what is missing |
-| No fault found | Enough requests, nothing abnormal |
+| **Decision and repair** | Suggestion, approval, dry run, execution in the test shop, check with new data, report ([how](docs/STAGE_3_REMEDIATION.md)) |
+| **Audit log** | Can only grow; export as CSV or JSON |
 
-**Root cause and service impact.** A service whose failures are explained by a service it calls loses points. So AEGIS separates the suspected cause from services that are *directly* or *indirectly* affected, and draws this on the service map. Confidence is a word with reasons, never a probability.
+**Prepare**
 
-**The rule engine is deterministic.** It never calls Gemini or any other model: the same saved evidence always gives the same answer. Rules, limits and examples: [TELEMETRY_INVESTIGATIONS.md](docs/TELEMETRY_INVESTIGATIONS.md).
+| Feature | Notes |
+|---|---|
+| **Failure rehearsal** | Would AEGIS find the cause, if this service failed tomorrow? It adds pretend failures to a temporary copy of the normal data, investigates them, and says which data is missing. Nothing real is broken ([how](docs/FAILURE_REHEARSAL.md)) |
+| **Set-up in four steps** | Website, app, Slack, team. One command connects a Node.js or Next.js app |
+| **Companies and roles** | Separate workspaces, six roles, invitations by private link. One website belongs to one company. An owner can close a company and open it again; nothing is deleted |
 
-**Pasted text** goes the older way of Stage 1: redaction, one Gemini request (or offline rules), a check in plain code that every cited record exists, and a dry-run text at most. It is not the AI agent of Stage 2.3. AEGIS uses Gemini's free tier, where Google may use the content to improve its products, so paste only synthetic data.
-
-## How a repair works
-
-1. A person **confirms** the suspected cause. AEGIS then **recommends** an action from the saved evidence.
-2. Someone **requests** the action; an authorized person **approves** or rejects it.
-3. A **dry run** simulates it.
-4. In the test shop only, the approved action is **executed**.
-5. AEGIS compares new telemetry with the time before (**recovery check**) and writes a **report**.
-
-- **Approval:** an owner, admin, manager or SRE decides, with a reason. An approval ends after 60 minutes.
-- **Dry run:** a simulation. It checks five conditions, shows risk and expected effect, and changes nothing. It is needed before every execution.
-- **Execution:** the person types the name of the service. All conditions are checked again. A request can be executed once.
-
-**What can actually be executed**
+### What can really be executed
 
 | Action | Executed? |
 |---|---|
+| Take a new version back, through Git and the pipeline | **Yes, only in the isolated test shop**, and only when the pipeline told AEGIS which commit went live |
 | Restart one service | **Yes, only in the isolated test shop** on the same computer |
-| Take the new version back, through Git and the pipeline | **Yes, only in the isolated test shop**, and only when the pipeline told AEGIS which commit went live shortly before ([how](docs/RELEASE_STORY.md)) |
-| Give the service more capacity | No, dry run only |
-| Bring the database back | No, dry run only |
+| Give a service more capacity, bring a database back | No, dry run only |
 
-Execution is off by default and always off on a public server (`AEGIS_PUBLIC=1`). AEGIS runs no free commands and holds no credentials of any cluster.
+Execution is off by default and always off on a public server. AEGIS runs no free commands and holds no credentials of any cluster.
 
-**A successful execution is not a recovery.** They are two different results. "The restart worked" says only that the container started again. Whether the trouble is over is decided by comparing up to 5 minutes before with 5 minutes after:
+## Where Gemini is used
 
-| Recovery result | Meaning |
+| Feature | Model | What Gemini gets | If Gemini does not answer |
+|---|---|---|---|
+| **AI agent**: reads the saved evidence of an incident with read-only tools, then writes what happened, the likely cause and the next steps | `GEMINI_MODEL` | Measured values, error lines and changed lines, **from synthetic data only**. Up to 14 tool calls | The page says so. The result of the fixed rules stays |
+| **Pasted text**: investigates telemetry that a person pastes, or the built-in samples | `GEMINI_MODEL`, with one request; or a Google ADK agent with `AEGIS_AGENT=adk` | The pasted text, after known secrets are hidden | Labelled offline rules answer |
+
+**Which model:** the default in the code is `gemini-2.5-flash`, and `.env.example` sets `gemini-3.5-flash-lite`. Google sends requests for the first one to the second since 1 December 2026, so the page of the AI agent shows the model that really answered. The AI agent was measured with `gemini-3.5-flash-lite`.
+
+**What Gemini does not do:** it does not notice incidents, does not name the official cause, does not send the messages, and cannot change anything. Plain code checks its report: a service or a proof that does not exist is removed, and numbers that were not in the data are marked. AEGIS uses the free tier, where Google may use the content to improve its products. Details: [AI_AGENT.md](docs/AI_AGENT.md).
+
+## Results
+
+We break our own systems on purpose, so we know the true cause. The misses are counted too.
+
+| Test | Result | Read it with this in mind |
+|---|---|---|
+| **Three different platforms**, 11 faults, 4 healthy copies ([details](docs/results/platform-test.md)) | Noticed **9 of 11**, right cause named in **6 of 11**, no false alarm | The right answers were saved in Git before the run. One run, small platforms, one computer |
+| The same recorded data again, after improvements | Noticed 10 of 11, cause named in 8 of 11, no false alarm | **Not a blind test:** the rules were improved with this data in view |
+| **Three demo websites**, 9 faults ([details](lab/demo-sites/README.md)) | The message named the right part in **9 of 9**, the Investigation page in **5 of 9**. No false alarm | Our own small programs, one computer, each fault once |
+| **Our test shop**, 30 live runs ([details](lab/benchmark/README.md)) | Right cause in **20 of 23**, no false alarm | Our own shop, synthetic orders. The 3 misses are one known fault, a paused database |
+| **Failure rehearsal**, compared with real failures of a small food shop ([details](docs/FAILURE_REHEARSAL.md)) | As predicted in **6 of 6** with complete data, and in 5 of 5 with missing data | "As predicted" also counts a wrong answer that was predicted. The 5 of 5 came after a correction with the same recordings; the first version had 7 of 8 |
+| **AI agent (Gemini)**, 6 faults it had not met before ([details](docs/AI_AGENT.md#measured)) | Right in **5 of 6**; the rules also 5 of 6 | Small, generated faults. When two things broke at once, it named only one |
+| **Gemini with pasted text**, 10 faults of the OpenTelemetry Demo ([details](docs/results/eval-live-round2.md)) | True cause among the first three answers in **3 of 10**; Gemini with raw logs 1 of 10 | Far below our target of 75%. One of the three came from the offline rules |
+| **Simple guesses** on 84 generated faults ([details](lab/benchmark/README.md)) | "Most error lines" was right 6 times, "worst numbers" 22 times, the rules of AEGIS 84 times | **Not independent:** the same author wrote the rules and the faults |
+
+None of this shows how good AEGIS is on a real company's system.
+
+## Try it
+
+| Way | You need | You see |
+|---|---|---|
+| [**Live site**](https://aegis-incident-investigation.vercel.app) | A browser | The built-in samples, and **Rehearsal** with a dummy shop. Follow the [judge guide](docs/JUDGE_GUIDE.md). The free server sleeps when idle: the first page can take a minute |
+| [**Three demo websites**](lab/demo-sites/README.md) | Node.js 22.15 or newer | A shop, a hospital and a wallet on your computer. You break them with a button, and the live AEGIS has to find out why. Connect them 35 minutes before a show |
+| [**Local installation**](#local-installation) | Node.js, Python, Docker | The whole platform on your computer |
+| [**Test shop**](#test-shop-and-demo) | The local installation | Everything, with a real repair |
+
+## Connect your app
+
+1. An owner or admin opens **Set-up**, step 2, and makes a **connection**. Its key is shown once.
+2. Choose a way:
+
+| Way | For |
 |---|---|
-| Recovered | Everything that was abnormal is normal, and nothing new is wrong |
-| Partially recovered | Better, but not normal |
-| Not recovered | What users feel is still abnormal |
-| Insufficient evidence | Too little new telemetry to say |
+| **One command** | Node.js and Next.js. It checks the key, installs the helper and changes the start command. For Render and Vercel there is one block of settings to paste; those two were not tried yet |
+| **My coding assistant does it** | A text for Claude Code, Cursor or Copilot, without the key. Not tried yet |
+| **By hand** | Node.js, Python, Java and .NET, directly or through an OpenTelemetry Collector. .NET was not tested |
 
-Even "Recovered" means that the trouble ended *after* the action, not that it ended *because of* it. All rules: [STAGE_3_REMEDIATION.md](docs/STAGE_3_REMEDIATION.md). Reports of real test runs: [docs/results/stage3/final](docs/results/stage3/final).
+3. The page notices by itself when data arrives.
 
-## Companies and security
-
-| Role | Read | Report, investigate, request, dry run | Confirm a cause, approve, execute | Manage people |
-|---|---|---|---|---|
-| Owner | yes | yes | yes | yes |
-| Admin | yes | yes | yes | yes, except owners |
-| Engineering Manager, SRE / DevOps Engineer | yes | yes | yes | no |
-| Developer | yes | yes | no | no |
-| Auditor | yes | no | no | no |
-
-- **Separation:** the server checks membership and role on every request of a company. The database also refuses decisions and results that mix two companies. PostgreSQL row-level security is not used.
-- **Sign-in:** passwords as salted scrypt hashes, sessions in HttpOnly cookies, limited sign-in attempts.
-- **Secrets:** known patterns are hidden before storage, before a model and before the browser. Pattern matching can miss some.
-- **Audit log:** a database trigger blocks changes and deletion. Refused steps of a repair are recorded too.
-- **Public server:** limits per visitor and for all, a daily Gemini limit, and a size limit for requests.
-
-There was no outside security audit. Known gaps are under [Limitations](#limitations).
-
-## Project structure
-
-| Path | Content |
-|---|---|
-| `app/`, `components/`, `lib/` | Website: pages, parts of pages, and small built-in handlers that work without the backend |
-| `backend/app/` | Backend. `intelligence/` is the rule-based investigation, `remediation/` the repair |
-| `backend/migrations/` | Database migrations 001 to 016; `rollback/` has the scripts to remove 010 to 016 by hand |
-| `backend/tests/` | Backend tests, with a real PostgreSQL |
-| `lab/` | The test shop, known faults, the repair demo and the benchmark |
-| `harness/` | The demo script, end-to-end, browser and page checks, secret scan, and fault injection for the OpenTelemetry Demo |
-| `data/` | Synthetic samples and recorded incidents of our own demo system |
-| `docs/` | [All documents](docs/README.md), with a note on which are current and which are history |
-| `render.yaml`, `docker-compose.yml` | Backend on Render; local PostgreSQL |
+The key alone decides the company, the environment and the kind of data. Logs, metrics and traces go to `/api/otlp/v1/…`. AEGIS hides known patterns of secrets **before** it stores a record, and keeps records for 7 days, up to 100 MB per company. All rules: [TELEMETRY.md](docs/TELEMETRY.md).
 
 ## Local installation
 
-You need Git, Node.js 20 or newer, Python 3.12 and Docker. `npm run build` downloads fonts from Google, so it needs the internet. All commands run in the main folder of the repository.
+You need Git, Node.js 20.9 or newer, Python 3.12 and Docker. `npm run build` downloads fonts from Google, so it needs the internet. All commands run in the main folder of the repository.
 
 **The short way on macOS and Linux.** One script installs AEGIS and starts it with a test company, two logins and the test shop, ready for the repair demo. Details: [set up the demo computer](docs/DEMO_SCRIPT.md#set-up-the-demo-computer).
 
@@ -242,25 +229,6 @@ The backend applies the files in `backend/migrations/` in order, once each, when
 - **Start only one new backend at a time** on a database that still needs migrations.
 - **Going back** and what each migration changes: [release checklist](docs/STAGING_RELEASE_CHECKLIST.md#migrations).
 
-## Environment variables
-
-Copy `.env.example` to `.env` (git ignores it) and fill in only what you need. Nothing is required for a local start.
-
-| Variable | Used by | Meaning |
-|---|---|---|
-| `BACKEND_URL` | Website | Address of the backend, without a slash at the end |
-| `NEXT_PUBLIC_REPO_URL` | Website | Link to the repository, visible in the browser |
-| `DATABASE_URL` | Backend | PostgreSQL; the default is the local Docker database |
-| `AEGIS_REQUIRE_AUTH` | Backend | `1` requires a login. Always use it on a server |
-| `AEGIS_PUBLIC` | Backend | `1` turns on login and the limits for a public server, and turns off execution |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Backend | For the AI agent and pasted text. Without a key, only the rules answer |
-| `AEGIS_AGENT` | Backend | `adk` uses the Google ADK agent for pasted text |
-| `AEGIS_WEBHOOK_TOKEN` | Backend | Not needed for alerts of a company: those use its telemetry connection key. Turns on the older webhook of the Original workspace |
-| `AEGIS_TELEMETRY_*`, `AEGIS_SNAPSHOT_*` | Backend | Limits for telemetry and saved evidence |
-| `AEGIS_DEMO_CONTROL_*` | Backend | The four settings of the repair demo. Never on a server |
-
-All variables with their defaults: [`.env.example`](.env.example). Never commit a key or a database address.
-
 ## Test shop and demo
 
 The test shop is four small services with invented orders, a Collector and Jaeger. With AEGIS running:
@@ -283,6 +251,97 @@ On Linux without Docker Desktop, start the backend with `--host 0.0.0.0`, or the
 - **Known faults and the full repair demo**, with 25 minutes of normal orders before and about 13 minutes for the run: [lab/README.md](lab/README.md#remediation-demo).
 - **What to show and say:** [DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). For the live site: [JUDGE_GUIDE.md](docs/JUDGE_GUIDE.md).
 
+## Environment variables
+
+Copy `.env.example` to `.env` (git ignores it) and fill in only what you need. Nothing is required for a local start.
+
+| Variable | Used by | Meaning |
+|---|---|---|
+| `BACKEND_URL` | Website | Address of the backend, without a slash at the end |
+| `NEXT_PUBLIC_REPO_URL` | Website | Link to the repository, visible in the browser |
+| `DATABASE_URL` | Backend | PostgreSQL; the default is the local Docker database |
+| `AEGIS_REQUIRE_AUTH` | Backend | `1` requires a login. Always use it on a server |
+| `AEGIS_PUBLIC` | Backend | `1` turns on login and the limits for a public server, and turns off execution |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Backend | For the AI agent and pasted text. Without a key, only the rules answer |
+| `AEGIS_AGENT` | Backend | `adk` uses the Google ADK agent for pasted text |
+| `AEGIS_WEBHOOK_TOKEN` | Backend | Not needed for alerts of a company: those use its telemetry connection key. Turns on the older webhook of the Original workspace |
+| `AEGIS_TELEMETRY_*`, `AEGIS_SNAPSHOT_*` | Backend | Limits for telemetry and saved evidence |
+| `AEGIS_DEMO_CONTROL_*` | Backend | The four settings of the repair demo. Never on a server |
+
+All variables with their defaults: [`.env.example`](.env.example). Never commit a key or a database address.
+
+## Architecture
+
+```mermaid
+flowchart TB
+  U([Engineer]) --> W[Next.js website]
+  W -->|/api, same address| F[FastAPI backend]
+  S[Your services] --> C[OpenTelemetry Collector]
+  C -->|OTLP + connection key| F
+  H[GitHub and your pipeline] -->|what was changed| F
+  F -->|opened every minute| X[Your website]
+  subgraph B[Inside the backend]
+    T[Telemetry intake]
+    Q[Automatic detection<br/>once a minute]
+    I[Rule-based investigation]
+    R[Remediation]
+    O[AI agent, read only<br/>checked by code]
+    G[Pasted-text investigation]
+  end
+  F --> B
+  B --> D[(PostgreSQL)]
+  O -.->|measured values, synthetic data only| M[[Gemini, optional]]
+  G -.->|redacted text only| M
+  B -->|urgent messages| N[Slack and email]
+  R -.->|restart, or take a release back| A[Agent of the test shop<br/>same computer only]
+```
+
+| Layer | Technology |
+|---|---|
+| Website | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
+| Backend | Python 3.12, FastAPI, psycopg 3 |
+| Database | PostgreSQL; tested on 16.16 and 18.7 |
+| Telemetry | OpenTelemetry (OTLP over HTTP), OpenTelemetry Collector |
+| AI | Google Gemini: the [AI agent](docs/AI_AGENT.md) and pasted text (there with an optional Google ADK agent) |
+| Test environment | Docker Compose: a four-service test shop, Collector, Jaeger |
+| Hosting | Vercel (website), Render (backend), Neon (database) |
+
+More diagrams (the way of an incident, the parts, the data model, the evaluation): [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Companies and security
+
+| Role | Read | Report, investigate, request, dry run | Confirm a cause, approve, execute | Manage people |
+|---|---|---|---|---|
+| Owner | yes | yes | yes | yes |
+| Admin | yes | yes | yes | yes, except owners |
+| Engineering Manager, SRE / DevOps Engineer | yes | yes | yes | no |
+| Developer | yes | yes | no | no |
+| Auditor | yes | no | no | no |
+
+- **Separation:** the server checks membership and role on every request of a company. The database also refuses decisions and results that mix two companies. PostgreSQL row-level security is not used.
+- **Sign-in:** passwords as salted scrypt hashes, sessions in HttpOnly cookies, limited sign-in attempts.
+- **Secrets:** known patterns are hidden before storage, before a model and before the browser. Pattern matching can miss some.
+- **AI:** real data is never sent to a model by the AI agent.
+- **Audit log:** a database trigger blocks changes and deletion. Refused steps of a repair are recorded too.
+- **Public server:** limits per visitor and for all, a daily Gemini limit, and a size limit for requests.
+
+There was no outside security audit. Known gaps are under [Limitations](#limitations).
+
+## Project structure
+
+| Path | Content |
+|---|---|
+| `app/`, `components/`, `lib/` | Website: pages, parts of pages, and small built-in handlers that work without the backend |
+| `backend/app/` | Backend. `intelligence/` is the rule-based investigation, `remediation/` the repair |
+| `backend/migrations/` | Database migrations 001 to 018; `rollback/` has the scripts to remove 010 to 018 by hand |
+| `backend/tests/` | Backend tests, with a real PostgreSQL |
+| `lab/` | The test shop, the three demo websites, three other test platforms, known faults, the repair demo, the recordings for the rehearsal, and the benchmark |
+| `harness/` | The demo script, end-to-end, browser and page checks, secret scan, and fault injection for the OpenTelemetry Demo |
+| `public/connect.mjs` | The command that connects an app |
+| `data/` | Synthetic samples and recorded incidents of our own demo system |
+| `docs/` | [All documents](docs/README.md), with a note on which are current and which are history |
+| `render.yaml`, `docker-compose.yml` | Backend on Render; local PostgreSQL |
+
 ## Tests
 
 | Command | Checks |
@@ -293,16 +352,17 @@ On Linux without Docker Desktop, start the backend with `--host 0.0.0.0`, or the
 | `npm run workbench:test` | Logic of the pages |
 | `npm run harness:test` | Fault harness |
 | `npm run secret:scan` | Secrets in files; with `-- --history` in all commits |
+| `npm test` in `lab/demo-sites` | The three demo websites |
 | [harness/browser](harness/browser/README.md) | Pages in a real browser, Chromium and WebKit (the engine of the iPhone) |
 | `harness/end-to-end.py` | From arriving telemetry to a person's decision; usage in the file |
 
-Results of the accepted version, 28 December 2026: 1138 backend tests on PostgreSQL 16.16 and on 18.7, 106 browser checks, 44 end-to-end checks and 84 benchmark-tool tests, all passed. One browser check (two people deciding at once) failed in some earlier runs because of its timing and can fail again. Details: [Stage 3 record](docs/milestones/STAGE_3_IMPLEMENTATION.md#last-corrections-after-the-acceptance-audit).
+**Latest state, 29 December 2026:** GitHub Actions passed on `main` at commit `760dce9`, with 1,467 backend tests. 294 of 294 page checks passed in Chromium, on desktop, tablet and phone sizes; they were run before the pages for the rehearsal and the one-command set-up were added. One page check (two people deciding at once) depends on timing and failed in some earlier runs. The accepted Stage 3 version has its own [record](docs/milestones/STAGE_3_IMPLEMENTATION.md#last-corrections-after-the-acceptance-audit).
 
-GitHub Actions runs the secret scan, types, page logic, harness, build and backend tests for pull requests and for pushes to `main`. It does not run the browser, end-to-end or benchmark-tool tests.
+GitHub Actions runs the secret scan, types, page logic, harness, build and backend tests for pull requests and for pushes to `main`. It does not run the browser, end-to-end benchmark-tool or demo-website tests.
 
 ## Roadmap
 
-| Stage | Name | Status on 28 December 2026 |
+| Stage | Name | Status on 29 December 2026 |
 |---|---|---|
 | 1 | Core Platform | Built. In `main`, which the live site follows, since 28 December 2026 |
 | 2.1 | Better Data Collection | Passed on staging, 110 of 110 checks. In `main` |
@@ -318,6 +378,9 @@ The order is fixed: [ROADMAP.md](docs/ROADMAP.md). Evidence for each stage: [mil
 **Investigation**
 - **S05, a paused database:** AEGIS named the right database in all 3 live runs, but called the failure "errors" instead of "not reachable". This benchmark target was missed and is an accepted limitation of Stage 2.2.
 - In 30 live runs with known faults, AEGIS named the right cause in 20 of 23 and raised no false alarm. In 20 unseen variants it was right in 10 of 14; the other four runs ended with a server error that was corrected afterwards. **All data was synthetic, and the unseen variants were generated by Claude, so this is no accuracy for real systems.**
+- **Three platforms broken on purpose:** 2 of 11 faults were not noticed at the first try, and 3 of the 9 noticed ones did not get the right cause ([details](docs/results/platform-test.md)).
+- **Message and Investigation page can differ:** when a service stopped completely, the message named it in our test, but the Investigation page named the service that calls it ([details](lab/demo-sites/README.md#what-aegis-found-in-our-test)).
+- **Failure rehearsal:** measured with one small shop only. A green box means that the data is good enough for this kind of failure. It is not a promise.
 - **Pasted text with Gemini:** the true cause was in the top 3 for only 3 of 10 injected faults (target 75%), and one of the three came from the offline rules ([results](docs/results/eval-live-round2.md)).
 
 **Repair**
