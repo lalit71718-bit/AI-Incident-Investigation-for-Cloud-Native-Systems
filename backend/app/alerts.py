@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 import httpx
 
-from . import db, guard, mail, slack as slack_app, tenancy
+from . import db, guard, mail, slack as slack_app, tenancy, urgent
 
 log = logging.getLogger("aegis.alerts")
 logging.getLogger("httpx").setLevel(logging.WARNING)  # its INFO lines hold the whole address, and the Slack address is a secret
@@ -34,21 +34,36 @@ def later(fn, *args) -> None:
     _pool.submit(work)
 
 
-def link(incident_id: str) -> str | None:
+def link(incident_id: str, page: str = "") -> str | None:
     web = mail.web_address()
-    return f"{web}/workbench?incident={quote(incident_id, safe='')}" if web else None
+    return f"{web}/workbench{page}?incident={quote(incident_id, safe='')}" if web else None
+
+
+Links = str | list[tuple[str, str]] | None  # one address, or several with their own words
+
+
+def _links(to: Links) -> list[tuple[str, str]]:
+    return [("Open in AEGIS", to)] if isinstance(to, str) else to or []
+
+
+def _label(line: str) -> tuple[str, str]:
+    """"What happened: ..." in two parts, so that the first words can be bold."""
+    first, colon, rest = line.partition(": ")
+    return (first + ":", " " + rest) if colon and first in urgent.LABELS else ("", line)
 
 
 def _slack_text(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def message(head: str, lines: list[str], to: str | None) -> dict:
-    body = "\n".join([f"*{_slack_text(head)}*", *(_slack_text(x) for x in lines), *([f"<{to}|Open in AEGIS>"] if to else [])])
-    return {"text": _slack_text(head), "blocks": [{"type": "section", "text": {"type": "mrkdwn", "text": body[:2900]}}]}
+def message(head: str, lines: list[str], to: Links) -> dict:
+    end = "   |   ".join(f"<{url}|{words}>" for words, url in _links(to))
+    text = "\n".join([f"*{_slack_text(head)}*", *(f"*{a}*{_slack_text(b)}" if a else _slack_text(b) for a, b in map(_label, lines))])
+    body = text[:2900 - len(end) - 1] + (f"\n{end}" if end else "")  # the links are never cut off
+    return {"text": _slack_text(head), "blocks": [{"type": "section", "text": {"type": "mrkdwn", "text": body}}]}
 
 
-def slack(url: str, head: str, lines: list[str], to: str | None = None) -> tuple[bool, str]:
+def slack(url: str, head: str, lines: list[str], to: Links = None) -> tuple[bool, str]:
     if not SLACK.fullmatch(url):
         return False, "The Slack address is not valid."
     try:
@@ -62,9 +77,9 @@ def slack(url: str, head: str, lines: list[str], to: str | None = None) -> tuple
     return True, "Sent to Slack."
 
 
-def _html(company: str, head: str, lines: list[str], to: str | None) -> str:
-    rows = "".join(f'<p style="margin:0 0 10px;font-size:15px;line-height:1.5;word-break:break-word">{escape(x)}</p>' for x in lines)
-    button = f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:16px"><tr><td style="background:#e048c4;border-radius:999px"><a href="{escape(to)}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:bold;color:#050505;text-decoration:none">Open in AEGIS</a></td></tr></table>' if to else ""
+def _html(company: str, head: str, lines: list[str], to: Links) -> str:
+    rows = "".join(f'<p style="margin:0 0 10px;font-size:15px;line-height:1.5;word-break:break-word">{f"<strong>{escape(a)}</strong>" if a else ""}{escape(b)}</p>' for a, b in map(_label, lines))
+    button = "".join(f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:16px"><tr><td style="background:#e048c4;border-radius:999px"><a href="{escape(url)}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:bold;color:#050505;text-decoration:none">{escape(words)}</a></td></tr></table>' for words, url in _links(to))
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(head)}</title></head>
 <body style="margin:0;padding:0;background:#ece8dc;font-family:Arial,Helvetica,sans-serif;color:#050505">
@@ -76,7 +91,7 @@ def _html(company: str, head: str, lines: list[str], to: str | None) -> str:
 </table></td></tr></table></body></html>"""
 
 
-def email(company: str, to: str, head: str, lines: list[str], url: str | None) -> tuple[bool, str]:
+def email(company: str, to: str, head: str, lines: list[str], url: Links) -> tuple[bool, str]:
     if not mail.enabled():
         return False, "Emails are not set up on this server."
     if guard.limiter.check_all([(f"alert-to:{to}", 20), ("alert:global", guard._int("AEGIS_ALERT_MAIL_PER_DAY", 150))], DAY):
@@ -85,12 +100,13 @@ def email(company: str, to: str, head: str, lines: list[str], url: str | None) -
     return mail.post(to, f"[{company}] {head}", _html(company, head, lines, url), "alert")
 
 
-def to_slack(org_id: str, url: str | None, head: str, lines: list[str], to: str | None = None) -> tuple[bool, str] | None:
+def to_slack(org_id: str, url: str | None, head: str, lines: list[str], to: Links = None) -> tuple[bool, str] | None:
     """Through the connected channel, or else the pasted address. None: neither is there."""
     return slack_app.post(org_id, head, lines, to) or (slack(url, head, lines, to) if url else None)
 
 
-def send(org_id: str, incident_id: str, head: str, lines: list[str], *, emails: bool = True) -> None:
+def send(org_id: str, incident_id: str, head: str, lines: list[str], *, emails: bool = True, ask: str | None = None) -> None:
+    """`ask`: the page where AEGIS suggests something. The message then has two links: one for the person who takes it, one for the suggestion."""
     with db.read() as conn:
         s = conn.execute("SELECT o.name, coalesce(a.email_on, true) AS email_on, a.slack_url FROM organizations o LEFT JOIN alert_settings a ON a.org_id=o.id WHERE o.id=%s", (org_id,)).fetchone()
         people = conn.execute(
@@ -98,7 +114,9 @@ def send(org_id: str, incident_id: str, head: str, lines: list[str], *, emails: 
                AND NOT EXISTS (SELECT 1 FROM alert_mutes x WHERE x.org_id=m.org_id AND x.user_id=m.user_id) ORDER BY m.created_at LIMIT %s""", (org_id, list(ROLES), MAX_PEOPLE)).fetchall() if emails else []
     if not s:
         return
-    to = link(incident_id)
+    to: Links = link(incident_id)
+    if to and ask:
+        to = [("I will fix it", to), ("Show what AEGIS suggests", link(incident_id, ask))]
     if not guard.limiter.check(f"alert-slack:{org_id}", 100, DAY):
         try:
             to_slack(org_id, s["slack_url"], f"{s['name']}: {head}", lines, to)
@@ -112,4 +130,4 @@ def send(org_id: str, incident_id: str, head: str, lines: list[str], *, emails: 
 def opened(org_id: str, incident_id: str, title: str, severity: str | None, alerts: list[str]) -> None:
     """For incidents that a person or an alerting tool reported."""
     if severity in LOUD:
-        later(send, org_id, incident_id, f"{severity.capitalize()}: {title}", [*alerts[:5], "Nobody is working on it yet. Open it and choose \"I'm on it\"."])
+        later(lambda: send(org_id, incident_id, f"{severity.capitalize()}: {title}", [*alerts[:5], urgent.ASK], ask="/investigation"))
