@@ -12,7 +12,7 @@ All start with `/api`. The website passes them on, except the telemetry intake, 
 |---|---|---|
 | `GET /health` | Is the server running? Does not touch the database | open |
 | `POST /auth/signup`, `/auth/login`, `/auth/logout`; `GET /auth/me` | Account and session | open |
-| `POST /orgs`, `/orgs/switch` | Create (`name`, and `website` if there is one) or choose a company. A website that is already on AEGIS gives 409 `website_taken`, and `companies` lists the ones of this person that have it | signed in |
+| `POST /orgs`, `/orgs/switch` | Create (`name`, and `website` if there is one) or choose a company. A website that is already on AEGIS gives 409 `website_taken`, and `companies` lists the ones of this person that have it. A name this person already has in the list gives 409 `name_taken` in the same way | signed in |
 | `GET /orgs/workspace` | People, roles, invitations with their status (only for those who manage people) | read |
 | `PATCH /orgs/current` | Rename the company | manage |
 | `PATCH`, `DELETE /orgs/members/{user}` | Change a role, remove a person. Everyone may leave | manage |

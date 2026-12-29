@@ -76,7 +76,7 @@ def test_companies_that_shared_a_website_before_keep_it(app, net, test_db_url): 
     boss = person(app, "ana", "FraudScope")
     old = boss.org
     add(boss)
-    new = boss.post("/api/orgs", json={"name": "FraudScope"}).json()["org"]["id"]
+    new = boss.post("/api/orgs", json={"name": "FraudScope 2"}).json()["org"]["id"]
     with psycopg.connect(test_db_url) as c:
         c.execute("INSERT INTO live_checks (id,org_id,name,url,created_by) SELECT gen_random_uuid(),%s,name,url,created_by FROM live_checks", (new,))
     incident(boss)  # in the newer one
