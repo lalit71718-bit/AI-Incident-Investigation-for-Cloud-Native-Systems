@@ -233,7 +233,7 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 
 ## Feature 1: service map
 
-![Service map: black is the likely cause, red has trouble because of it](screenshots/05-service-map.png)
+![Service map: pink is the likely cause, red has trouble because of it](screenshots/21-service-map.png)
 
 **What it does.** The page has two maps.
 - **Your platform now** (top): all parts of the company's own platform and how they are doing now. It draws itself from the data that arrives, for any kind of platform. For FraudScope it shows only the website until its backend sends data.
@@ -241,11 +241,11 @@ This run found one mistake: AEGIS wrote "failed" for the execution, although the
 
 **Check it**
 1. Page **Incident**: choose *Checkout latency spike* under "Samples" in the bar at the top, and click **Find the cause**.
-2. Open **Service map** in the menu and go down to **In the incident**. `frontend` and `checkoutservice` are light red, `paymentservice` is black and marked "Deepest trouble · changed".
+2. Open **Service map** in the menu and go down to **In the incident**. `frontend` and `checkoutservice` are light red, `paymentservice` is pink and marked "Deepest trouble · changed".
 3. Click `paymentservice`. The evidence behind its status is listed next to or below the map.
-4. Choose *Cart service restarts*, go back to **Incident** or **Investigation** and click **Find the cause** again. On the map, `cartservice` should be the black box.
+4. Choose *Cart service restarts*, go back to **Incident** or **Investigation** and click **Find the cause** again. On the map, `cartservice` should be the pink box.
 
-With data from the app, as in the picture, the black box says "Likely cause" and the others "Has trouble because of it".
+With data from the app, as in the picture, the pink box says "Likely cause" and the others "Has trouble because of it".
 
 **Show it to the judges (about 40 seconds)**
 
@@ -253,12 +253,12 @@ With data from the app, as in the picture, the black box says "Likely cause" and
 |---|---|
 | Point at the alerts | "The alerts blame checkout and the frontend." |
 | Follow the red arrows from left to right | "Failures travel from service to service. AEGIS follows the failed calls: frontend, checkout, payment." |
-| Click the black box | "Payment is where the trouble stops. Here is the evidence, and its configuration was changed just before." |
+| Click the pink box | "Payment is where the trouble stops. Here is the evidence, and its configuration was changed just before." |
 
 **Likely questions**
 - *Does it work for other platforms?* Yes. We broke three different ones on purpose: a fraud checker, a food shop and ticket sales. AEGIS noticed 9 of 11 faults, named the right cause in 6, and raised no false alarm ([table](results/platform-test.md)). No service name is built in.
 - *Does AI draw this map?* No. Plain code builds it from the recorded calls, so it cannot be invented by the model.
-- *Is the black box the root cause?* It is a hint. The diagnosis is separate, and a person confirms it.
+- *Is the pink box the root cause?* It is a hint. The diagnosis is separate, and a person confirms it.
 - *Is this real data?* The two samples are synthetic and labelled "fixture". Use a freshly collected fault to show real data.
 
 **Do not claim**
@@ -330,7 +330,7 @@ With data from the app, as in the picture, the black box says "Likely cause" and
 
 ## Feature 4: investigation of stored telemetry (Stage 2.2)
 
-![Likely cause, with the points and the proof](screenshots/09-suspected-cause.png)
+![Likely cause, with the points and the proof](screenshots/20-investigation.png)
 
 **What it does.** AEGIS reads the logs, metrics and traces around the incident and compares them with the time before. Fixed rules find what is abnormal, follow the calls between the services, and name a suspected cause. This step uses no AI model, so the same data always gives the same answer. Gemini can be asked afterwards: [feature 7](#feature-7-the-ai-agent).
 
@@ -338,7 +338,7 @@ With data from the app, as in the picture, the black box says "Likely cause" and
 1. Page **Incident**, *Report a problem yourself*, "Stored in AEGIS". Fill in the time. The form uses **your local time**; all other times on the page are **UTC**.
 2. **Find the cause**. It takes a few seconds.
 3. Page **Investigation**: "What AEGIS saw" (facts), "Which service is it?" (points for and against), and three boxes: "Likely cause", "What a person says", "Seen by the team".
-4. Page **Service map**: likely cause in black, affected services in red.
+4. Page **Service map**: likely cause in pink, affected services in red.
 5. Click a small label such as `C1`. The saved evidence opens, and from there the original record. Page **Proof** lists all of it, with the checksum.
 
 **Show it to the judges (about 60 seconds)**
@@ -371,7 +371,7 @@ With data from the app, as in the picture, the black box says "Likely cause" and
 
 ## Feature 6: repair and recovery check (Stage 3)
 
-![A checked recovery](screenshots/08-remediation-recovered.png)
+![A checked recovery](screenshots/23-repair.png)
 
 **What it does.** After a person has confirmed the cause, fixed rules recommend one of four allowed actions and explain the risk. An Owner, Admin, Manager or SRE approves or rejects with a reason; an approval lasts 60 minutes. The dry run checks five conditions and changes nothing. Then AEGIS can restart one service, only in the test shop. At the end it compares normal times, up to 5 minutes before and 5 minutes after the action.
 
