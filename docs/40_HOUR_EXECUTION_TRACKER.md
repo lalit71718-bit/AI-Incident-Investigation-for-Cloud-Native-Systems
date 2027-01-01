@@ -11,9 +11,11 @@ Status words: **Done** = built and checked, with the check named. **Open** = not
 | Login, companies, roles, invitations | Done | `backend/tests/test_tenancy.py`, `test_auth.py` | |
 | Investigation, evidence check, approval, audit log | Done | backend tests | |
 | Staging: website, API and database | Done | Addresses checked without signing in, 27 December | |
-| Signed-in checks on staging (create a company, run an investigation) | Open | Needs a person with a staging account | |
+| Signed-in checks on staging (create a company, run an investigation) | Done | With Stage 2.1: 22 sign-in, 20 company and 9 Stage 1 checks, [milestone record](milestones/STAGE_2_1_FINAL_VERIFICATION.md#d-final-test-results) | |
 
 ## Stage 2.1: Better Data Collection
+
+**Passed staging validation on 27 December 2026**, commit `797153c`. Results, limits and open points: [milestone record](milestones/STAGE_2_1_FINAL_VERIFICATION.md).
 
 | Work | Status | Proof | Hours (team) |
 |---|---|---|---|
@@ -26,7 +28,9 @@ Status words: **Done** = built and checked, with the check named. **Open** = not
 | AEGIS stopped while data is sent | Done | One order sent during the stop arrived complete after the restart | |
 | Documentation | Done | [TELEMETRY.md](TELEMETRY.md), [lab/README.md](../lab/README.md) | |
 | Four faults found by the audit before deployment | Done | Table below | |
-| Deploy to staging | Open | Needs approval | |
+| Deploy to staging | Done | API on Render, migrations 008 and 009 on Neon, website as a protected Vercel Preview | |
+| Verify on staging | Done | 110 of 110 checks, [milestone record](milestones/STAGE_2_1_FINAL_VERIFICATION.md) | |
+| Main staging address on the new version | Open | It still shows the previous version `6d612da`; needs approval | |
 
 ### Faults found before deployment
 
@@ -55,8 +59,16 @@ Status words: **Done** = built and checked, with the check named. **Open** = not
 | 9 | Failures are visible | Pass | "Refused in the last 24 hours" on the page |
 | 10 | Stage 1 still works | Pass, one known test issue | 690 backend tests on PostgreSQL 16; on 18.7, 689 pass and the already known `test_connections_are_reused` fails ([details](STAGING_ACCEPTANCE.md)) |
 
-All of this ran on one development machine with synthetic traffic. Nothing here shows how AEGIS behaves with a real company's traffic.
+The proofs in this table come from one development machine. The main functions were then checked on staging; the backend, overload and limit tests were not repeated there. All traffic was synthetic. Nothing here shows how AEGIS behaves with a real company's traffic.
 
-## Stages 2.2, 2.3, 3 and 4
+## Stage 2.2: Investigation Intelligence
 
-Not started. See [ROADMAP.md](ROADMAP.md).
+Steps 0 to 7 are done on a development machine; nothing is deployed. Results, the acceptance checklist and open points: [milestone record](milestones/STAGE_2_2_IMPLEMENTATION.md). The owner accepted the stage on 28 December 2026 at commit `f4e5cca`, with the missed S05 target as a known limitation.
+
+## Stage 3: Remediation and Recovery
+
+Implemented and tested on a development machine; nothing is deployed. The owner accepted the stage on 28 December 2026 at commit `d25d134`, with the known limits in the record. Results, limits and corrections: [milestone record](milestones/STAGE_3_IMPLEMENTATION.md).
+
+## Stages 2.3 and 4
+
+Not started. Stage 2.3 is deferred by decision of the owner. See [ROADMAP.md](ROADMAP.md).

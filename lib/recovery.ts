@@ -19,6 +19,31 @@ function stats(items: TelemetryItem[], service: string) {
   return { errorLogs: mine.filter(isError).length, maxLatencyMs: lat.length ? Math.max(...lat) : null };
 }
 
+const NORMAL = /\(normal: (-?[\d.]+)\)/;
+
+/** Normal latency of the service, if the collector recorded it. Same rule as usual_latency in backend/app/depmap.py. */
+function usualLatency(items: TelemetryItem[], service: string): number | null {
+  let usual: number | null = null;
+  for (const i of items) {
+    if (i.service !== service || i.kind !== "metric" || !i.text.includes("latency")) continue;
+    const written = NORMAL.exec(i.text);
+    const beside = (i as { baseline?: unknown }).baseline;
+    if (written) usual = Number(written[1]);
+    else if (typeof beside === "number") usual = beside;
+  }
+  return usual;
+}
+
+/** Same rule as slower in backend/app/depmap.py. */
+const slower = (now: number, usual: number) => now > Math.max(1.5 * usual, usual + 100) || now > Math.max(5 * usual, usual + 50);
+
+/** Latency was no problem before the change and is none now, so there was nothing that had to drop. */
+function latencyWasFine(before: number | null, after: number | null, usual: number | null): boolean {
+  if (before === null || after === null) return false;
+  const high = (ms: number) => (usual !== null ? slower(ms, usual) : ms >= 1000);
+  return !high(before) && !high(after) && !slower(after, before);
+}
+
 export function compareRecovery(before: TelemetryItem[], after: TelemetryItem[], service: string): RecoveryReport {
   const b = stats(before, service);
   const a = stats(after, service);
@@ -31,5 +56,9 @@ export function compareRecovery(before: TelemetryItem[], after: TelemetryItem[],
   const latDrop = b.maxLatencyMs === null || a.maxLatencyMs === null || a.maxLatencyMs <= b.maxLatencyMs * 0.5;
   if (a.errorLogs === 0 && latDrop) return { ...base, verdict: "recovered", reason: "No error logs and latency at most half of the earlier peak." };
   if (errGone && latDrop && a.errorLogs <= b.errorLogs / 2) return { ...base, verdict: "recovered", reason: "Error logs at least halved and latency at most half of the earlier peak." };
+  if (b.errorLogs > 0 && a.errorLogs <= b.errorLogs / 2 && latencyWasFine(b.maxLatencyMs, a.maxLatencyMs, usualLatency(before, service))) {
+    const gone = a.errorLogs === 0 ? "No error logs any more" : "Error logs at least halved";
+    return { ...base, verdict: "recovered", reason: `${gone}, and latency was not a problem before the change and did not get worse.` };
+  }
   return { ...base, verdict: "not-recovered", reason: "Error logs or latency did not drop enough compared with the earlier window." };
 }

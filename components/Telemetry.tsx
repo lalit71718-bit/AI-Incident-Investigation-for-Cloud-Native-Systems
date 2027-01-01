@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { makeApi } from "@/lib/api";
 import { ago, bar, day, mb, ms, RANGES, REASONS, short, time, toParams, type Filters, type Log, type Metric, type Overview, type Rec, type Series, type Source, type Trace, type TraceRow } from "@/lib/telemetryView";
+import { utc } from "@/lib/workbenchView";
+import { EvidenceStorage } from "./EvidenceStorage";
 import { MetricChart } from "./MetricChart";
 
 type Api = ReturnType<typeof makeApi>;
@@ -13,13 +15,13 @@ const TABS = [["health", "Health"], ["logs", "Logs"], ["metrics", "Metrics"], ["
 type Tab = (typeof TABS)[number][0];
 const SOURCE: Record<Source, string> = { live: "LIVE", synthetic: "SYNTHETIC", historical: "HISTORICAL" };
 
-function SourceBadge({ s }: { s: Source }) {
+export function SourceBadge({ s }: { s: Source }) {
   const look = { live: "bg-[#050505] text-[#ece8dc]", synthetic: "bg-[rgba(224,72,196,0.14)]", historical: "border-dashed" }[s];
   return <span className={`rounded-full border border-[rgba(5,5,5,0.5)] px-2 py-0.5 text-[10px] font-bold tracking-wider ${look}`}>{SOURCE[s]}</span>;
 }
 
 /** Loads an address again whenever it changes. A slow old answer never replaces a newer one. */
-function useLoad<T>(api: Api, url: string | null, tick: number) {
+export function useLoad<T>(api: Api, url: string | null, tick: number) {
   const [state, set] = useState<{ url: string | null; data: T | null; error: string }>({ url: null, data: null, error: "" });
   useEffect(() => {
     if (!url) return;
@@ -82,6 +84,7 @@ export function Telemetry({ orgId, intake }: { orgId?: string | null; intake: st
 
       {view && (
         <div role="tabpanel" id="telemetry-panel" aria-labelledby={`tab-${tab}`}>
+          {tab === "health" && <div className="mb-5"><EvidenceStorage api={api} tick={tick} /></div>}
           {tab === "health" && <Health o={view} onConnect={() => setTab("connections")} />}
           {tab === "logs" && <Logs api={api} f={f} tick={tick} onTrace={openTrace} onOpen={setOpened} />}
           {tab === "metrics" && <Metrics api={api} f={f} tick={tick} />}
@@ -267,13 +270,13 @@ function Traces({ api, f, tick, onTrace }: { api: Api; f: Filters; tick: number;
   );
 }
 
-function TraceView({ api, id, tick, onBack, onOpen }: { api: Api; id: string; tick: number; onBack: () => void; onOpen: (id: number) => void }) {
+export function TraceView({ api, id, tick, back = "← All traces", onBack, onOpen }: { api: Api; id: string; tick: number; back?: string; onBack: () => void; onOpen: (id: number) => void }) {
   const { data: t, error, loading } = useLoad<Trace>(api, `/api/telemetry/traces/${id}`, tick);
   const start = Math.min(...(t?.spans ?? []).map((s) => Date.parse(s.at)));
   const total = Math.max(...(t?.spans ?? []).map((s) => Date.parse(s.at) + (s.durationMs ?? 0))) - start;
   return (
     <div className="space-y-4">
-      <button type="button" onClick={onBack} className={`btn-secondary ${small}`}>← All traces</button>
+      <button type="button" onClick={onBack} className={`btn-secondary ${small}`}>{back}</button>
       <Status loading={loading} error={error} />
       {t && <>
         <p className="font-mono-ui break-all text-xs">Trace {t.traceId}</p>
@@ -299,14 +302,23 @@ function TraceView({ api, id, tick, onBack, onOpen }: { api: Api; id: string; ti
 
 // ---------- one record as received ----------
 
-function Original({ api, id, onClose }: { api: Api; id: number; onClose: () => void }) {
+/** One stored record as it was received. */
+export function Received({ api, id, gone }: { api: Api; id: number; gone?: string }) {
   const { data, error, loading } = useLoad<Rec & { received: unknown; secretsHidden: boolean }>(api, `/api/telemetry/records/${id}`, 0);
+  return (
+    <>
+      <Status loading={loading} error={gone && error === "Not found." ? gone : error} />
+      {data && <><p className={`mt-2 text-xs ${muted}`}>Happened {utc(data.at)}, arrived {utc(data.receivedAt)} (your time: {day(data.at)}). {data.secretsHidden ? "Secrets were replaced before this record was stored." : "Shown as received."}</p>
+        <pre className="telemetry-viewer mt-3 overflow-x-auto whitespace-pre-wrap break-all p-4 text-xs">{JSON.stringify(data.received, null, 2)}</pre></>}
+    </>
+  );
+}
+
+function Original({ api, id, onClose }: { api: Api; id: number; onClose: () => void }) {
   return (
     <section role="region" aria-label="Original record" className="panel fixed inset-x-4 bottom-4 z-40 mx-auto max-h-[60vh] max-w-[900px] overflow-auto p-5 shadow-2xl">
       <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg">Original record</h2><button type="button" autoFocus onClick={onClose} className={`btn-ink ${small}`}>Close</button></div>
-      <Status loading={loading} error={error} />
-      {data && <><p className={`mt-2 text-xs ${muted}`}>Happened {day(data.at)}, arrived {day(data.receivedAt)}. {data.secretsHidden ? "Secrets were replaced before this record was stored." : "Shown as received."}</p>
-        <pre className="telemetry-viewer mt-3 overflow-x-auto whitespace-pre-wrap break-all p-4 text-xs">{JSON.stringify(data.received, null, 2)}</pre></>}
+      <Received api={api} id={id} />
     </section>
   );
 }

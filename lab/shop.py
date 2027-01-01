@@ -2,12 +2,14 @@
 
 One file, one image; OTEL_SERVICE_NAME chooses the service. Every service sends logs and traces over OTLP and offers Prometheus metrics at
 /metrics. Nothing here is real: no money, no customers. The card number decides what happens, so every result is known in advance."""
+import contextlib
 import json
 import logging
 import os
+import socket
 import sys
+import threading
 import time
-from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
@@ -29,6 +31,31 @@ from psycopg_pool import ConnectionPool
 SERVICE = os.environ["OTEL_SERVICE_NAME"]
 URLS = {n: f"http://{n}:8080" for n in ("order-service", "inventory-service", "payment-service")}
 STOCK = {"book": 100_000, "pen": 100_000}
+faults = None
+if os.environ.get("LAB_FAULTS") == "1":  # only with compose.faults.yaml
+    import faults
+
+
+class ImpatientPool(ConnectionPool):
+    """Gives up a database call after 2 seconds, as most real services do. A normal start of the shop uses the plain pool."""
+    def __init__(self, *a, **k):
+        super().__init__(*a, kwargs={"connect_timeout": 2}, **k)
+        faults.pools.append(self)
+
+    @contextlib.contextmanager
+    def connection(self, timeout=2):
+        with super().connection(timeout=timeout) as c:
+            timer = threading.Timer(2, self.hang_up, (c,))
+            timer.start()
+            try:
+                yield c
+            finally:
+                timer.cancel()
+
+    @staticmethod
+    def hang_up(c):
+        with socket.socket(fileno=os.dup(c.fileno())) as s:
+            s.shutdown(socket.SHUT_RDWR)
 
 # ---------- logs and traces ----------
 resource = Resource.create()  # service name and environment come from OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES
@@ -65,10 +92,12 @@ POOL = Gauge("db_client_connections", "Database connections", ["state"]) if SERV
 
 
 def memory_ratio() -> float:
-    try:
-        limit = int(open("/sys/fs/cgroup/memory.max").read())
-    except (OSError, ValueError):  # no limit set
-        limit = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    limit = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    for path in ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"):  # newer and older Linux
+        try:
+            limit = min(limit, int(open(path).read()))
+        except (OSError, ValueError):  # not this kind of Linux, or no limit set
+            pass
     return int(open("/proc/self/statm").read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / limit
 
 
@@ -79,11 +108,11 @@ http = httpx.AsyncClient(timeout=5)
 HTTPXClientInstrumentor.instrument_client(http)
 
 
-@asynccontextmanager
+@contextlib.asynccontextmanager
 async def lifespan(_):
     global pool
     if SERVICE == "inventory-service":
-        pool = ConnectionPool(os.environ["DATABASE_URL"], min_size=1, max_size=5, open=True)
+        pool = (ImpatientPool if faults else ConnectionPool)(os.environ["DATABASE_URL"], min_size=1, max_size=5, open=True)
         with pool.connection() as c:
             c.execute("CREATE TABLE IF NOT EXISTS stock (item text PRIMARY KEY, amount int NOT NULL)")
             for item, n in STOCK.items():
@@ -98,11 +127,21 @@ async def lifespan(_):
 app = FastAPI(lifespan=lifespan)
 
 
+def fail():
+    try:
+        raise RuntimeError("internal state is inconsistent")
+    except RuntimeError:
+        log.critical("request could not be completed", exc_info=True)
+        raise
+
+
 @app.middleware("http")
 async def measure(request: Request, call_next):
     start, status = time.perf_counter(), 500
     try:
         response = await call_next(request)
+        if faults and await faults.disturb(request.url.path):
+            fail()
         status = response.status_code
         return response
     finally:
@@ -186,5 +225,26 @@ if SERVICE == "payment-service":
         except KeyError:
             log.critical("payment rules are broken: unknown card type", exc_info=True)
             raise
+
+if faults:
+    faults.serve(memory_ratio)
+
+    if SERVICE == "api-gateway":  # a second way to the stock, without order-service, so that two separate faults are possible
+        @app.post("/stock")
+        async def ask_stock(body: dict):
+            headers = {"x-trace-id": f"{trace.get_current_span().get_span_context().trace_id:032x}"}
+            try:
+                return JSONResponse(await call("inventory-service", "/stock", body), headers=headers)
+            except HTTPException as e:
+                return JSONResponse({"detail": e.detail}, status_code=e.status_code, headers=headers)
+
+    if SERVICE == "inventory-service":
+        @app.post("/stock")
+        def stock(body: dict):
+            with trace.get_tracer("shop").start_as_current_span("SELECT stock", kind=trace.SpanKind.CLIENT, attributes={"db.system.name": "postgresql"}), pool.connection() as c:
+                left = c.execute("SELECT amount FROM stock WHERE item=%s", (body.get("item"),)).fetchone()
+            if not left:
+                raise HTTPException(404, "item not available")
+            return {"left": left[0]}
 
 FastAPIInstrumentor.instrument_app(app, tracer_provider=tracing, excluded_urls="healthz,metrics", exclude_spans=["receive", "send"])

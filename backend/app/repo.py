@@ -14,7 +14,7 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures.json"
 ACTOR = "engineer (unauthenticated prototype)"
 
 
-def save_incident(conn, inc: dict, source: str, ground_truth: dict | None = None, provenance: dict | None = None, *, org_id: str | None = None) -> None:
+def save_incident(conn, inc: dict, source: str, ground_truth: dict | None = None, provenance: dict | None = None, *, org_id: str | None = None, scope: dict | None = None) -> None:
     # A sample may be inserted twice when two servers start together. For a company's incident a clash must fail, never merge.
     clash = "" if org_id else "ON CONFLICT DO NOTHING"
     conn.execute(
@@ -22,6 +22,8 @@ def save_incident(conn, inc: dict, source: str, ground_truth: dict | None = None
            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) {clash}""",
         (inc["id"], inc["title"], inc["window"], Jsonb(inc["alerts"]), inc.get("note", ""), source, Jsonb(ground_truth) if ground_truth else None, Jsonb(provenance or {}), Jsonb(inc.get("dependencies") or []), org_id),
     )
+    if scope:
+        conn.execute("UPDATE incidents SET started_at=%s, ended_at=%s, environment=%s, data_class=%s WHERE id=%s AND org_id=%s", (scope["startedAt"], scope["endedAt"], scope["environment"], scope["source"], inc["id"], org_id))
     with conn.cursor() as cur:  # one batch: a round trip per line would take a minute on a distant database
         cur.executemany(
             f"INSERT INTO telemetry_items (incident_id,id,kind,service,ts,text,value,seq) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) {clash}",
@@ -62,18 +64,29 @@ def import_collected(conn, directory: Path) -> int:
     return n
 
 
+def _scope(r: dict) -> dict | None:
+    """Which stored telemetry belongs to the incident. None: it holds pasted text, or it is a sample."""
+    return {"startedAt": r["started_at"], "endedAt": r["ended_at"], "environment": r["environment"], "source": r["data_class"]} if r["started_at"] else None
+
+
+def scope_json(s: dict) -> dict:
+    return {"start": s["startedAt"].isoformat(), "end": s["endedAt"].isoformat() if s["endedAt"] else None, "environment": s["environment"], "source": s["source"]}
+
+
 def list_incidents(conn, org_id: str | None) -> list[dict]:
     """The company's incidents, newest first, then the samples. org_id None: samples only."""
     rows = conn.execute(
-        """SELECT i.id,i.title,i.time_window,i.alerts,i.source
+        """SELECT i.id,i.title,i.time_window,i.alerts,i.source,i.started_at,i.ended_at,i.environment,i.data_class,i.created_at,i.org_id,i.provenance->>'severity' AS severity
            FROM incidents i
            WHERE i.org_id=%s OR i.org_id IS NULL
            ORDER BY i.org_id IS NULL, CASE WHEN i.org_id IS NOT NULL THEN i.created_at END DESC, i.source='fixture' DESC, i.created_at""", (org_id,)).fetchall()
-    return [{"id": r["id"], "title": r["title"], "window": r["time_window"], "alerts": r["alerts"], "source": r["source"]} for r in rows]
+    return [{"id": r["id"], "title": r["title"], "window": r["time_window"], "alerts": r["alerts"], "source": r["source"]} | ({"createdAt": r["created_at"].isoformat(), "severity": r["severity"]} if r["org_id"] else {}) | ({"scope": scope_json(s)} if (s := _scope(r)) else {}) for r in rows]
 
 
 def get_incident(conn, org_id: str | None, incident_id: str) -> dict | None:
     """None both for an unknown incident and for one of another company, so that nobody learns that it exists."""
+    if "\x00" in incident_id:  # PostgreSQL cannot even look for it
+        return None
     r = conn.execute(
         """SELECT i.*, (SELECT coalesce(json_agg(json_build_object('id',t.id,'kind',t.kind,'service',t.service,'ts',t.ts,'text',t.text,'value',t.value) ORDER BY t.seq), '[]'::json)
                         FROM telemetry_items t WHERE t.incident_id = i.id) AS telemetry
@@ -84,7 +97,7 @@ def get_incident(conn, org_id: str | None, incident_id: str) -> dict | None:
     for t in tel:
         if t["value"] is None:
             del t["value"]
-    return {"id": r["id"], "title": r["title"], "window": r["time_window"], "alerts": r["alerts"], "note": r["note"], "source": r["source"], "groundTruth": r["ground_truth"], "dependencies": r["dependencies"], "telemetry": tel}
+    return {"id": r["id"], "title": r["title"], "window": r["time_window"], "alerts": r["alerts"], "note": r["note"], "source": r["source"], "groundTruth": r["ground_truth"], "dependencies": r["dependencies"], "telemetry": tel, "scope": (scope := _scope(r))} | ({"createdAt": r["created_at"]} if scope else {})
 
 
 def save_investigation(conn, org_id: str, incident_id: str, inv: dict) -> str:
@@ -97,6 +110,35 @@ def save_investigation(conn, org_id: str, incident_id: str, inv: dict) -> str:
     return iid
 
 
+def _run(r: dict) -> dict:
+    return {"id": str(r["id"]), "at": r["created_at"].isoformat(), "mode": r["mode"], "model": r["model"], "note": r["note"], "failed": r["failed"], "latencyMs": r["latency_ms"], "diagnoses": len(r["hypotheses"]), "outcome": (r["context"] or {}).get("outcome"),
+            "engine": r["engine"], "snapshotBytes": r["bytes"], "snapshotSha256": r["sha256"]}
+
+
+_RUNS = """SELECT v.*, s.engine, s.bytes, s.sha256 FROM investigations v LEFT JOIN investigation_snapshots s ON s.investigation_id=v.id AND s.org_id=v.org_id
+           WHERE v.org_id=%s AND v.incident_id=%s"""
+
+
+def runs_of(conn, org_id: str, incident_id: str) -> list[dict]:
+    """The company's newest runs of an incident."""
+    return [_run(r) for r in conn.execute(f"{_RUNS} ORDER BY v.created_at DESC, v.id LIMIT 100", (org_id, incident_id)).fetchall()]
+
+
+def run_of(conn, org_id: str, incident_id: str, run_id: str) -> dict | None:
+    r = conn.execute(f"{_RUNS} AND v.id=%s", (org_id, incident_id, run_id)).fetchone()
+    if not r:
+        return None
+    made = conn.execute("SELECT action,hypothesis_index,correction,detail,actor,created_at FROM decisions WHERE org_id=%s AND incident_id=%s AND investigation_id=%s ORDER BY created_at,id", (org_id, incident_id, run_id)).fetchall()
+    return _run(r) | {"steps": r["steps"], "hypotheses": r["hypotheses"], "context": r["context"],
+                      "decisions": [{"at": d["created_at"].isoformat(), "action": d["action"], "detail": d["detail"], "actor": d["actor"], "hypothesisIndex": d["hypothesis_index"], "correction": d["correction"]} for d in made]}
+
+
+def latest_findings(conn, org_id: str, incident_id: str) -> tuple[list[dict], list[dict], str] | None:
+    """The named causes and the observed faults of the newest investigation, and its id. None: there was no investigation yet."""
+    r = conn.execute("SELECT id, hypotheses, context->'observed' AS observed FROM investigations WHERE org_id=%s AND incident_id=%s ORDER BY created_at DESC LIMIT 1", (org_id, incident_id)).fetchone()
+    return (r["hypotheses"] or [], r["observed"] or [], str(r["id"])) if r else None
+
+
 def add_audit(conn, org_id: str | None, incident_id: str | None, action: str, detail: str, hypothesis_index: int | None = None, correction: dict | None = None, actor: str | None = None) -> dict:
     actor = actor or ACTOR
     rid = str(uuid.uuid4())
@@ -107,11 +149,11 @@ def add_audit(conn, org_id: str | None, incident_id: str | None, action: str, de
     return {"id": str(r["id"]), "at": r["created_at"].isoformat(), "incidentId": incident_id, "action": action, "detail": detail, "actor": actor, "hypothesisIndex": hypothesis_index, "correction": correction}
 
 
-def add_decision(conn, org_id: str, incident_id: str, action: str, detail: str, hypothesis_index: int | None, correction: dict | None, actor: str | None = None) -> None:
-    """Linked to the latest investigation of the incident."""
+def add_decision(conn, org_id: str, incident_id: str, action: str, detail: str, hypothesis_index: int | None, correction: dict | None, actor: str | None = None, investigation_id: str | None = None) -> None:
+    """Linked to the investigation that was checked before, or to the latest one of the incident."""
     conn.execute(
-        "INSERT INTO decisions (id,incident_id,investigation_id,action,hypothesis_index,correction,detail,actor,org_id) VALUES (%s,%s,(SELECT id FROM investigations WHERE org_id=%s AND incident_id=%s ORDER BY created_at DESC LIMIT 1),%s,%s,%s,%s,%s,%s)",
-        (str(uuid.uuid4()), incident_id, org_id, incident_id, action, hypothesis_index, Jsonb(correction) if correction else None, detail, actor or ACTOR, org_id),
+        "INSERT INTO decisions (id,incident_id,investigation_id,action,hypothesis_index,correction,detail,actor,org_id) VALUES (%s,%s,coalesce(%s::uuid, (SELECT id FROM investigations WHERE org_id=%s AND incident_id=%s ORDER BY created_at DESC LIMIT 1)),%s,%s,%s,%s,%s,%s)",
+        (str(uuid.uuid4()), incident_id, investigation_id, org_id, incident_id, action, hypothesis_index, Jsonb(correction) if correction else None, detail, actor or ACTOR, org_id),
     )
 
 

@@ -62,7 +62,7 @@ One section per feature: how to check it, what to say, and what not to claim. A 
 
 **What it does.** Every company has its own workspace: people, incidents, investigations, decisions and audit history. People have one of six roles. The server checks the company and the role on every request; hiding a button is never the protection.
 
-| Role | Read | Submit and investigate | Review a diagnosis, approve a fix | Invite and manage people |
+| Role | Read | Submit, investigate, request a fix, dry run | Review a diagnosis, approve and execute a fix | Invite and manage people |
 |---|---|---|---|---|
 | Organization Owner | yes | yes | yes | yes, including owners |
 | Organization Admin | yes | yes | yes | yes, except owners |
@@ -93,3 +93,17 @@ One section per feature: how to check it, what to say, and what not to claim. A 
 - That email addresses are verified, or that there is password reset or multi-factor sign-in. There is not, yet.
 - That it had an outside security audit. It has our own automated tests.
 - Use made-up company names, not real customers.
+
+## Feature: from the cause to a checked recovery (Stage 3)
+
+**What it does.** AEGIS recommends an action from the saved evidence. A person approves it, AEGIS simulates it, restarts the service in the isolated test shop and then looks at new telemetry to see whether the trouble is over.
+
+**Show it** (preparation, at least 25 minutes before: [lab/README.md](../lab/README.md#remediation-demo))
+1. Run `python lab/remediation_demo.py fault` 6 minutes before you begin. Report the incident as the developer and investigate it. The cause names `payment-service`.
+2. Owner: confirm the diagnosis. Developer: **Request approval**. There is no Approve button for the developer.
+3. Owner: approve with a reason, then **Dry run**. Point at "A simulation, nothing was changed" and the five conditions.
+4. **Execute…**, type the name of the service. The page says "This is not a recovery".
+5. While the clock runs (5 minutes), show the audit log and the history. Then **Check recovery**: the table shows failed requests before and after.
+6. Download the report.
+
+**Say honestly:** only one action can be executed, and only in the test shop. A restart does not repair the reason behind the failure. If the fault comes back, AEGIS says "Not recovered", although the restart worked ([report of such a run](results/stage3/not-recovered.md)).

@@ -1,7 +1,8 @@
 // Usage: node harness/workbench-test.mjs   Tests for intake parsing, decision gate and recovery check.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { parseTelemetryText, validateIntake, LIMITS } from "../lib/intake.ts";
-import { gateState, checkTransition } from "../lib/decisions.ts";
+import { gateState, checkConfirm, checkTransition } from "../lib/decisions.ts";
 import { compareRecovery } from "../lib/recovery.ts";
 import { filterItems, NO_FILTER } from "../lib/evidence.ts";
 import { redact } from "../lib/telemetry.ts";
@@ -30,6 +31,11 @@ assert.notEqual(checkTransition("rejected", "approve"), null);
 assert.notEqual(checkTransition("approved", "block"), null);
 assert.equal(gateState([e("confirm"), e("approve")]), "approved");
 assert.equal(gateState([e("confirm"), e("approve"), e("investigation_run")]), "no-diagnosis");
+assert.notEqual(checkConfirm([]), null); // nothing was investigated
+assert.notEqual(checkConfirm([{ ...e("investigation_run"), detail: "Investigation run (offline rules); 0 hypotheses" }]), null); // no cause was named
+assert.equal(checkConfirm([{ ...e("investigation_run"), detail: "Investigation run (offline rules); 10 hypotheses" }]), null);
+assert.equal(gateState([e("acknowledge")]), "no-diagnosis"); // seeing a fault confirms no cause
+assert.notEqual(checkTransition(gateState([e("acknowledge")]), "approve"), null);
 assert.notEqual(checkTransition("confirmed", "recovery_check"), null);
 assert.equal(checkTransition("approved", "recovery_check"), null);
 
@@ -40,6 +46,18 @@ assert.equal(compareRecovery(before, [it("span", "pay", "Charge", 90)], "pay").v
 assert.equal(compareRecovery(before, [it("log", "pay", "ERROR slow"), it("span", "pay", "Charge", 2700)], "pay").verdict, "not-recovered");
 assert.equal(compareRecovery(before, [], "pay").verdict, "inconclusive");
 assert.equal(compareRecovery([], [it("span", "pay", "Charge", 90)], "pay").verdict, "inconclusive");
+// the same table runs against the Python version in backend/tests/test_recovery.py
+const recoveryCases = JSON.parse(readFileSync(new URL("../backend/tests/recovery_cases.json", import.meta.url), "utf8")).cases;
+assert.ok(recoveryCases.length >= 20);
+const recoveryWindow = (w) => w === null ? [] : [
+  ...Array.from({ length: w.errors }, () => it("log", "pay", "ERROR charge failed")),
+  ...(w.ms === null ? [] : [it("metric", "pay", `p95_latency_ms${w.normal === undefined ? "" : ` (normal: ${w.normal})`}`, w.ms)]),
+  it("log", "other", "ERROR unrelated"),
+];
+for (const c of recoveryCases) assert.equal(compareRecovery(recoveryWindow(c.before), recoveryWindow(c.after), "pay").verdict, c.verdict, c.name);
+const fine = compareRecovery(recoveryWindow({ errors: 2, ms: 40 }), recoveryWindow({ errors: 0, ms: 45 }), "pay");
+assert.equal(fine.reason, "No error logs any more, and latency was not a problem before the change and did not get worse.");
+assert.equal(compareRecovery([it("log", "pay", "ERROR a"), { ...it("metric", "pay", "p95_latency_ms", 900), baseline: 40 }], [it("metric", "pay", "p95_latency_ms", 880)], "pay").verdict, "not-recovered");
 // evidence filters
 const view = [
   { id: "l1", kind: "log", service: "pay", ts: "0", text: "ERROR Timeout" },

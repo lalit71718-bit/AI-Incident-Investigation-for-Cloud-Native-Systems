@@ -10,7 +10,7 @@ async function readJson(url: string, init?: RequestInit) {
   }
   const d = await res.json().catch(() => null);
   if (res.status === 401) throw new Error("Your session has ended. Reload the page and sign in again.");
-  if (!res.ok || d === null) throw new Error(d?.error || `The server answered ${res.status}.`);
+  if (!res.ok || d === null) throw Object.assign(new Error(d?.error || `The server answered ${res.status}.`), { status: res.status, code: d?.code as string | undefined });
   return d;
 }
 

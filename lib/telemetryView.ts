@@ -77,6 +77,9 @@ export function short(v: number | null | undefined): string {
 }
 
 export const mb = (v: number) => (v > 0 && v < 1e5 ? "less than 0.1 MB" : `${(v / 1e6).toFixed(1)} MB`);
+/** Saved evidence of investigations. Its limits are powers of two (20 MB = 20 x 1024 x 1024 bytes), so the same is used to show them. */
+export type EvidenceUse = { usedBytes: number; allowedBytes: number; usedPercent: number; snapshots: number; roomForRuns: number; serverFull: boolean; level: "ok" | "notice" | "strong-warning" | "full"; message: string | null };
+export const evidenceSize = (v: number) => (v >= 1048576 / 10 ? `${(v / 1048576).toFixed(1)} MB` : `${Math.ceil(v / 1024)} KB`);
 export const ms = (v: number | null) => (v === null ? "unknown" : v >= 1000 ? `${(v / 1000).toFixed(2)} s` : `${v < 10 ? v.toFixed(1) : Math.round(v)} ms`);
 export const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour12: false }) + "." + iso.slice(20, 23).padEnd(3, "0");
 export const day = (iso: string) => new Date(iso).toLocaleString([], { hour12: false });

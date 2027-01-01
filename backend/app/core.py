@@ -2,10 +2,11 @@
 decision gate and recovery check. Python port of the TypeScript lib/ used by the Next.js prototype."""
 from __future__ import annotations
 
+import math
 import re
 from typing import Any
 
-from .depmap import OWN_FAULT, blamed, build_map, names_other, norm, normal_value, only_waits, own_signs, trouble, usual_latency
+from .depmap import OWN_FAULT, blamed, build_map, names_other, norm, normal_value, only_waits, own_signs, slower, trouble, usual_latency
 
 Item = dict[str, Any]  # {id, kind, service, ts, text, value?}
 
@@ -236,6 +237,14 @@ def parse_telemetry_text(text: str) -> tuple[list[Item], int]:
     return items, skipped
 
 
+TOO_LARGE = "A number in the telemetry is too large."
+
+
+def endless(items: list[Item]) -> bool:
+    """A number with hundreds of digits is read as infinite. No comparison with it means anything, and it cannot be sent as JSON."""
+    return any(math.isinf(i.get("value") or 0) for i in items)
+
+
 def validate_intake(title: Any, alerts: Any, telemetry_text: Any, window: Any = None) -> dict:
     t = title.strip() if isinstance(title, str) else ""
     if not t:
@@ -257,6 +266,8 @@ def validate_intake(title: Any, alerts: Any, telemetry_text: Any, window: Any = 
     if any(len(l) > LIMITS["lineLen"] for l in lines):
         return {"ok": False, "error": f"Each telemetry line must be at most {LIMITS['lineLen']} characters."}
     items, skipped = parse_telemetry_text(text)
+    if endless(items):
+        return {"ok": False, "error": TOO_LARGE}
     w = window.strip()[:60] if isinstance(window, str) and window.strip() else "user-supplied window"
     return {"ok": True, "title": t, "window": w, "alerts": al, "telemetry": items, "skipped": skipped}
 
@@ -284,12 +295,36 @@ def check_transition(state: str, action: str) -> str | None:
     return None
 
 
+def check_target(action: str, found: tuple[list[dict], list[dict]] | None, index: int | None) -> str | None:
+    """A person can only confirm a cause that the newest investigation named, and only acknowledge a fault that it observed."""
+    hypotheses, observed = found or ([], [])
+    if action == "confirm":
+        if not hypotheses:
+            return "The newest investigation named no root cause, so there is nothing to confirm. You can acknowledge what was observed, or enter the cause yourself." if found else "Run an investigation first: there is no diagnosis to confirm."
+        if index is not None and not 0 <= index < len(hypotheses):
+            return "The newest investigation has no such diagnosis. Please load the page again."
+    if action == "acknowledge":
+        if not observed:
+            return "The newest investigation observed no fault, so there is nothing to acknowledge."
+        if index is None or not 0 <= index < len(observed):
+            return "The newest investigation has no such observation. Please load the page again."
+    return None
+
+
 # ---------- recovery check ----------
 def _stats(items: list[Item], service: str) -> dict:
     mine = [i for i in items if i["service"] == service]
     lat = [i["value"] for i in mine if (i["kind"] == "span" or (i["kind"] == "metric" and "latency" in i["text"].lower())) and isinstance(i.get("value"), (int, float))]
     errs = sum(1 for i in mine if i["kind"] == "log" and re.search(r"ERROR|WARN|OOM", i["text"], re.I))
     return {"errorLogs": errs, "maxLatencyMs": max(lat) if lat else None}
+
+
+def _latency_was_fine(before_ms: float | None, after_ms: float | None, usual_ms: float | None) -> bool:
+    """Latency was no problem before the change and is none now, so there was nothing that had to drop."""
+    if before_ms is None or after_ms is None:
+        return False
+    high = (lambda ms: slower(ms, usual_ms)) if usual_ms is not None else (lambda ms: ms >= 1000)
+    return not high(before_ms) and not high(after_ms) and not slower(after_ms, before_ms)
 
 
 def compare_recovery(before: list[Item], after: list[Item], service: str) -> dict:
@@ -305,6 +340,9 @@ def compare_recovery(before: list[Item], after: list[Item], service: str) -> dic
         return {**base, "verdict": "recovered", "reason": "No error logs and latency at most half of the earlier peak."}
     if err_gone and lat_drop and a["errorLogs"] <= b["errorLogs"] / 2:
         return {**base, "verdict": "recovered", "reason": "Error logs at least halved and latency at most half of the earlier peak."}
+    if b["errorLogs"] > 0 and a["errorLogs"] <= b["errorLogs"] / 2 and _latency_was_fine(b["maxLatencyMs"], a["maxLatencyMs"], usual_latency(before).get(service)):
+        gone = "No error logs any more" if a["errorLogs"] == 0 else "Error logs at least halved"
+        return {**base, "verdict": "recovered", "reason": f"{gone}, and latency was not a problem before the change and did not get worse."}
     return {**base, "verdict": "not-recovered", "reason": "Error logs or latency did not drop enough compared with the earlier window."}
 
 

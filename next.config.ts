@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
       { source: "/api/auth/:action", destination: `${backend}/api/auth/:action` }, // signup, login, logout, me
       // ":path+" and not ":path*": with nothing after the name, Vercel turns ":path*" into "/api/orgs/", which the backend answers with a
       // redirect to its own address, and the browser blocks that. The plain address is in the list above.
-      ...["orgs", "invitations", "telemetry"].map((p) => ({ source: `/api/${p}/:path+`, destination: `${backend}/api/${p}/:path+` })),
+      ...["orgs", "invitations", "telemetry", "incidents"].map((p) => ({ source: `/api/${p}/:path+`, destination: `${backend}/api/${p}/:path+` })),
     ];
     return { beforeFiles: rules, afterFiles: [], fallback: [] };
   },
