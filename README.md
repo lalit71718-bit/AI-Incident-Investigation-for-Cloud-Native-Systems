@@ -2,7 +2,7 @@
 
 **When a cloud system breaks, AEGIS finds the service that started it, shows the proof, and waits for a person before anything changes.**
 
-Team **404BRAIN** · CODERED'26 · Problem Statement 02, *AI Incident Investigation for Cloud-Native Systems* (NTT DATA / Niveus)
+Problem Statement 02, *AI Incident Investigation for Cloud-Native Systems* (NTT DATA / Niveus)
 
 [**Open the live site**](https://aegis-incident-investigation.vercel.app) · [Judge guide, 10 minutes](docs/JUDGE_GUIDE.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Test results](#results) · [Try it](#try-it)
 
